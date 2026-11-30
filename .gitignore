@@ -1,0 +1,59 @@
+# Unreal Engine 5 build & temporary artifacts
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+Plugins/*/Saved/
+
+# IDE & project files
+.vs/
+.vscode/
+.idea/
+.clangd/
+compile_commands.json
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.opendb
+*.sdf
+*.VC.db
+*.VC.opendb
+*.xcodeproj
+*.xcworkspace
+
+# Compiler & debug outputs
+*.obj
+*.pch
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+
+# Logs, temp & OS files
+*.log
+*.tmp
+*.bak
+*.dmp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Python cache
+Scripts/__pycache__/
+__pycache__/
+*.pyc
+
+# Third-party / large marketplace asset packs (excluded from Git; keep project Blueprints & custom Maps)
+Content/Assets/Heroes/
+Content/Assets/Minions/
+Content/Assets/Maps/KiteDemo/
+Content/Assets/Maps/ParagonProps/
+Content/Assets/Maps/ParagonProps_Recovered/
+Content/Assets/Maps/ParagonProps_RecoveredRedirectors/
+Content/Assets/Maps/SampleMap/
+Content/Assets/Maps/*_BuiltData.uasset
