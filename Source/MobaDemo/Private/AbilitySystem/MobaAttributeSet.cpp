@@ -1,5 +1,7 @@
 #include "AbilitySystem/MobaAttributeSet.h"
+#include "Character/MobaCharacterBase.h"
 #include "GameplayEffectExtension.h"
+#include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 
 UMobaAttributeSet::UMobaAttributeSet()
@@ -51,19 +53,40 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 
 	if (Data.EvaluatedData.Attribute == GetIncomingDamageAttribute())
 	{
-		if (!Data.Target.AbilityActorInfo.IsValid() || !Data.Target.AbilityActorInfo->IsNetAuthority())
-		{
-			SetIncomingDamage(0.0f);
-			return;
-		}
-
 		const float LocalIncomingDamage = GetIncomingDamage();
 		SetIncomingDamage(0.0f);
 
-		if (LocalIncomingDamage > 0.0f)
+		const AActor* Owner = Data.Target.GetOwner();
+		if (!IsValid(Owner) || !Owner->HasAuthority() || !FMath::IsFinite(LocalIncomingDamage) || LocalIncomingDamage <= 0.0f)
 		{
-			const float NewHealth = GetHealth() - LocalIncomingDamage;
-			SetHealth(FMath::Clamp(NewHealth, 0.0f, GetMaxHealth()));
+			return;
+		}
+
+		AMobaCharacterBase* Victim = Cast<AMobaCharacterBase>(Data.Target.GetAvatarActor());
+		if (IsValid(Victim) && Victim->IsDead())
+		{
+			return;
+		}
+
+		const float PreviousHealth = GetHealth();
+		const float MitigatedDamage = FMath::Min(PreviousHealth,
+			LocalIncomingDamage * (100.0f / (100.0f + FMath::Max(GetArmor(), 0.0f))));
+		SetHealth(FMath::Clamp(PreviousHealth - MitigatedDamage, 0.0f, GetMaxHealth()));
+		if (MitigatedDamage > 0.0f)
+		{
+			FGameplayCueParameters Cue(Data.EffectSpec.GetEffectContext());
+			Cue.RawMagnitude = MitigatedDamage;
+			if (IsValid(Victim))
+			{
+				Cue.Location = Victim->GetActorLocation();
+			}
+			Data.Target.ExecuteGameplayCue(MobaTags::GameplayCue_Combat_Hit, Cue);
+		}
+		if (GetHealth() <= 0.0f && IsValid(Victim))
+		{
+			const FGameplayEffectContextHandle& Context = Data.EffectSpec.GetEffectContext();
+			AActor* Killer = Context.GetInstigator();
+			Victim->HandleDeath(IsValid(Killer) ? Killer : Context.GetEffectCauser());
 		}
 	}
 	else if (Data.EvaluatedData.Attribute == GetHealthAttribute())

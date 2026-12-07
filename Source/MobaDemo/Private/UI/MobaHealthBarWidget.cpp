@@ -1,0 +1,134 @@
+#include "UI/MobaHealthBarWidget.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Components/ProgressBar.h"
+#include "GameplayEffectTypes.h"
+
+void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet)
+{
+	if (!IsValid(InASC) || !IsValid(InAttributeSet))
+	{
+		return;
+	}
+
+	if (BoundASC.Get() == InASC && BoundAttributeSet.Get() == InAttributeSet && HealthChangedHandle.IsValid())
+	{
+		RefreshHealth();
+		RefreshMana();
+		return;
+	}
+
+	UnbindFromAbilitySystem();
+
+	BoundASC = InASC;
+	BoundAttributeSet = InAttributeSet;
+
+	HealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
+		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
+	MaxHealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute())
+		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
+	ManaChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute())
+		.AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
+	MaxManaChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute())
+		.AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
+
+	RefreshHealth();
+	RefreshMana();
+}
+
+void UMobaHealthBarWidget::UnbindFromAbilitySystem()
+{
+	if (UAbilitySystemComponent* ASC = BoundASC.Get())
+	{
+		if (HealthChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute()).Remove(HealthChangedHandle);
+		}
+		if (MaxHealthChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute()).Remove(MaxHealthChangedHandle);
+		}
+		if (ManaChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).Remove(ManaChangedHandle);
+		}
+		if (MaxManaChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute()).Remove(MaxManaChangedHandle);
+		}
+	}
+
+	HealthChangedHandle.Reset();
+	MaxHealthChangedHandle.Reset();
+	ManaChangedHandle.Reset();
+	MaxManaChangedHandle.Reset();
+	BoundASC.Reset();
+	BoundAttributeSet.Reset();
+}
+
+void UMobaHealthBarWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+	BindToAbilitySystem(BoundASC.Get(), BoundAttributeSet.Get());
+}
+
+void UMobaHealthBarWidget::NativeDestruct()
+{
+	// The component can reconstruct its Slate widget while keeping this UUserWidget.
+	const TWeakObjectPtr<UAbilitySystemComponent> ASC = BoundASC;
+	const TWeakObjectPtr<const UMobaAttributeSet> Attributes = BoundAttributeSet;
+	UnbindFromAbilitySystem();
+	BoundASC = ASC;
+	BoundAttributeSet = Attributes;
+	Super::NativeDestruct();
+}
+
+void UMobaHealthBarWidget::HandleHealthAttributeChanged(const FOnAttributeChangeData&)
+{
+	RefreshHealth();
+}
+
+void UMobaHealthBarWidget::HandleManaAttributeChanged(const FOnAttributeChangeData&)
+{
+	RefreshMana();
+}
+
+void UMobaHealthBarWidget::RefreshHealth()
+{
+	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
+	if (!Attributes)
+	{
+		return;
+	}
+
+	const float CurrentHealth = Attributes->GetHealth();
+	const float MaxHealth = Attributes->GetMaxHealth();
+	const float Ratio = MaxHealth > 0.0f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.0f, 1.0f) : 0.0f;
+
+	if (IsValid(HealthProgressBar))
+	{
+		HealthProgressBar->SetPercent(Ratio);
+	}
+
+	OnHealthChanged(CurrentHealth, MaxHealth);
+}
+
+void UMobaHealthBarWidget::RefreshMana()
+{
+	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
+	if (!Attributes)
+	{
+		return;
+	}
+
+	const float CurrentMana = Attributes->GetMana();
+	const float MaxMana = Attributes->GetMaxMana();
+	const float Ratio = MaxMana > 0.0f ? FMath::Clamp(CurrentMana / MaxMana, 0.0f, 1.0f) : 0.0f;
+
+	if (IsValid(ManaProgressBar))
+	{
+		ManaProgressBar->SetPercent(Ratio);
+	}
+
+	OnManaChanged(CurrentMana, MaxMana);
+}

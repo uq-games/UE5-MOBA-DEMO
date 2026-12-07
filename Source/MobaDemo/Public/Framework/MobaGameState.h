@@ -14,4 +14,9 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	virtual void AddPlayerState(APlayerState* PlayerState) override;
+	virtual void RemovePlayerState(APlayerState* PlayerState) override;
+
+	DECLARE_MULTICAST_DELEGATE(FOnRosterChanged);
+	FOnRosterChanged OnRosterChanged;
 };

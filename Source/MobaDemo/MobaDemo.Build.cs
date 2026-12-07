@@ -23,7 +23,10 @@ public class MobaDemo : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"NetCore"
+			"NetCore",
+			"CascadeRuntime",
+			"Slate",
+			"SlateCore"
 		});
 	}
 }

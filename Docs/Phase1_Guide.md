@@ -1,6 +1,7 @@
 # MobaDemo Phase 1 架构说明、学习指南与交接文档
 
 > **文档定位**：本文档用于向**新的教学/答疑聊天窗口**交接 Phase 1 上下文，同时作为开发者的 Phase 1 闯关学习地图。
+> **验收状态**：Phase 1 已完成实现、UE 5.9 编译和双客户端 Dedicated Server PIE 验收。第 2 至 4 节保留最初的学习任务与分工，用于复盘。当前编辑器配置、实测范围和后续手感调整见第 5 节。
 > **协作约束**：新聊天窗口在辅导 Phase 1 时必须同步遵守项目根目录 [AGENTS.md](../AGENTS.md) 中的所有架构红线与代码分工原则——**除非开发者明确要求“直接帮我补全”，否则不要直接写出 `// TODO(USER)` 的完整答案代码**，而是先讲透 UE 5.9 Dedicated Server 移动预测、EnhancedInput 与 GAS 机制，引导开发者分关手写并做严格的代码 Review。
 
 ---
@@ -119,7 +120,9 @@
 
 ---
 
-## 5. UE 5.9 编辑器配置与 2P PIE 联调验收清单（写完 TODO 并重编后操作）
+## 5. UE 5.9 编辑器配置与 2P PIE 联调验收清单
+
+2026-12-06 已完成并保存本节配置。默认启动关卡 `L_Basic` 的地面已烘焙 `RecastNavMesh`，日常打开工程即可在该图测试右键移动。`L_Mojia1v1` 用于红蓝出生点、防御塔和桥面寻路验收。
 
 1. **开启客户端寻路（必做）**
    - `Project Settings -> Navigation System` -> 勾选 **`Allow Client Side Navigation`**。
@@ -133,16 +136,30 @@
      - `IA_StopMove` -> `S`
      - `IA_Zoom` -> `Mouse Wheel Axis`
    - 打开 `BP_PlayerController`，将 `DefaultMappingContext`、`MoveAction`、`ZoomAction`、`StopMoveAction` 分别指向上述资产。
+   - 右键按下通过 `Started` 立即下达一次移动命令。`IA_Move` 的 `Hold` 阈值为 `0.15 s`，过阈值才开始通过 `Triggered` 更新目标。`BP_PlayerController` 将长按寻路间隔设为 `0.15 s`。
 3. **创建初始属性 GE 并挂载到 `BP_MobaHeroCharacter`**
    - 创建蓝图 `GE_HeroDefaultAttributes`（继承 `UGameplayEffect`）：
      - `Duration Policy`：`Instant`
      - `Modifiers` 添加 7 条 `Override`：`MaxHealth = 600`、`Health = 600`、`MaxMana = 300`、`Mana = 300`、`AttackDamage = 60`、`Armor = 20`、`MoveSpeed = 450`。
    - 打开 `BP_MobaHeroCharacter`：
      - 将 `GAS | Attributes -> Default Attributes Effect` 设为 `GE_HeroDefaultAttributes`；
-     - 在 Mesh 上赋予任意现有英雄骨骼模型与动画蓝图（如 `Greystone`），方便在 2P 窗口中直观看到移动和转向。
+     - Mesh 使用 `Greystone`，动画类使用 `/Game/Blueprints/Character/ABP_MobaGreystone`。其 `Ground Locomotion` 从 Greystone 原版状态机复制，调短起跑接跑步、停步接站立之间的混合，保留原有的转弯倾斜。`BP_MobaHeroCharacter` 的水平转速上限为 `420°/s`，最大加速度为 `1500 cm/s²`。
 4. **2P Dedicated Server PIE 验收步骤**
    - 打开 `/Game/Assets/Maps/L_Mojia1v1`，确认 `World Settings -> GameMode Override` 设为 `BP_MobaGamemode`（且其默认 Pawn / Controller / PlayerState / GameState 均指向对应蓝图）。
    - PIE 设置为 **`Net Mode: Play As Client`**、**`Number of Players: 2`**，启动测试：
      - 验证 1P 出生在蓝方泉水、2P 出生在红方泉水；
      - 验证两扇窗口都能独立右键点地/长按绕开防御塔丝滑寻路、S 键急停、滚轮缩放视角，且彼此看到的对方移动流畅无回拉；
      - 按 `` ` `` 打开控制台输入 `showdebug abilitysystem`，确认双方 `Health = 600`、`MoveSpeed = 450` 已生效，且角色实际移动速度与 `MoveSpeed` 一致。
+
+本次编辑器配置在两张地图上分别以专用服务器加双客户端运行。`L_Basic` 实测双方右键移动、按住右键时用 `S` 停下、重新点击恢复移动和独立缩放。两张地图均验证了双端位移及 Greystone 动画速度，默认属性在 `L_Basic` 的服务端和两主控端全部读到了配置值。防御塔与桥缘的专项测试见 [Phase 1 Code Review 记录](Backlog/AI_Phase1_CodeReview_Issues.md#2p-pie-验证结果2026-12-06)。
+
+移动手感调校后在两张地图复测。`L_Basic` 的反向点击采样中，水平转速从约 `720°/s` 降至约 `420°/s`。短按立即下令，拖动中的新目标在达到 `Hold` 阈值后生效，`S` 停止后继续按住右键也保持静止。双端动画均读取到移动和停步速度。`L_Mojia1v1` 的红蓝客户端均从出生区移动到点地目标并停步。
+
+**长按画圈与地面反馈**
+
+- 连续指令的投影目标移动至少 `80 cm` 才替换当前路线。最后一段距离充足时对移动方向做逐帧缓动，转向滞后上限 `32°`。候选方向遇到 NavMesh 边界时退回原路点方向，中间拐点与终点附近也直接追踪路点。
+- 右键按下时，地面闪现扩散圆环。按住右键期间，控制器在更新相机后逐帧做一次光标射线，蓝色菱标跟随光标命中的地面。碰到墙面或光标无命中时，显示当前路线的可达终点。松手后，菱标回到实际终点，局部路径或落点偏移较大时显示琥珀色。到达终点或按 `S` 停止后收起终点菱标。每个客户端只创建自己的 `AMobaMoveFeedback`，使用 `M_MobaMoveFeedback` 贴花材质。
+- 同一段画圈输入在 `L_Basic` 实测，相邻移动方向采样的第 95 百分位跳变从约 `18.4°` 降到 `8.7°`。双客户端 PIE 核对了标记仅本地可见，并在 `L_Mojia1v1` 测到桥边真实落点、琥珀色改道提示、到达与急停清理。
+- `L_Basic` 双客户端复测了不足 `80 cm` 的小幅拖动，菱标仍跟随光标。松手后恢复路线目标，短按松手和按住右键时用 `S` 停止都能退出预览。
+
+**最终复查（2026-12-06）**：修正了 `AMobaGameMode` 在分队后仍沿用登录阶段缓存出生点的问题。最新版 `MobaDemoEditor Win64 Development` 编译通过。`L_Basic` 和 `L_Mojia1v1` 均实测红蓝队伍与 `PlayerStart` 对应，`L_Mojia1v1` 还复测了双端点地移动、独立缩放、死亡后阻止移动与自由观察、销毁旧 Pawn 后重新占有。蓝方重新占有时回到蓝方出生点，保留相机、缩放和 PlayerState 属性。
