@@ -7,6 +7,10 @@
 class UAbilitySystemComponent;
 class UMobaAttributeSet;
 class UProgressBar;
+class UCanvasPanel;
+class UTextBlock;
+class UMobaStatusTimeline;
+struct FGameplayTag;
 struct FOnAttributeChangeData;
 
 /**
@@ -17,14 +21,14 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	void BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet);
 	void UnbindFromAbilitySystem();
 
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
-protected:
+  protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "UI")
 	void OnHealthChanged(float CurrentHealth, float MaxHealth);
 
@@ -33,7 +37,7 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> HealthProgressBar;
-	UPROPERTY(meta=(BindWidgetOptional))
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> ShieldProgressBar;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -44,7 +48,40 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "UI|Team")
 	FLinearColor EnemyHealthColor = FLinearColor(0.96f, 0.22f, 0.16f);
 
-private:
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> StatusContainer;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> MarkBadgeContainer;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> EnergyContainer;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StatusLabel;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MarkBadgeText;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FormBadge;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> EnhancedBadge;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> FrenzyBadge;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> StatusProgressBar;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> MarkCountdownBar;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> EnergyProgressBar;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> LifeProgressBar;
+
+  private:
+	void RefreshStatus();
+	void OnStatusTag(FGameplayTag Tag, int32 Count);
+	void OnEnergy(const FOnAttributeChangeData&);
+	TWeakObjectPtr<UMobaStatusTimeline> Timeline;
+	FTimerHandle StatusTimer;
+	float LastFateEnd = 0;
+	float PulseStart = -1;
+
 	void RefreshTeamColor();
 	FTimerHandle TeamColorRetry;
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);

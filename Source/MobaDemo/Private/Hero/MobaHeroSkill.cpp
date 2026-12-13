@@ -1,4 +1,5 @@
 #include "Hero/MobaHeroSkill.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Economy/MobaRecovery.h"
@@ -517,6 +518,7 @@ void UMobaGA_Recall::RideCloud()
 		return;
 	Hero->Stage(CloudClip);
 	Route = Path->PathPoints;
+	Hero->StatusTimeline->SetFlightTime(Path->GetPathLength()/1200.f);
 	Hero->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
 	Node = 1;
 	Hero->GetWorldTimerManager().SetTimer(Timer, this, &UMobaGA_Recall::Fly, .0333333f, true);

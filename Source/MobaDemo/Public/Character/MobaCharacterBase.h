@@ -28,6 +28,7 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	GENERATED_BODY()
 
   public:
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UMobaStatusTimeline> StatusTimeline;
 	AMobaCharacterBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	//~ Begin IAbilitySystemInterface

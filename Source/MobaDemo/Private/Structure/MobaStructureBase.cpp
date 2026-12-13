@@ -1,4 +1,5 @@
 #include "Structure/MobaStructureBase.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Vision/MobaVision.h"
@@ -19,6 +20,7 @@
 AMobaStructureBase::AMobaStructureBase()
 {
 	bReplicates = true;
+	StatusTimeline = CreateDefaultSubobject<UMobaStatusTimeline>(TEXT("StatusTimeline"));
 	Vision = CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
 	Vision->VisionRadius = 1050.f;
 	bAlwaysRelevant = true;
@@ -46,6 +48,7 @@ void AMobaStructureBase::BeginPlay()
 {
 	Super::BeginPlay();
 	ASC->InitAbilityActorInfo(this, this);
+	StatusTimeline->Bind(ASC);
 	if (HasAuthority())
 	{
 		if (DefaultAttributesEffect)

@@ -1,5 +1,6 @@
 #include "UI/MobaHealthBarWidget.h"
 #include "TimerManager.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "GameFramework/PlayerController.h"
 #include "Framework/MobaPlayerState.h"
 #include "Combat/MobaTeamAgentInterface.h"
@@ -10,15 +11,18 @@
 
 void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet)
 {
-	if (!IsValid(InASC) || !IsValid(InAttributeSet))
+	if (!IsValid(InASC) || !IsValid(InAttributeSet) || !IsValid(InASC->GetAvatarActor()) ||
+	    InASC->GetAvatarActor()->GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
-	if (BoundASC.Get() == InASC && BoundAttributeSet.Get() == InAttributeSet && HealthChangedHandle.IsValid())
+	if (Timeline.IsValid() && Timeline->GetOwner() == InASC->GetAvatarActor() && BoundASC.Get() == InASC &&
+	    BoundAttributeSet.Get() == InAttributeSet && HealthChangedHandle.IsValid())
 	{
 		RefreshHealth();
 		RefreshMana();
+		RefreshStatus();
 		return;
 	}
 
@@ -26,18 +30,25 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
+	Timeline = InASC->GetAvatarActor()->FindComponentByClass<UMobaStatusTimeline>();
+	if (Timeline.IsValid())
+		Timeline->Changed.AddUObject(this, &UMobaHealthBarWidget::RefreshStatus);
+	InASC->RegisterGenericGameplayTagEvent().AddUObject(this, &UMobaHealthBarWidget::OnStatusTag);
+	InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetEnergyAttribute())
+	    .AddUObject(this, &UMobaHealthBarWidget::OnEnergy);
+	RefreshStatus();
 	RefreshTeamColor();
 
 	InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetShieldAttribute())
-		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
+	    .AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
 	HealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
-		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
+	                          .AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
 	MaxHealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute())
-		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
+	                             .AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
 	ManaChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute())
-		.AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
+	                        .AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
 	MaxManaChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute())
-		.AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
+	                           .AddUObject(this, &UMobaHealthBarWidget::HandleManaAttributeChanged);
 
 	RefreshHealth();
 	RefreshMana();
@@ -45,25 +56,40 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 {
-	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);
+	if (GetWorld())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);
+		GetWorld()->GetTimerManager().ClearTimer(StatusTimer);
+	}
+	if (Timeline.IsValid())
+		Timeline->Changed.RemoveAll(this);
+	Timeline.Reset();
+	LastFateEnd = 0;
+	PulseStart = -1;
 	if (UAbilitySystemComponent* ASC = BoundASC.Get())
 	{
+		ASC->RegisterGenericGameplayTagEvent().RemoveAll(this);
+		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetEnergyAttribute()).RemoveAll(this);
 		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetShieldAttribute()).RemoveAll(this);
 		if (HealthChangedHandle.IsValid())
 		{
-			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute()).Remove(HealthChangedHandle);
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
+			    .Remove(HealthChangedHandle);
 		}
 		if (MaxHealthChangedHandle.IsValid())
 		{
-			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute()).Remove(MaxHealthChangedHandle);
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute())
+			    .Remove(MaxHealthChangedHandle);
 		}
 		if (ManaChangedHandle.IsValid())
 		{
-			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute()).Remove(ManaChangedHandle);
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetManaAttribute())
+			    .Remove(ManaChangedHandle);
 		}
 		if (MaxManaChangedHandle.IsValid())
 		{
-			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute()).Remove(MaxManaChangedHandle);
+			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxManaAttribute())
+			    .Remove(MaxManaChangedHandle);
 		}
 	}
 
@@ -122,7 +148,8 @@ void UMobaHealthBarWidget::RefreshHealth()
 	if (ShieldProgressBar)
 	{
 		ShieldProgressBar->SetPercent(FMath::Clamp(Attributes->GetShield() / FMath::Max(MaxHealth, 1.f), 0.f, 1.f));
-		ShieldProgressBar->SetVisibility(Attributes->GetShield() > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		ShieldProgressBar->SetVisibility(Attributes->GetShield() > 0 ? ESlateVisibility::HitTestInvisible
+		                                                             : ESlateVisibility::Collapsed);
 	}
 	OnHealthChanged(CurrentHealth, MaxHealth);
 }
@@ -160,7 +187,8 @@ void UMobaHealthBarWidget::RefreshTeamColor()
 	const FGameplayTag Team = IMobaTeamAgentInterface::Execute_GetMobaTeamTag(Unit);
 	if (!Player || !Player->GetTeamTag().IsValid() || !Team.IsValid())
 	{
-		GetWorld()->GetTimerManager().SetTimer(TeamColorRetry, this, &UMobaHealthBarWidget::RefreshTeamColor, 0.25f, false);
+		GetWorld()->GetTimerManager().SetTimer(TeamColorRetry, this, &UMobaHealthBarWidget::RefreshTeamColor, 0.25f,
+		                                       false);
 		return;
 	}
 	HealthProgressBar->SetFillColorAndOpacity(Player->GetTeamTag() == Team ? AlliedHealthColor : EnemyHealthColor);

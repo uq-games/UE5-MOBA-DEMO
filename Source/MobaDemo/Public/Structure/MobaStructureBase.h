@@ -23,6 +23,7 @@ class MOBADEMO_API AMobaStructureBase : public AActor,
 {
 	GENERATED_BODY()
   public:
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UMobaStatusTimeline> StatusTimeline;
 	AMobaStructureBase();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vision") TObjectPtr<class UMobaVisionComponent> Vision;
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;

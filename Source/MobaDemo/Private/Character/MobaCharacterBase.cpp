@@ -1,4 +1,5 @@
 #include "Character/MobaCharacterBase.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -25,6 +26,7 @@
 AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer.SetDefaultSubobjectClass<UMobaCharacterMovementComponent>(CharacterMovementComponentName))
 {
+	StatusTimeline = CreateDefaultSubobject<UMobaStatusTimeline>(TEXT("StatusTimeline"));
 	Vision = CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
 	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
 	HardMovementBlockedTags.AddTag(MobaTags::State_Dead);
@@ -272,6 +274,7 @@ void AMobaCharacterBase::BindCombatStateCallbacks()
 		return;
 	}
 
+	StatusTimeline->Bind(ASC);
 	BushHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_InBush, EGameplayTagEventType::NewOrRemoved)
 	                 .AddUObject(this, &AMobaCharacterBase::RefreshBush);
 	RefreshBush(MobaTags::State_InBush, ASC->GetTagCount(MobaTags::State_InBush));
@@ -289,6 +292,12 @@ void AMobaCharacterBase::BindCombatStateCallbacks()
 
 void AMobaCharacterBase::UnbindCombatStateCallbacks()
 {
+	StatusTimeline->Unbind();
+	if (GetNetMode() != NM_DedicatedServer && OverheadHealthBarComponent)
+	{
+		if (auto* W = Cast<UMobaHealthBarWidget>(OverheadHealthBarComponent->GetUserWidgetObject()))
+			W->UnbindFromAbilitySystem();
+	}
 	if (UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get())
 	{
 		ASC->UnregisterGameplayTagEvent(BushHandle, MobaTags::State_InBush, EGameplayTagEventType::NewOrRemoved);

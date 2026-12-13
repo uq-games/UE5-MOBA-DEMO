@@ -1,4 +1,5 @@
 #include "Character/MobaSummonCharacter.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystem/MobaSummonManagerComponent.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -78,6 +79,7 @@ AMobaSummonCharacter *UMobaSummonManagerComponent::SpawnTrackedSummon(TSubclassO
 	New->InitializeSummon(*Summoner, Type);
 	New->FinishSpawning(Transform);
 	New->SetLifeSpan(LifeSeconds);
+	New->StatusTimeline->SetSummonLifetime(LifeSeconds);
 	Active.Add(New);
 	return New;
 }

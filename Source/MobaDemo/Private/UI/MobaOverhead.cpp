@@ -1,0 +1,154 @@
+#include "UI/MobaHealthBarWidget.h"
+#include "Presentation/MobaStatusTimeline.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Hero/MobaHainuo.h"
+#include "Hero/MobaHeroSkill.h"
+#include "Hero/MobaMilady.h"
+#include "Structure/MobaStructureBase.h"
+#include "Components/CanvasPanel.h"
+#include "Components/TextBlock.h"
+#include "Components/ProgressBar.h"
+#include "MobaGameplayTags.h"
+#include "TimerManager.h"
+
+using namespace MobaTags;
+namespace
+{
+void ShowPart(UWidget* Part, bool Show)
+{
+	if (Part)
+		Part->SetVisibility(Show ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+}
+void Gauge(UProgressBar* Bar, float Value, FLinearColor Color)
+{
+	if (!Bar)
+		return;
+	Bar->SetPercent(FMath::Clamp(Value, 0.f, 1.f));
+	Bar->SetFillColorAndOpacity(Color);
+}
+void Caption(UTextBlock* Label, const FString& Value, FLinearColor Color)
+{
+	if (!Label)
+		return;
+	Label->SetText(FText::FromString(Value));
+	Label->SetColorAndOpacity(FSlateColor(Color));
+}
+FLinearColor Warning(float Left)
+{
+	return FMath::Lerp(FLinearColor(1, .015f, .48f), FLinearColor(1, .84f, .88f),
+	                   .5f + .5f * FMath::Cos(Left * 31.416f));
+}
+struct FStatusStyle
+{
+	FGameplayTag Tag;
+	const TCHAR* Text;
+	FLinearColor Color;
+};
+} // namespace
+void UMobaHealthBarWidget::OnStatusTag(FGameplayTag Tag, int32)
+{
+	if (Tag == State_Dead || UMobaStatusTimeline::Inspectable(Tag))
+		RefreshStatus();
+}
+void UMobaHealthBarWidget::OnEnergy(const FOnAttributeChangeData&)
+{
+	RefreshStatus();
+}
+void UMobaHealthBarWidget::RefreshStatus()
+{
+	auto* Track = Timeline.Get();
+	auto* ASC = BoundASC.Get();
+	auto* Unit = Track ? Track->GetOwner() : nullptr;
+	if (!GetWorld() || GetWorld()->GetNetMode() == NM_DedicatedServer)
+		return;
+	auto& Timers = GetWorld()->GetTimerManager();
+	const bool Alive = ASC && Unit && BoundAttributeSet.IsValid() && ASC->GetAvatarActor() == Unit &&
+	                   !ASC->HasMatchingGameplayTag(State_Dead);
+	const bool Visible = Alive && UMobaStatusTimeline::Visible(Unit);
+	// Screen-space components suppress their entire tree in fog, including static badges.
+	const bool Monkey = Alive && Unit->IsA<AMobaLiuErCharacter>();
+	const bool Sea = Alive && Unit->IsA<AMobaHainuo>();
+	const bool Mech = Alive && Unit->IsA<AMobaMiladyMechCharacter>();
+	const FLinearColor Gold(1, .72f, .09f), Ice(.15f, .95f, 1), Pink(1, .15f, .65f);
+	ShowPart(EnergyContainer, Monkey);
+	ShowPart(FormBadge, Sea);
+	ShowPart(EnhancedBadge, Monkey && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack));
+	ShowPart(FrenzyBadge, Mech && ASC->HasMatchingGameplayTag(State_Buff_MechFrenzy));
+	if (Monkey)
+	{
+		const float Energy = BoundAttributeSet->GetEnergy();
+		Gauge(EnergyProgressBar, Energy / 60.f,
+		      Energy < 30   ? FLinearColor(.66f, .22f, .025f)
+		      : Energy < 60 ? Gold
+		                    : FLinearColor(1, .085f, .01f));
+	}
+	if (Sea)
+	{
+		const bool Close = ASC->HasMatchingGameplayTag(State_Form_Melee);
+		Caption(FormBadge, Close ? TEXT("近") : TEXT("远"), Close ? Gold : Ice);
+	}
+	const float Now = Alive ? Track->Now() : 0;
+	const auto Active = [&](FGameplayTag Tag) -> const FMobaStatusClock* {
+		auto* Entry = Alive ? Track->Clock(Tag) : nullptr;
+		return Entry && (Entry->Span <= 0 || Entry->End > Now) ? Entry : nullptr;
+	};
+	static const FStatusStyle Styles[] = {{State_CrowdControl_Stun, TEXT("眩晕"), {1, .88f, .12f}},
+	                                      {State_CrowdControl_Airborne, TEXT("击飞"), {1, .54f, .03f}},
+	                                      {State_CrowdControl_Root, TEXT("定身"), {1, .28f, .045f}},
+	                                      {State_Combat_Untargetable, TEXT("无法选中"), {1, .96f, .78f}},
+	                                      {State_CrowdControl_Unstoppable, TEXT("霸体"), Gold},
+	                                      {State_Ability_CloudRecall, TEXT("筋斗云"), Ice},
+	                                      {State_Ability_Recalling, TEXT("回城中"), Ice},
+	                                      {State_Debuff_LiuErSunk, TEXT("陷地"), {1, .18f, .06f}},
+	                                      {State_Debuff_MiladySlow, TEXT("减速"), {.69f, .62f, 1}},
+	                                      {State_Debuff_HainuoSlow, TEXT("减速"), Ice},
+	                                      {State_Debuff_MiladyUltSlow, TEXT("减速"), {.8f, .54f, 1}},
+	                                      {State_Debuff_Slow, TEXT("减速"), {.48f, .77f, 1}},
+	                                      {State_Summon_Activating, TEXT("激活中"), Pink}};
+	const FMobaStatusClock* Status = nullptr;
+	if (Alive && !Unit->IsA<AMobaStructureBase>())
+		for (const auto& Style : Styles)
+		{
+			// The domain's self lock prevents movement, it is not an enemy root.
+			if (Style.Tag == State_CrowdControl_Root && Active(State_Ability_HainuoDomain))
+				continue;
+			Status = Active(Style.Tag);
+			if (!Status)
+				continue;
+			Caption(StatusLabel, Style.Text, Style.Color);
+			const float Fraction = Status->Fraction(Now);
+			Gauge(StatusProgressBar, Style.Tag == State_Summon_Activating ? 1 - Fraction : Fraction, Style.Color);
+			break;
+		}
+	ShowPart(StatusContainer, Visible && Status);
+	const auto* Bomb = Active(State_Mark_MiladyUlt);
+	const auto* Fate = Active(State_Mark_Hainuo);
+	const auto* Mark = Bomb ? Bomb : Fate;
+	ShowPart(MarkBadgeContainer, Visible && Mark);
+	if (Mark && MarkBadgeContainer)
+	{
+		const float Left = Mark->Remaining(Now);
+		const auto Tint = Bomb ? (Left <= .8f ? Warning(Left) : Pink) : Ice;
+		Caption(MarkBadgeText,
+		        Bomb ? FString::Printf(TEXT("磁场引爆  %.1f"), FMath::CeilToFloat(Left * 10) / 10)
+		             : TEXT("◆  命运印记  ◆"),
+		        Tint);
+		Gauge(MarkCountdownBar, Mark->Fraction(Now), Tint);
+		if (!Bomb && Fate->End > LastFateEnd + .01f)
+			PulseStart = Now;
+		const float Ease = FMath::Clamp(1 - (Now - PulseStart) / .32f, 0.f, 1.f);
+		const float Scale = Bomb ? 1.f : 1.f + .35f * Ease * Ease;
+		MarkBadgeContainer->SetRenderScale(FVector2D(Scale, Scale));
+		MarkBadgeContainer->SetRenderTranslation(FVector2D(0, Status ? 0 : 29));
+	}
+	LastFateEnd = Fate ? Fate->End : 0;
+	const float Life = Mech ? Track->LifeRemaining() : 0;
+	ShowPart(LifeProgressBar, Visible && Life > 0 && !Active(State_Summon_Activating));
+	if (Life > 0)
+		Gauge(LifeProgressBar, Track->LifeFraction(), Life <= 1.5f ? Warning(Life) : FLinearColor(.72f, .42f, 1));
+	if (!Status && !Mark && Life <= 0)
+		Timers.ClearTimer(StatusTimer);
+	else if (!Timers.IsTimerActive(StatusTimer))
+		Timers.SetTimer(StatusTimer, this, &UMobaHealthBarWidget::RefreshStatus, .05f, true);
+}
