@@ -22,6 +22,10 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 
 public:
 	AMobaPlayerController();
+	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_PurchaseItem(FName ItemId);
+	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_SellItem(int32 SlotIndex);
+	void ToggleShop();
+	UPROPERTY(EditDefaultsOnly, Category="Input") TObjectPtr<UInputAction> ShopAction;
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

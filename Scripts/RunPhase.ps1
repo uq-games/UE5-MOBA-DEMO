@@ -1,0 +1,18 @@
+param([string]$Phase="3B",[string]$Action="Build",[string]$Script="")
+$ErrorActionPreference="Stop"
+Set-Location "$PSScriptRoot/.."
+$root=(Get-Location).Path
+$engine="G:\Program Files\Epic Games\UE_5.9\Engine"
+$out="$root\Saved\Phase$($Phase)_Verification"
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+$project="$root\MobaDemo.uproject"
+if ($Action -eq 'Build'){
+ if(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'" | Where-Object {$_.CommandLine -match 'MobaDemo.uproject'}){throw "Close MobaDemo editor before build"}
+ & "$engine\Build\BatchFiles\Build.bat" MobaDemoEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE 2>&1 | Tee-Object "$out\EditorBuild.log"
+ if ($LASTEXITCODE -or (Select-String -Path "$out\EditorBuild.log" -Pattern "C4996|deprecated|弃用")){throw 'Build gate failed'}
+} else {
+ $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
+ $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
+ $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -Wait -PassThru
+ if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}
+}

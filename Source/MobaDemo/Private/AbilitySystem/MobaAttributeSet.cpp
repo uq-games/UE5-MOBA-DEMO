@@ -16,6 +16,9 @@ UMobaAttributeSet::UMobaAttributeSet()
 void UMobaAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, Shield, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, AbilityPower, COND_None, REPNOTIFY_Always);
+
 
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, Health, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
@@ -46,7 +49,7 @@ void UMobaAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	{
 		NewValue = FMath::Max(NewValue, 0.0f);
 	}
-	else if (Attribute == GetMoveSpeedAttribute())
+	else if (Attribute == GetMoveSpeedAttribute() || Attribute == GetShieldAttribute() || Attribute == GetAbilityPowerAttribute())
 	{
 		NewValue = FMath::Max(NewValue, 0.0f);
 	}
@@ -75,9 +78,12 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 		}
 
 		const float PreviousHealth = GetHealth();
-		const float MitigatedDamage = FMath::Min(PreviousHealth,
+		const float MitigatedDamage = FMath::Min(PreviousHealth + GetShield(),
 			LocalIncomingDamage * (100.0f / (100.0f + FMath::Max(GetArmor(), 0.0f))));
-		SetHealth(FMath::Clamp(PreviousHealth - MitigatedDamage, 0.0f, GetMaxHealth()));
+		const float Absorbed = FMath::Min(GetShield(), MitigatedDamage);
+		const float HealthDamage = MitigatedDamage - Absorbed;
+		if (Absorbed > 0) SetShield(GetShield() - Absorbed);
+		if (HealthDamage > 0) SetHealth(FMath::Max(0.f, PreviousHealth - HealthDamage));
 		AActor* Attacker = Data.EffectSpec.GetEffectContext().GetEffectCauser();
 		if (!Cast<IMobaCombatUnitInterface>(Attacker))
 		{
@@ -85,22 +91,31 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			if (const auto* State = Cast<APlayerState>(Attacker))
 				Attacker = State->GetPawn();
 		}
-		if (MitigatedDamage > 0.0f)
+		if (Absorbed > 0)
+		{
+			UE_LOG(LogTemp, Verbose, TEXT("Shield absorbed %f"), Absorbed);
+			OnShieldAbsorbedDamage.Broadcast(Victim, Attacker, Absorbed);
+		}
+		if (HealthDamage > 0 && IsValid(Victim))
 		{
 			FGameplayCueParameters Cue(Data.EffectSpec.GetEffectContext());
-			Cue.RawMagnitude = MitigatedDamage;
+			Cue.RawMagnitude = HealthDamage;
 			if (IsValid(Victim))
 			{
 				Cue.Location = Victim->GetActorLocation();
 			}
 			Data.Target.ExecuteGameplayCue(MobaTags::GameplayCue_Combat_Hit, Cue);
 			if (auto* Listener = Cast<IMobaUnitDeathListener>(Victim->GetWorld()->GetAuthGameMode()))
-				Listener->NotifyUnitDamaged(*Victim, Attacker, MitigatedDamage);
+				Listener->NotifyUnitDamaged(*Victim, Attacker, HealthDamage);
 		}
-		if (GetHealth() <= 0.0f && IsValid(Victim))
+		if (HealthDamage > 0 && GetHealth() <= 0.0f && IsValid(Victim))
 		{
 			Unit->HandleUnitDeath(Attacker);
 		}
+	}
+	else if (Data.EvaluatedData.Attribute == GetShieldAttribute())
+	{
+		SetShield(FMath::Max(GetShield(), 0.f));
 	}
 	else if (Data.EvaluatedData.Attribute == GetHealthAttribute())
 	{
@@ -124,6 +139,16 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	{
 		SetMoveSpeed(FMath::Max(GetMoveSpeed(), 0.0f));
 	}
+}
+
+void UMobaAttributeSet::OnRep_Shield(const FGameplayAttributeData& OldValue)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, Shield, OldValue);
+}
+
+void UMobaAttributeSet::OnRep_AbilityPower(const FGameplayAttributeData& OldValue)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, AbilityPower, OldValue);
 }
 
 void UMobaAttributeSet::OnRep_Health(const FGameplayAttributeData& OldHealth)

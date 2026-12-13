@@ -70,5 +70,7 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
 	float AttackDamageScale = 1.0f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Ability|Damage")
+	float AbilityPowerScale = 0.f;
 
 };

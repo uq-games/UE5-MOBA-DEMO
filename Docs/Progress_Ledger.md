@@ -31,15 +31,11 @@
 
 ## Phase 3B：经济系统、6 格商店、回血机制与中立野怪
 
-- **状态**：`[PENDING]`
-- **新增 / 修改 C++ 文件**：
-  - *(待 ChatGPT 完成后填写)*
-- **新增 / 修改编辑器资产**：
-  - *(待 ChatGPT 完成后填写)*
-- **契约变更与接口扩展（Contract Deltas）**：
-  - *(例如：新增 `Shield` / `AbilityPower` 属性、`OnShieldAbsorbedDamage` 钩子、背包/商店组件或 RPC 签名等)*
-- **门禁验证记录**（编译 / 红线审计 / PIE 日志与截图路径）：
-  - *(待填写)*
+- **状态**　`[PASSED]`。开工基线 `2586464`。
+- **属性与经济**　`UMobaAttributeSet` 同步 Shield / AbilityPower，`OnShieldAbsorbedDamage(Victim, Attacker, Amount)` 只在权威端触发。技能伤害新增 AbilityPowerScale。背包由 PlayerState 的 `UMobaInventoryComponent` 同步 Wallet、EquippedItems，六个独立 GE 句柄仅在服务端保存。PC 的 Server_PurchaseItem(FName) 和 Server_SellItem(int32) 经 Owner 与组件校验交易。GameMode::PayIncome / HandleCombatReward 读取 GameState.Economy 的 `UMobaEconomyConfig`，合并等级成长、奖励、目录与泉水开关。每秒 3 金，升级从 120 经验起每级递增 40，最多 15 级。
+- **单位和关卡**　AMobaFountainRegenVolume / AMobaHealPackActor 对齐双边 PlayerStart、Trigger_HealPack。现有血包 Core、FX、Light 由可用性回调控制。AMobaNeutralCampSpawner 在 (0,±1370,80) 投影到导航 Z=10，15 秒首刷、45 秒重生。AMobaNeutralCreepCharacter / AMobaNeutralAIController 复用小兵动画、普攻及自有 ASC。Team.Neutral 复用原有有效标签不等即敌对规则，FindTarget 和兵线协防排除中立。河蟹另施加独立回蓝 GE，避免把常驻速度加成做成周期叠加。
+- **资产**　以 `/Game/Blueprints/` 为根，Items/DA_Economy、Item_* 和 GE_* 共九套，Game/BP_MobaGameState、BP_HealPack，Player/IA_Shop、IMC_MobaDefault、BP_PlayerController，UI/WBP_BattleHUD、WBP_ShopSlot、WBP_OverheadHealthBar。B 键开关，点击商品购买，开店时点击背包出售。Minions/BP_Neutral_RiverCrab、BP_Neutral_Elite 使用已核验 TurtleShell / Beholder 及同骨架四段动画。AbilitySystem/GE_LevelUp、GE_Recovery、GE_RiverMana、GE_Buff_*、GE_*_DefaultAttributes、GameplayCues/GCN_Buff_Neutral、GCN_Pickup_Heal。GE_QA_Shield 仅用于测试。
+- **验证**　`Saved/Phase3B_Verification/` 下 EditorBuild.log、Audit.txt、AssetAssembly.log、PIE.log、FinalChecks.txt 和 Moba*.png。UE 5.9 Development 编译零错误、零弃用警告，静态审计零命中。双客户端 DS PIE 最后有效场景共 75（36 + 2 + 37） 项。真实输入检查移动、Q 与开店，交易调用客户端 RPC，用服务器传送及伤害 GE 布置击杀等条件。日志保留早期测试脚本调整记录，原有 Greystone 示例蓝图 VR 节点、输入映射、AnimBP 除零、空粒子通知及引擎启动 Condition failed 日志仍存在。 到期后两个客户端的 Aura Actor 均隐藏、Owner 和 Parent 均为空，已符合引擎回收行为，Cascade 组件的 IsActive 仍为真，单独检查该标记会误报。详见 [复测说明](Phase3/Phase3B_Verification.md)。
 
 ---
 

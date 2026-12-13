@@ -30,6 +30,8 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Economy")
+	TObjectPtr<class UMobaEconomyConfig> Economy;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(ReplicatedUsing = OnRep_MatchResult, BlueprintReadOnly, Category = "Match") FMobaMatchResult MatchResult;
 	DECLARE_MULTICAST_DELEGATE(FOnMatchResultChanged);

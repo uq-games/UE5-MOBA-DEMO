@@ -49,6 +49,14 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	void ToggleShop();
+	void RefreshEconomy();
+	UFUNCTION(BlueprintImplementableEvent) void OnShopToggled(bool bOpen);
+	UFUNCTION(BlueprintImplementableEvent) void OnEconomyUpdated(int32 Gold,int32 Level,int32 Experience,int32 Next);
+	UFUNCTION(BlueprintImplementableEvent) void OnInventoryUpdated(const TArray<FName>& Items);
+	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> WalletText;
+	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UProgressBar> ExperienceBar;
+	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UWidget> ShopPanel;
 	void BindToPlayerState(AMobaPlayerState* PlayerState);
 
 protected:

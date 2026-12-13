@@ -1,0 +1,41 @@
+#pragma once
+#include "Components/ActorComponent.h"
+#include "GameplayEffectTypes.h"
+#include "MobaInventoryComponent.generated.h"
+
+class UMobaEconomyConfig;
+
+USTRUCT(BlueprintType)
+struct FMobaWallet
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) int32 Gold = 500;
+	UPROPERTY(BlueprintReadOnly) int32 Level = 1;
+	UPROPERTY(BlueprintReadOnly) int32 Experience = 0;
+	UPROPERTY(BlueprintReadOnly) int32 NextLevelExp = 120;
+};
+
+UCLASS()
+class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
+{
+	GENERATED_BODY()
+  public:
+	UMobaInventoryComponent();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	UPROPERTY(ReplicatedUsing = OnRep_Wallet, BlueprintReadOnly) FMobaWallet Wallet;
+	UPROPERTY(ReplicatedUsing = OnRep_Inventory, BlueprintReadOnly) TArray<FName> EquippedItems;
+	DECLARE_MULTICAST_DELEGATE(FChanged);
+	FChanged OnEconomyChanged;
+	FChanged OnInventoryChanged;
+	void Award(int32 Gold, int32 Experience);
+	void Purchase(FName Id);
+	void Sell(int32 Index);
+	const UMobaEconomyConfig *Config() const;
+
+  private:
+	UFUNCTION() void OnRep_Wallet();
+	UFUNCTION() void OnRep_Inventory();
+	bool CanTrade() const;
+	bool bTrading = false;
+	TArray<FActiveGameplayEffectHandle> Handles;
+};

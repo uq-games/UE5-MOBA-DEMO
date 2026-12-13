@@ -1,5 +1,8 @@
 #include "UI/MobaHUDWidget.h"
 #include "Components/TextBlock.h"
+#include "Economy/MobaInventoryComponent.h"
+#include "Economy/MobaItemDefinition.h"
+#include "UI/MobaShopSlot.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -52,6 +55,8 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 		OwnState = PlayerState;
 		if (PlayerState)
 		{
+			PlayerState->Inventory->OnEconomyChanged.AddUObject(this,&UMobaHUDWidget::RefreshEconomy);
+			PlayerState->Inventory->OnInventoryChanged.AddUObject(this,&UMobaHUDWidget::RefreshEconomy);
 			PlayerState->OnRespawnChanged.AddUObject(this, &UMobaHUDWidget::RefreshTimers);
 			OwnASC = Cast<UMobaAbilitySystemComponent>(PlayerState->GetAbilitySystemComponent());
 			if (UMobaAbilitySystemComponent* ASC = OwnASC.Get())
@@ -68,6 +73,7 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 			}
 		}
 	}
+	RefreshEconomy();
 	RefreshAttributes();
 }
 
@@ -75,6 +81,8 @@ void UMobaHUDWidget::UnbindPlayerState()
 {
 	if (AMobaPlayerState* PlayerState = OwnState.Get())
 	{
+		PlayerState->Inventory->OnEconomyChanged.RemoveAll(this);
+		PlayerState->Inventory->OnInventoryChanged.RemoveAll(this);
 		PlayerState->OnRespawnChanged.RemoveAll(this);
 	}
 	if (UMobaAbilitySystemComponent* ASC = OwnASC.Get())
@@ -115,6 +123,7 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 		MobaGameState->OnRosterChanged.AddUObject(this, &UMobaHUDWidget::BindRoster);
 	}
 	BindRoster();
+	RefreshEconomy();
 	RefreshTimers();
 }
 
@@ -253,6 +262,7 @@ void UMobaHUDWidget::RefreshMatchResult()
 	    !Player->GetTeamTag().IsValid() || !Match->MatchResult.WinningTeamTag.IsValid())
 		return;
 	bDisplayedResult = true;
+	if (ShopPanel) ShopPanel->SetVisibility(ESlateVisibility::Collapsed);
 	const bool bWon = Player->GetTeamTag() == Match->MatchResult.WinningTeamTag;
 	UWidget* Panel = bWon ? VictoryPanel.Get() : DefeatPanel.Get();
 	if (ResultBackdrop)
@@ -288,4 +298,42 @@ void UMobaHUDWidget::AnimateMatchResult()
 		ResultBackdrop->SetRenderOpacity(Alpha);
 	if (Alpha >= 1.f || !ActiveResultPanel.IsValid())
 		GetWorld()->GetTimerManager().ClearTimer(ResultAnimationTimer);
+}
+
+void UMobaHUDWidget::ToggleShop()
+{
+	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
+	if (!ShopPanel || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress) return;
+	const bool bOpen = ShopPanel->GetVisibility() == ESlateVisibility::Collapsed;
+	ShopPanel->SetVisibility(bOpen ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+	OnShopToggled(bOpen);
+	RefreshEconomy();
+}
+
+void UMobaHUDWidget::RefreshEconomy()
+{
+	auto* PS = OwnState.Get();
+	if (!PS || !PS->Inventory) return;
+	const auto* Rules = PS->Inventory->Config();
+	if (!Rules) return;
+	const auto& Data = PS->Inventory->Wallet;
+	const auto& Items = PS->Inventory->EquippedItems;
+	const bool bOpen = ShopPanel && ShopPanel->GetVisibility() != ESlateVisibility::Collapsed;
+	if (WalletText)
+		WalletText->SetText(FText::FromString(FString::Printf(TEXT("Lv %d     %d G     [B] 商店"),Data.Level,Data.Gold)));
+	if (ExperienceBar)
+		ExperienceBar->SetPercent(Data.NextLevelExp ? float(Data.Experience)/Data.NextLevelExp : 1.f);
+	for (int32 i=0;i<6;++i)
+	{
+		if (auto* ItemSlot=Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Slot%d"),i))))
+			ItemSlot->Present(Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr,i,Data.Gold,bOpen);
+	}
+	if (bOpen)
+	{
+		for (int32 i=0;i<Rules->Catalog.Num();++i)
+			if (auto* ItemSlot=Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Buy%d"),i))))
+				ItemSlot->Present(Rules->Catalog[i],INDEX_NONE,Data.Gold,true);
+	}
+	OnEconomyUpdated(Data.Gold,Data.Level,Data.Experience,Data.NextLevelExp);
+	OnInventoryUpdated(Items);
 }

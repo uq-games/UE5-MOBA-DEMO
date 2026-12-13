@@ -24,6 +24,8 @@ class MOBADEMO_API AMobaPlayerState : public APlayerState, public IAbilitySystem
 
 public:
 	AMobaPlayerState();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Economy")
+	TObjectPtr<class UMobaInventoryComponent> Inventory;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

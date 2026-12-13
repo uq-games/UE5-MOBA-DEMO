@@ -12,6 +12,7 @@
 	GAMEPLAYATTRIBUTE_VALUE_INITTER(PropertyName)
 
 struct FGameplayEffectModCallbackData;
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FMobaShieldAbsorbed, AActor*, Victim, AActor*, Attacker, float, Amount);
 
 /**
  * MOBA 核心战斗属性集与 Meta 属性骨架
@@ -27,6 +28,19 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
+
+	UPROPERTY(BlueprintAssignable, Category="Attributes")
+	FMobaShieldAbsorbed OnShieldAbsorbedDamage;
+
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_Shield, Category="Attributes")
+	FGameplayAttributeData Shield;
+	ATTRIBUTE_ACCESSORS(UMobaAttributeSet, Shield)
+	UFUNCTION() void OnRep_Shield(const FGameplayAttributeData& OldValue);
+
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_AbilityPower, Category="Attributes")
+	FGameplayAttributeData AbilityPower;
+	ATTRIBUTE_ACCESSORS(UMobaAttributeSet, AbilityPower)
+	UFUNCTION() void OnRep_AbilityPower(const FGameplayAttributeData& OldValue);
 
 	//~ Vital Attributes
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Health, Category = "Attributes|Vital")

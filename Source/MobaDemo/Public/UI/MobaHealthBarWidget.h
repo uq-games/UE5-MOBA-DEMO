@@ -33,6 +33,8 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> HealthProgressBar;
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UProgressBar> ShieldProgressBar;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> ManaProgressBar;

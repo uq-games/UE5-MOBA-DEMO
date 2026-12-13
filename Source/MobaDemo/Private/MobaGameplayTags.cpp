@@ -2,6 +2,15 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Team_Neutral, "Team.Neutral");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Neutral, "Unit.Neutral");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Neutral_Crab, "Unit.Neutral.Crab");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Neutral_Elite, "Unit.Neutral.Elite");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Buff_Neutral, "GameplayCue.Buff.Neutral");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Pickup_Heal, "GameplayCue.Pickup.Heal");
+	UE_DEFINE_GAMEPLAY_TAG(Data_Heal, "Data.Heal");
+	UE_DEFINE_GAMEPLAY_TAG(Data_Mana, "Data.Mana");
+
 	UE_DEFINE_GAMEPLAY_TAG(Team_Blue, "Team.Blue");
 	UE_DEFINE_GAMEPLAY_TAG(Team_Red, "Team.Red");
 

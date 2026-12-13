@@ -36,7 +36,7 @@ AActor *IMobaCombatUnitInterface::FindTarget(AActor &Source, float Range, bool b
 			continue;
 		const FGameplayTag Type = CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag();
 		const bool bBuilding = Type.MatchesTag(MobaTags::Unit_Structure);
-		if (bTower && bBuilding)
+		if ((bTower && bBuilding) || Type.MatchesTag(MobaTags::Unit_Neutral))
 			continue;
 		const int32 Priority = Type.MatchesTag(MobaTags::Unit_Hero) ? 2 : (bBuilding ? 1 : 0);
 		const float Distance = EdgeDistance(Source, *Candidate);

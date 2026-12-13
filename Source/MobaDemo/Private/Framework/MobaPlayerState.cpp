@@ -1,5 +1,6 @@
 #include "Framework/MobaPlayerState.h"
 #include "Abilities/GameplayAbility.h"
+#include "Economy/MobaInventoryComponent.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "GameplayEffect.h"
@@ -7,6 +8,7 @@
 
 AMobaPlayerState::AMobaPlayerState()
 {
+	Inventory = CreateDefaultSubobject<UMobaInventoryComponent>(TEXT("Inventory"));
 	AbilitySystemComponent = CreateDefaultSubobject<UMobaAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AttributeSet = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("AttributeSet"));
 	

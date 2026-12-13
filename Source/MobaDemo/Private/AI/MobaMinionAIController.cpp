@@ -43,7 +43,8 @@ void AMobaMinionAIController::OnDamage(AActor &Victim, AActor *Attacker, float)
 	auto *Minion = Cast<AMobaMinionCharacter>(GetPawn());
 	const auto *Unit = Cast<IMobaCombatUnitInterface>(&Victim);
 	if (!Minion || !Unit || !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
-		!IMobaCombatUnitInterface::CanAttack(Minion, Attacker) || Minion->IsHostileTo(&Victim) ||
+		!IMobaCombatUnitInterface::CanAttack(Minion, Attacker) ||
+		CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Neutral) || Minion->IsHostileTo(&Victim) ||
 		IMobaCombatUnitInterface::EdgeDistance(*Minion, Victim) > AggroRadius)
 		return;
 	if (IMobaCombatUnitInterface::EdgeDistance(*Minion, *Attacker) <= AggroRadius)

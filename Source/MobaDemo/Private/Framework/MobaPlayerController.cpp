@@ -16,6 +16,7 @@
 #include "MobaGameplayTags.h"
 #include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
+#include "Economy/MobaInventoryComponent.h"
 
 AMobaPlayerController::AMobaPlayerController()
 {
@@ -40,7 +41,7 @@ void AMobaPlayerController::BeginPlay()
 		BattleHUD = CreateWidget<UMobaHUDWidget>(this, BattleHUDClass);
 		if (BattleHUD)
 		{
-			BattleHUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+			BattleHUD->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			BattleHUD->AddToPlayerScreen();
 		}
 	}
@@ -99,6 +100,25 @@ void AMobaPlayerController::OnRep_PlayerState()
 	}
 }
 
+void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
+{
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	if (HasAuthority() && PS && PS->GetOwner() == this && PS->Inventory)
+		PS->Inventory->Purchase(ItemId);
+}
+
+void AMobaPlayerController::Server_SellItem_Implementation(int32 SlotIndex)
+{
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	if (HasAuthority() && PS && PS->GetOwner() == this && PS->Inventory)
+		PS->Inventory->Sell(SlotIndex);
+}
+
+void AMobaPlayerController::ToggleShop()
+{
+	if (IsLocalController() && BattleHUD) BattleHUD->ToggleShop();
+}
+
 void AMobaPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -108,6 +128,8 @@ void AMobaPlayerController::SetupInputComponent()
 		return;
 	}
 
+	if (ShopAction)
+		Input->BindAction(ShopAction, ETriggerEvent::Started, this, &AMobaPlayerController::ToggleShop);
 	if (MoveAction)
 	{
 		Input->BindAction(MoveAction, ETriggerEvent::Started, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveStarted);

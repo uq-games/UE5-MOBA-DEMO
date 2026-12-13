@@ -28,6 +28,8 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 	BoundAttributeSet = InAttributeSet;
 	RefreshTeamColor();
 
+	InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetShieldAttribute())
+		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
 	HealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
 		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
 	MaxHealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMaxHealthAttribute())
@@ -46,6 +48,7 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);
 	if (UAbilitySystemComponent* ASC = BoundASC.Get())
 	{
+		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetShieldAttribute()).RemoveAll(this);
 		if (HealthChangedHandle.IsValid())
 		{
 			ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute()).Remove(HealthChangedHandle);
@@ -116,6 +119,11 @@ void UMobaHealthBarWidget::RefreshHealth()
 		HealthProgressBar->SetPercent(Ratio);
 	}
 
+	if (ShieldProgressBar)
+	{
+		ShieldProgressBar->SetPercent(FMath::Clamp(Attributes->GetShield() / FMath::Max(MaxHealth, 1.f), 0.f, 1.f));
+		ShieldProgressBar->SetVisibility(Attributes->GetShield() > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 	OnHealthChanged(CurrentHealth, MaxHealth);
 }
 

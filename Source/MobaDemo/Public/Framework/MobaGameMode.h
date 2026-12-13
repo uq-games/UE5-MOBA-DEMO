@@ -23,6 +23,9 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 
 public:
 	AMobaGameMode();
+	virtual void BeginPlay() override;
+	void PayIncome();
+	FTimerHandle IncomeTimer;
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;

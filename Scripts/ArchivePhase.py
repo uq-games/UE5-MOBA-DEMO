@@ -1,0 +1,26 @@
+"""Extract the last run of each required PIE scenario, preserving original output."""
+from pathlib import Path
+import re,shutil,sys
+root=Path(__file__).resolve().parents[1]
+phase=sys.argv[1]
+out=root/'Saved'/f'Phase{phase}_Verification'
+log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
+assert 'Result: Succeeded' in (out/'EditorBuild.log').read_text(encoding='utf8',errors='replace')
+assert (out/'Audit.txt').read_text(encoding='utf8').endswith('Violations = 0')
+assert not re.search('Fatal error:|Ensure condition failed',log)
+lines=[]
+for arg in sys.argv[2:]:
+    if arg.endswith('.png'):
+        assert f'"{arg[:-4]}" taken' in log,arg
+        shutil.copy2(root/'Saved/Screenshots/WindowsEditor'/arg,out/arg)
+        continue
+    name,minimum=arg.split('=')
+    case=log.rsplit('LogPython: CASE '+name+'\n',1)
+    assert len(case)==2,name
+    session=case[1].split('LogPython: CASE ')[0]
+    checks=[line.split('CHECK ',1)[1] for line in session.splitlines() if 'MOBA3 CHECK ' in line]
+    assert len(checks)>=int(minimum) and all(c.startswith('PASS ') for c in checks),name
+    assert 'MOBA3 PIE FINISHED ('+str(len(checks))+', 0)' in session,name
+    lines.extend([f'{name} ({len(checks)})',*checks,''])
+(out/'FinalChecks.txt').write_text('\n'.join(lines),encoding='utf8')
+print(sum(1 for l in lines if l.startswith('PASS ')), 'passed')

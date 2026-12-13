@@ -22,16 +22,18 @@ bool UMobaGameplayAbility::GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo
 
 float UMobaGameplayAbility::CalculateSkillDamage() const
 {
+	float AbilityPower = 0.f;
 	float AttackDamage = 0.0f;
 	if (const UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo())
 	{
 		if (const UMobaAttributeSet* AttributeSet = SourceASC->GetSet<UMobaAttributeSet>())
 		{
+			AbilityPower = AttributeSet->GetAbilityPower();
 			AttackDamage = AttributeSet->GetAttackDamage();
 		}
 	}
 
-	return FMath::Max(BaseDamage + AttackDamage * AttackDamageScale, 0.0f);
+	return FMath::Max(BaseDamage + AttackDamage * AttackDamageScale + AbilityPower * AbilityPowerScale, 0.0f);
 }
 
 bool UMobaGameplayAbility::ApplyDamageToTarget(AActor* TargetActor, float DamageAmount) const
