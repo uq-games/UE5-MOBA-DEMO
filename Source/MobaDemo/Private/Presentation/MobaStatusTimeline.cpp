@@ -193,6 +193,11 @@ void UMobaStatusTimeline::HighlightEcho()
 		EchoUntil = GetWorld()->GetTimeSeconds() + .09f;
 }
 
+bool UMobaStatusTimeline::IsEchoHighlighted() const
+{
+	return GetWorld() && EchoUntil > GetWorld()->GetTimeSeconds();
+}
+
 void UMobaStatusTimeline::UpdateGlyphs()
 {
 	auto* Unit = GetOwner();
@@ -237,16 +242,14 @@ void UMobaStatusTimeline::UpdateGlyphs()
 		if (!Plane->GetRelativeLocation().Equals(Offset))
 			Plane->SetRelativeLocation(Offset);
 		if (auto* Ink = Cast<UMaterialInstanceDynamic>(Plane->GetMaterial(0)))
-		{
 			Ink->SetScalarParameterValue(TEXT("RadialProgress"), Entry->Fraction(Time));
-			Ink->SetScalarParameterValue(TEXT("Echo"),
-			                             Kind == 0 && EchoUntil > GetWorld()->GetTimeSeconds() ? 1.f : 0.f);
-		}
 	};
-	Draw(State_Mark_Hainuo, "FatePrism", 0, {54, 54}, Top + 58);
-	Draw(State_Mark_MiladyUlt, "MagneticBeacon", 1, {53, 53}, Top + 60);
+	const auto Marked = [this, Time](FGameplayTag Tag) {
+		const auto* Mark = Clock(Tag);
+		return Mark && (Mark->Span <= 0 || Mark->End > Time);
+	};
 	Draw(State_CrowdControl_Stun, "StunStars", 2, {70, 34},
-	     Top + (Glyphs.Contains(State_Mark_MiladyUlt) || Glyphs.Contains(State_Mark_Hainuo) ? 20 : 54));
+	     Top + (Marked(State_Mark_MiladyUlt) || Marked(State_Mark_Hainuo) ? 20 : 54));
 	Draw(State_Ability_HainuoDomain, "DomainGuard", 3, {119, 136}, 0);
 	auto& Timers = GetWorld()->GetTimerManager();
 	if (!Running)

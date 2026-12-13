@@ -8,6 +8,7 @@
 #include "Structure/MobaStructureBase.h"
 #include "Components/CanvasPanel.h"
 #include "Components/Image.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "MobaGameplayTags.h"
@@ -53,6 +54,8 @@ void UMobaHealthBarWidget::CollapseOverhead()
 	// Its UUserWidget and children can survive until the unit becomes visible again.
 	ShowPart(StatusContainer, false);
 	ShowPart(MarkBadgeContainer, false);
+	ShowPart(LevelBadgeContainer, false);
+	ShowPart(HealthSegmentOverlay, false);
 	ShowPart(EnergyContainer, false);
 	ShowPart(FormBadgeContainer, false);
 	ShowPart(EnhancedBadgeContainer, false);
@@ -88,7 +91,8 @@ void UMobaHealthBarWidget::RefreshStatus()
 	const bool Sea = Alive && Unit->IsA<AMobaHainuo>();
 	const bool Mech = Alive && Unit->IsA<AMobaMiladyMechCharacter>();
 	const FLinearColor Gold(1, .72f, .09f), Ice(.15f, .95f, 1), Pink(1, .15f, .65f);
-	ShowPart(EnergyContainer, Monkey);
+	ShowPart(EnergyContainer, Visible && Monkey);
+	ShowPart(LevelBadgeContainer, Visible && LevelInventory.IsValid() && Unit->IsA<AMobaHeroCharacter>());
 	const bool Enhanced = Visible && Monkey && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
 	const bool Frenzy = Visible && Mech && ASC->HasMatchingGameplayTag(State_Buff_MechFrenzy);
 	ShowPart(FormBadgeContainer, Visible && Sea);
@@ -149,25 +153,28 @@ void UMobaHealthBarWidget::RefreshStatus()
 	const auto* Bomb = Active(State_Mark_MiladyUlt);
 	const auto* Fate = Active(State_Mark_Hainuo);
 	const auto* Mark = Bomb ? Bomb : Fate;
-	// Clear the elevated beacon above the turret crown and short non-hero bars.
-	const bool Raised = Alive && (Mark || Active(State_CrowdControl_Stun)) && !Unit->IsA<AMobaHeroCharacter>();
-	SetRenderTranslation(FVector2D(0, Raised ? (Unit->IsA<AMobaStructureBase>() ? -112 : -76) : 0));
 	ShowPart(MarkBadgeContainer, Visible && Mark);
-	if (Mark && MarkBadgeContainer)
+	ShowPart(MarkBadgeText, Visible && Bomb);
+	if (Visible && Mark && MarkBadgeContainer)
 	{
 		const float Left = Mark->Remaining(Now);
-		const auto Tint = Bomb ? (Left <= .8f ? Warning(Left) : Pink) : Ice;
-		Caption(MarkBadgeText,
-		        Bomb ? FString::Printf(TEXT("磁场引爆  %.1f"), FMath::CeilToFloat(Left * 10) / 10)
-		             : TEXT("◆  命运印记  ◆"),
-		        Tint);
-		Gauge(MarkCountdownBar, Mark->Fraction(Now), Tint);
+		const bool Echo = !Bomb && Track->IsEchoHighlighted();
+		if (MarkEmblem)
+			if (auto* Ink = MarkEmblem->GetDynamicMaterial())
+			{
+				Ink->SetScalarParameterValue(TEXT("EmblemKind"), Bomb ? 1.f : 0.f);
+				Ink->SetScalarParameterValue(TEXT("RadialProgress"), Mark->Fraction(Now));
+				Ink->SetScalarParameterValue(TEXT("Echo"), Echo ? 1.f : 0.f);
+			}
+		if (Bomb)
+			Caption(MarkBadgeText, FString::Printf(TEXT("%.1fs"), FMath::CeilToFloat(Left * 10) / 10),
+			        Left <= .8f ? Warning(Left) : FLinearColor(1, .42f, .83f));
 		if (!Bomb && Fate->End > LastFateEnd + .01f)
 			PulseStart = Now;
 		const float Ease = FMath::Clamp(1 - (Now - PulseStart) / .32f, 0.f, 1.f);
-		const float Scale = Bomb ? 1.f : 1.f + .35f * Ease * Ease;
+		const float Scale = Bomb ? 1.f : 1.f + FMath::Max(Echo ? .18f : 0.f, .25f * Ease * Ease);
 		MarkBadgeContainer->SetRenderScale(FVector2D(Scale, Scale));
-		MarkBadgeContainer->SetRenderTranslation(FVector2D(0, Status ? 0 : 29));
+		MarkBadgeContainer->SetRenderTranslation(FVector2D(0, (Status ? 0 : 30) - (Scale - 1) * 23));
 	}
 	LastFateEnd = Fate ? Fate->End : 0;
 	const float Life = Mech ? Track->LifeRemaining() : 0;

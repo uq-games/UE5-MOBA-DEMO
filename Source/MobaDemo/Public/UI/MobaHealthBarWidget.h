@@ -76,7 +76,11 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> StatusProgressBar;
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> MarkCountdownBar;
+	TObjectPtr<UImage> MarkEmblem;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UImage> HealthSegmentOverlay;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UCanvasPanel> LevelBadgeContainer;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UImage> LevelBadgeInk;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LevelBadgeText;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> EnergyProgressBar;
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -93,6 +97,8 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	float PulseStart = -1;
 
 	void RefreshTeamColor();
+	void RefreshLevel();
+	TWeakObjectPtr<class UMobaInventoryComponent> LevelInventory;
 	FTimerHandle TeamColorRetry;
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleManaAttributeChanged(const FOnAttributeChangeData& Data);

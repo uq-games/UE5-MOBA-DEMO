@@ -56,6 +56,7 @@ class MOBADEMO_API UMobaStatusTimeline : public UActorComponent
 	static bool Visible(const AActor* Actor);
 	static bool Inspectable(FGameplayTag Tag);
 	void HighlightEcho();
+	bool IsEchoHighlighted() const;
 	void UpdateGlyphs();
 
   private:

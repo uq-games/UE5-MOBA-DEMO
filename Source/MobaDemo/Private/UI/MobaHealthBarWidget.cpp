@@ -1,5 +1,11 @@
 #include "UI/MobaHealthBarWidget.h"
 #include "TimerManager.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Structure/MobaStructureBase.h"
+#include "Economy/MobaInventoryComponent.h"
+#include "Components/Image.h"
+#include "Components/TextBlock.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "GameFramework/PlayerController.h"
 #include "Framework/MobaPlayerState.h"
@@ -64,6 +70,9 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	if (Timeline.IsValid())
 		Timeline->Changed.RemoveAll(this);
 	Timeline.Reset();
+	if (auto* Bag = LevelInventory.Get())
+		Bag->OnEconomyChanged.RemoveAll(this);
+	LevelInventory.Reset();
 	CollapseOverhead();
 	LastFateEnd = 0;
 	PulseStart = -1;
@@ -152,6 +161,15 @@ void UMobaHealthBarWidget::RefreshHealth()
 		ShieldProgressBar->SetVisibility(Attributes->GetShield() > 0 ? ESlateVisibility::HitTestInvisible
 		                                                             : ESlateVisibility::Collapsed);
 	}
+	if (HealthSegmentOverlay)
+	{
+		const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
+		const bool Segmented = Unit && (Unit->IsA<AMobaHeroCharacter>() || Unit->IsA<AMobaStructureBase>());
+		HealthSegmentOverlay->SetVisibility(Segmented ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (Segmented)
+			if (auto* Ink = HealthSegmentOverlay->GetDynamicMaterial())
+				Ink->SetScalarParameterValue(TEXT("Segments"), MaxHealth / 200.f);
+	}
 	OnHealthChanged(CurrentHealth, MaxHealth);
 }
 
@@ -186,11 +204,32 @@ void UMobaHealthBarWidget::RefreshTeamColor()
 	const APlayerController* Viewer = GetOwningPlayer();
 	const auto* Player = Viewer ? Viewer->GetPlayerState<AMobaPlayerState>() : nullptr;
 	const FGameplayTag Team = IMobaTeamAgentInterface::Execute_GetMobaTeamTag(Unit);
-	if (!Player || !Player->GetTeamTag().IsValid() || !Team.IsValid())
+	const auto* Hero = Cast<AMobaHeroCharacter>(Unit);
+	auto* OwnerPS = Hero ? Hero->GetPlayerState<AMobaPlayerState>() : nullptr;
+	auto* Inventory = OwnerPS ? OwnerPS->Inventory.Get() : nullptr;
+	if (!Player || !Player->GetTeamTag().IsValid() || !Team.IsValid() || (Hero && !Inventory))
 	{
 		GetWorld()->GetTimerManager().SetTimer(TeamColorRetry, this, &UMobaHealthBarWidget::RefreshTeamColor, 0.25f,
 		                                       false);
 		return;
 	}
 	HealthProgressBar->SetFillColorAndOpacity(Player->GetTeamTag() == Team ? AlliedHealthColor : EnemyHealthColor);
+	if (Inventory && LevelInventory.Get() != Inventory)
+	{
+		if (auto* Previous = LevelInventory.Get())
+			Previous->OnEconomyChanged.RemoveAll(this);
+		LevelInventory = Inventory;
+		Inventory->OnEconomyChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshLevel);
+		RefreshLevel();
+		RefreshStatus();
+	}
+	if (LevelBadgeInk && Hero)
+		LevelBadgeInk->SetColorAndOpacity(Player->GetTeamTag() == Team ? FLinearColor(.012f,.08f,.22f)
+		                                                              : FLinearColor(.25f,.012f,.028f));
+}
+
+void UMobaHealthBarWidget::RefreshLevel()
+{
+	if (LevelBadgeText && LevelInventory.IsValid())
+		LevelBadgeText->SetText(FText::AsNumber(FMath::Clamp(LevelInventory->Wallet.Level, 1, 15)));
 }
