@@ -101,3 +101,12 @@
 - **状态**　`[PASSED]` 2026-12-13，功能与资产提交 `8f53d8e`。地图和视觉润色基线中 38 个文件相对 `f6104ea` 均无变化。
 - **实现**　`Source/MobaDemo/Private/Presentation/MobaCuePalette.cpp`、MobaSkillImpact、MobaGCN_GroundImpact 与 Hero 下六耳、海诺、飞行器接入 18 种样式。新增 GameplayCue.LiuEr.Rush 和 GameplayCue.Hainuo.Sweep。修复塔回溯事件缺少位置、半径以及锚点和飞行器拥有者看不到提示的问题。配置入口为 BP_MobaGameState.CombatEffects，资产位于 `/Game/Blueprints/Presentation/CombatFX/`。
 - **验收**　UE 5.9 编译零错误零弃用，审计零违规，单进程 2P DS PIE 专项 8 组 201 项全部通过。field 和 rush 使用 0.5 倍 PIE 时间。日志、断言和 24 张截图位于 `Saved/PhaseVFX_Verification/`。详见[技能表现、复现命令与测试边界](Phase7/CombatFX_Verification.md)。
+
+## Phase 8：王者荣耀对标技能指示器与三英雄战斗特效重做
+
+- **状态**　`[PASSED]` 2026-12-13。基线 `b23524d`，本地 main 提交 `09e390a`、`e9c7292`、`e881276`。未改地图、场景润色、Paragon 模板、伤害结算、冷却及服务端目标校验。未新增 RPC 或复制字段。
+- **8A**　`Source/MobaDemo/` 下的 MobaGameplayAbility、MobaSkillIndicator、MobaPlayerController、MobaHeroSkill 支持 FMobaIndicatorState、四个主贴花层和六个复用星标。直线双轨与分裂虚线、落点准星、蓄力进度、海诺形态预判和单点锁定使用独立材质。米莱狄 E 空目标保留射程，光标附近 140 cm 内的辅助候选仍经服务端复核。六耳 Q 只在预览副本上改成箭头。资产为 `/Game/Blueprints/Presentation/BP_SkillIndicator` 和 `Indicators/M_Indicator_*` 六份材质。
+- **8B**　MobaCuePalette、MobaSkillImpact、MobaGCN_GroundImpact、MobaGameplayTags、MobaHeroSkill、MobaHainuo、MobaProjectileBase 接入 28 种 Cue 样式、45 个 Paragon Cascade 粒子模板和 SM_Gideon_Ring_Outer。删除 Shell、AddRibbon 与三份旧 Ribbon 材质。持续效果在移除、回收及结束时销毁粒子和星环。实测六耳 Q 的即时表现因输入预测键被主控端跳过，修正后两个客户端均看到劈击三层粒子。
+- **资产与工具**　`Presentation/CombatFX/` 下的 DA_CombatEffects、14 个三色贴花材质、M_StarCurrent 和 13 个 BP_FX，`Combat/` 下 5 个英雄弹道及原小兵、塔弹道，`AbilitySystem/GameplayCues/` 下的 GCN 和五个仅增补通知的 GE。装配入口为 Scripts/Assemble8Indicators.py、AssembleCombatFX.py，配套 Moba8Assets.py、Moba8Patterns.py、MobaFXMaterial.py。重启读回 20 份贴花，外圈内填 0.065，其余 0.10–0.20，自发光系数 1.40。
+- **8C**　UE 5.9 Win64 Development Editor 编译成功，0 编译错误、0 弃用警告。Scripts/AuditPhase.py 统计 0 违规。Scripts/Test8VFX.py 和 Test8Scenes.py 在 L_Mojia1v1 双客户端专服 PIE 实拍 6 张指示器和 10 张三英雄技能图。画廊 5 组 103 项全部通过，另存 8 张补帧，覆盖心能放大前后、海诺 W 形态切换、空目标射程及分时发生的技能动作。原版 Scripts/PIE7.py 同一次运行 16 组 343 项通过，含视野 42、经济 42 和再战 50。证据在 `Saved/Phase8_VFX_Verification/` 下的 EditorBuild.log、Audit.txt、Gallery.log、VisualChecks.txt、PIE.log、FinalChecks.txt、Gallery.html 与 PNG。详见[装配、复现与测试范围](Phase8/Phase8_Verification.md)。
+- **边界**　启动仍有基线已记录的 13 条 AutomationTest Condition failed、旧 Rig 和 KiteDemo 碰撞警告。受控 PIE 截图与自动断言未覆盖打包、弱网、长局性能及人工美术验收。

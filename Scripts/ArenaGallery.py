@@ -35,7 +35,9 @@ def gallery(server,clients,pcs):
   impact=u.get_default_object(u.get_default_object(bp.generated_class()).get_editor_property('impact_actor_class'))
   particle=impact.get_editor_property('impact_particle_template')
   mat=impact.get_editor_property('ring_material')
-  check(cue+' impact binding',particle and mat.get_name()=='M_JadeImpact'
+  expected={'Milady_Drop':'M_VoltImpact','Milady_UltDetonate':'M_Detonate',
+            'Hainuo_Shock':'M_TideImpact','LiuEr_Slam':'M_SunImpact'}
+  check(cue+' impact binding',particle and mat.get_name()==expected[cue]
         and impact.get_editor_property('impact_ring').get_decal_material()==mat
         and (cue=='LiuEr_Slam' or cue in impact.get_name()),particle.get_name() if particle else '')
  indicator=u.get_default_object(u.load_asset('/Game/Blueprints/Presentation/BP_SkillIndicator').generated_class())
