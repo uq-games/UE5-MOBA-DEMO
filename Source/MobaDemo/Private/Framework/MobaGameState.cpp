@@ -6,15 +6,18 @@
 const UMobaHeroDefinition* AMobaGameState::Hero(FName Id) const
 {
 	for (const auto& Entry : HeroCatalog)
-		if (Entry && Entry->HeroPawnClass && Entry->HeroId == Id && !Id.IsNone()) return Entry;
+		if (Entry && Entry->HeroPawnClass && Entry->HeroId == Id && !Id.IsNone())
+			return Entry;
 	return nullptr;
 }
 
 void AMobaGameState::StartBattle()
 {
-	if (!HasAuthority() || MatchResult.Phase != EMobaMatchPhase::HeroSelect) return;
-	MatchResult.Phase=EMobaMatchPhase::InProgress;
-	HeroSelectEndTime=0;
+	if (!HasAuthority() || MatchResult.Phase != EMobaMatchPhase::HeroSelect)
+		return;
+	MatchResult.Phase = EMobaMatchPhase::InProgress;
+	BattleStart = GetServerWorldTimeSeconds();
+	HeroSelectEndTime = 0;
 	OnRep_MatchResult();
 	ForceNetUpdate();
 }
@@ -59,6 +62,7 @@ void AMobaGameState::OnRep_MatchResult()
 void AMobaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaGameState, BattleStart);
 	DOREPLIFETIME(AMobaGameState, MatchResult);
 	DOREPLIFETIME(AMobaGameState, HeroSelectEndTime);
 }

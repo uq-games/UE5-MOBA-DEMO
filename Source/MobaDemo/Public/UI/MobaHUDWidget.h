@@ -32,9 +32,9 @@ struct MOBADEMO_API FMobaSkillSlotViewState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownRemaining = 0.0f;
- UPROPERTY(BlueprintReadOnly) int32 CurrentCharges=0;
- UPROPERTY(BlueprintReadOnly) int32 MaxCharges=0;
- UPROPERTY(BlueprintReadOnly) float RechargeRemaining=0;
+	UPROPERTY(BlueprintReadOnly) int32 CurrentCharges = 0;
+	UPROPERTY(BlueprintReadOnly) int32 MaxCharges = 0;
+	UPROPERTY(BlueprintReadOnly) float RechargeRemaining = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownDuration = 0.0f;
@@ -51,33 +51,42 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	void ToggleShop();
+	UFUNCTION() void BuyRecommended();
+	void RefreshDock();
+	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
+	void Label9(FName Id, const FString& Value);
+	void Picture(FName Id, UTexture2D* Texture);
+	TArray<FGameplayTag> Feed;
+	TArray<double> FeedExpiry;
+
 	UFUNCTION(BlueprintCallable) void RequestRematch();
 	UFUNCTION(BlueprintImplementableEvent) void OnMatchAnnouncement(FGameplayTag EventType, FGameplayTag TeamTag);
 	void Announce(FGameplayTag EventType, FGameplayTag TeamTag);
-	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<class UButton> RematchButton;
-	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> BattleNews;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<class UButton> RematchButton;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> BattleNews;
 	double NewsDeadline = 0;
- UFUNCTION(BlueprintImplementableEvent) void OnHeroPassiveOrFormUpdated(FName HeroId, FGameplayTag State, int32 Stacks);
- UFUNCTION() void SelectFirst();
- UFUNCTION() void SelectSecond();
- UFUNCTION() void SelectThird();
- UFUNCTION() void LockHero();
- void SelectIndex(int32 Index);
- void RefreshSelection();
- virtual void RefreshPassive(const class UMobaHeroDefinition& Definition,const UMobaAbilitySystemComponent& ASC);
+	UFUNCTION(BlueprintImplementableEvent)
+	void OnHeroPassiveOrFormUpdated(FName HeroId, FGameplayTag State, int32 Stacks);
+	UFUNCTION() void SelectFirst();
+	UFUNCTION() void SelectSecond();
+	UFUNCTION() void SelectThird();
+	UFUNCTION() void LockHero();
+	void SelectIndex(int32 Index);
+	void RefreshSelection();
+	virtual void RefreshPassive(const class UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC);
 
 	void RefreshEconomy();
 	UFUNCTION(BlueprintImplementableEvent) void OnShopToggled(bool bOpen);
-	UFUNCTION(BlueprintImplementableEvent) void OnEconomyUpdated(int32 Gold,int32 Level,int32 Experience,int32 Next);
+	UFUNCTION(BlueprintImplementableEvent) void OnEconomyUpdated(int32 Gold, int32 Level, int32 Experience, int32 Next);
 	UFUNCTION(BlueprintImplementableEvent) void OnInventoryUpdated(const TArray<FName>& Items);
-	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> WalletText;
-	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UProgressBar> ExperienceBar;
-	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UWidget> ShopPanel;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> WalletText;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> ExperienceBar;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> ShopPanel;
 	void BindToPlayerState(AMobaPlayerState* PlayerState);
 
-protected:
+  protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "UI")
 	void OnMatchEnded(bool bLocalPlayerWon, FGameplayTag WinningTeamTag);
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> ResultBackdrop;
@@ -114,7 +123,7 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> ManaBar;
 
-private:
+  private:
 	bool bDisplayedResult = false;
 	void RefreshMatchResult();
 	void AnimateMatchResult();

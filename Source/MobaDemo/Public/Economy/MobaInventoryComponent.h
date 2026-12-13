@@ -21,7 +21,7 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	GENERATED_BODY()
   public:
 	UMobaInventoryComponent();
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(ReplicatedUsing = OnRep_Wallet, BlueprintReadOnly) FMobaWallet Wallet;
 	UPROPERTY(ReplicatedUsing = OnRep_Inventory, BlueprintReadOnly) TArray<FName> EquippedItems;
 	DECLARE_MULTICAST_DELEGATE(FChanged);
@@ -29,8 +29,9 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	FChanged OnInventoryChanged;
 	void Award(int32 Gold, int32 Experience);
 	void Purchase(FName Id);
+	const class UMobaItemDefinition* Recommended() const;
 	void Sell(int32 Index);
-	const UMobaEconomyConfig *Config() const;
+	const UMobaEconomyConfig* Config() const;
 
   private:
 	UFUNCTION() void OnRep_Wallet();

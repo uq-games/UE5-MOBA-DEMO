@@ -29,16 +29,17 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaGameState();
-	UPROPERTY(EditDefaultsOnly, Category="Presentation") TObjectPtr<class UMobaCuePalette> CombatEffects;
-	UPROPERTY(EditDefaultsOnly,BlueprintReadOnly) TArray<TObjectPtr<class UMobaHeroDefinition>> HeroCatalog;
-	UPROPERTY(Replicated,BlueprintReadOnly) double HeroSelectEndTime=0;
+	UPROPERTY(EditDefaultsOnly, Category = "Presentation") TObjectPtr<class UMobaCuePalette> CombatEffects;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TArray<TObjectPtr<class UMobaHeroDefinition>> HeroCatalog;
+	UPROPERTY(Replicated, BlueprintReadOnly) double HeroSelectEndTime = 0;
+	UPROPERTY(Replicated) double BattleStart = 0;
 	const UMobaHeroDefinition* Hero(FName Id) const;
 	void StartBattle();
-	UPROPERTY(EditDefaultsOnly,Category="Vision") TSubclassOf<class UGameplayEffect> RevealEffect;
-	UPROPERTY(EditDefaultsOnly,Category="Vision") TObjectPtr<class UMaterialInterface> BushMaterial;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Economy")
+	UPROPERTY(EditDefaultsOnly, Category = "Vision") TSubclassOf<class UGameplayEffect> RevealEffect;
+	UPROPERTY(EditDefaultsOnly, Category = "Vision") TObjectPtr<class UMaterialInterface> BushMaterial;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Economy")
 	TObjectPtr<class UMobaEconomyConfig> Economy;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	UPROPERTY(ReplicatedUsing = OnRep_MatchResult, BlueprintReadOnly, Category = "Match") FMobaMatchResult MatchResult;

@@ -39,38 +39,40 @@ void AMobaPlayerController::Server_RequestRematch_Implementation()
 
 void AMobaPlayerController::Client_Announce_Implementation(FGameplayTag Event, FGameplayTag Team)
 {
-	if (IsLocalController() && BattleHUD) BattleHUD->Announce(Event, Team);
+	if (IsLocalController() && BattleHUD)
+		BattleHUD->Announce(Event, Team);
 }
 
 void AMobaPlayerController::Client_PlayFeedback_Implementation(USoundBase* Sound)
 {
-	if (IsLocalController() && Sound) UGameplayStatics::PlaySound2D(this, Sound);
+	if (IsLocalController() && Sound)
+		UGameplayStatics::PlaySound2D(this, Sound);
 }
 
 void AMobaPlayerController::Server_SelectHero_Implementation(FName HeroId)
 {
-	auto* PS=GetPlayerState<AMobaPlayerState>();
-	const auto* GS=GetWorld()->GetGameState<AMobaGameState>();
-	if (HasAuthority() && PS && PS->GetOwner()==this && !PS->bHeroLockedIn && GS &&
-		GS->MatchResult.Phase==EMobaMatchPhase::HeroSelect && GS->Hero(HeroId))
-		PS->Choose(HeroId,false);
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	if (HasAuthority() && PS && PS->GetOwner() == this && !PS->bHeroLockedIn && GS &&
+	    GS->MatchResult.Phase == EMobaMatchPhase::HeroSelect && GS->Hero(HeroId))
+		PS->Choose(HeroId, false);
 }
 void AMobaPlayerController::Server_LockInHero_Implementation()
 {
-	auto* PS=GetPlayerState<AMobaPlayerState>();
-	const auto* GS=GetWorld()->GetGameState<AMobaGameState>();
-	auto* GM=GetWorld()->GetAuthGameMode<AMobaGameMode>();
-	if (HasAuthority() && GM && PS && PS->GetOwner()==this && !PS->bHeroLockedIn && GS &&
-		GS->MatchResult.Phase==EMobaMatchPhase::HeroSelect && GS->Hero(PS->SelectedHeroId))
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>();
+	if (HasAuthority() && GM && PS && PS->GetOwner() == this && !PS->bHeroLockedIn && GS &&
+	    GS->MatchResult.Phase == EMobaMatchPhase::HeroSelect && GS->Hero(PS->SelectedHeroId))
 	{
-		PS->Choose(PS->SelectedHeroId,true);
+		PS->Choose(PS->SelectedHeroId, true);
 		GM->TryStartBattle();
 	}
 }
 
 AMobaPlayerController::AMobaPlayerController()
 {
-	#if !UE_BUILD_SHIPPING
+#if !UE_BUILD_SHIPPING
 	CheatClass = UMobaCheatManager::StaticClass();
 #endif
 	bAutoManageActiveCameraTarget = false;
@@ -89,7 +91,7 @@ void AMobaPlayerController::BeginPlay()
 		return;
 	}
 
-	#if !UE_BUILD_SHIPPING
+#if !UE_BUILD_SHIPPING
 	AddCheats(true);
 #endif
 	if (BattleHUDClass)
@@ -111,7 +113,8 @@ void AMobaPlayerController::BeginPlay()
 		FActorSpawnParameters Spawn;
 		Spawn.Owner = this;
 		Spawn.ObjectFlags |= RF_Transient;
-		SkillIndicator = GetWorld()->SpawnActor<AMobaSkillIndicator>(SkillIndicatorClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+		SkillIndicator = GetWorld()->SpawnActor<AMobaSkillIndicator>(SkillIndicatorClass, FVector::ZeroVector,
+		                                                             FRotator::ZeroRotator, Spawn);
 	}
 
 	FInputModeGameAndUI InputMode;
@@ -120,7 +123,7 @@ void AMobaPlayerController::BeginPlay()
 	SetInputMode(InputMode);
 
 	UEnhancedInputLocalPlayerSubsystem* InputSubsystem =
-		ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+	    ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
 	if (IsValid(InputSubsystem) && IsValid(DefaultMappingContext))
 	{
 		InputSubsystem->AddMappingContext(DefaultMappingContext, 0);
@@ -139,8 +142,9 @@ void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		SkillIndicator->Destroy();
 	}
 	SkillIndicator = nullptr;
-	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
-		Input && DefaultMappingContext && IsLocalController())
+	if (UEnhancedInputLocalPlayerSubsystem* Input =
+	        ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+	    Input && DefaultMappingContext && IsLocalController())
 	{
 		Input->RemoveMappingContext(DefaultMappingContext);
 	}
@@ -160,7 +164,7 @@ void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
 {
 	auto* PS = GetPlayerState<AMobaPlayerState>();
 	if (HasAuthority() && PS && PS->GetOwner() == this && PS->Inventory)
-		{
+	{
 		const int32 Before = PS->Inventory->EquippedItems.Num();
 		PS->Inventory->Purchase(ItemId);
 		if (PS->PurchaseSound && PS->Inventory->EquippedItems.Num() > Before)
@@ -177,9 +181,15 @@ void AMobaPlayerController::Server_SellItem_Implementation(int32 SlotIndex)
 
 void AMobaPlayerController::ToggleShop()
 {
-	if (IsLocalController() && BattleHUD) BattleHUD->ToggleShop();
+	if (IsLocalController() && BattleHUD)
+		BattleHUD->ToggleShop();
 }
 
+void AMobaPlayerController::QuickBuy()
+{
+	if (IsLocalController() && BattleHUD)
+		BattleHUD->BuyRecommended();
+}
 void AMobaPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
@@ -189,13 +199,16 @@ void AMobaPlayerController::SetupInputComponent()
 		return;
 	}
 
+	if (QuickBuyAction)
+		Input->BindAction(QuickBuyAction, ETriggerEvent::Started, this, &AMobaPlayerController::QuickBuy);
 	if (ShopAction)
 		Input->BindAction(ShopAction, ETriggerEvent::Started, this, &AMobaPlayerController::ToggleShop);
 	if (MoveAction)
 	{
 		Input->BindAction(MoveAction, ETriggerEvent::Started, this, &AMobaPlayerController::ChannelMove);
 		Input->BindAction(MoveAction, ETriggerEvent::Started, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveStarted);
-		Input->BindAction(MoveAction, ETriggerEvent::Triggered, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveTriggered);
+		Input->BindAction(MoveAction, ETriggerEvent::Triggered, ClickMove.Get(),
+		                  &UMobaClickMoveComponent::OnMoveTriggered);
 		Input->BindAction(MoveAction, ETriggerEvent::Completed, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveEnded);
 		Input->BindAction(MoveAction, ETriggerEvent::Canceled, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveEnded);
 	}
@@ -228,13 +241,17 @@ void AMobaPlayerController::BindAbilityInput(UEnhancedInputComponent& Input, con
 	}
 	if (Binding.bPreviewOnHoldActivateOnRelease)
 	{
-		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this, &AMobaPlayerController::StartPreview, Binding.InputTag);
-		Input.BindAction(Binding.InputAction, ETriggerEvent::Completed, this, &AMobaPlayerController::CommitPreview, Binding.InputTag);
-		Input.BindAction(Binding.InputAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::CancelPreview, Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this, &AMobaPlayerController::StartPreview,
+		                 Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Completed, this, &AMobaPlayerController::CommitPreview,
+		                 Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::CancelPreview,
+		                 Binding.InputTag);
 	}
 	else
 	{
-		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this, &AMobaPlayerController::ActivateAbilityInput, Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this,
+		                 &AMobaPlayerController::ActivateAbilityInput, Binding.InputTag);
 	}
 }
 
@@ -281,7 +298,7 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 		return;
 	}
 	if (UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-		ASC && ASC->GetAvatarActor() == Hero)
+	    ASC && ASC->GetAvatarActor() == Hero)
 	{
 		if (InputTag == MobaTags::Ability_Utility_Recall)
 		{
@@ -289,13 +306,14 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 			Server_ChannelInput(Hero, 1, FVector::ZeroVector);
 			return;
 		}
-		const UMobaGameplayAbility *Ability = ASC->GetAbilityByInputTag(InputTag);
-		if(InputTag==MobaTags::Ability_Skill_Q && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
-        {
-          if(auto* Caster=Cast<AMobaMilady>(Hero)) Caster->Server_SplitDrone();
-          return;
-        }
-        const bool bStopsClickMove = Ability && Ability->StopsClickMove();
+		const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
+		if (InputTag == MobaTags::Ability_Skill_Q && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
+		{
+			if (auto* Caster = Cast<AMobaMilady>(Hero))
+				Caster->Server_SplitDrone();
+			return;
+		}
+		const bool bStopsClickMove = Ability && Ability->StopsClickMove();
 		if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
 		{
 			ClickMove->CancelMoveCommand();
@@ -308,7 +326,7 @@ void AMobaPlayerController::ChannelMove()
 	if (!IsLocalController() || !GetPawn())
 		return;
 	FVector Point;
-	AActor *Target = nullptr;
+	AActor* Target = nullptr;
 	if (!CursorPoint(*GetPawn(), Point, Target))
 		Point = GetPawn()->GetActorLocation();
 	if (bHoldingVault)
@@ -318,16 +336,16 @@ void AMobaPlayerController::ChannelMove()
 	}
 	Server_ChannelInput(GetPawn(), 0, Point);
 }
-void AMobaPlayerController::Server_ChannelInput_Implementation(APawn *Sender, uint8 Action, FVector_NetQuantize Point)
+void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, uint8 Action, FVector_NetQuantize Point)
 {
-	auto *Hero = Cast<AMobaHeroCharacter>(Sender);
+	auto* Hero = Cast<AMobaHeroCharacter>(Sender);
 	if (!HasAuthority() || !IsValid(Hero) || Hero != GetPawn() || Hero->GetController() != this || Hero->IsDead() ||
 	    Point.ContainsNaN())
 		return;
-	auto *ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	if (!ASC || ASC->GetAvatarActor() != Hero || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
 		return;
-	auto *Recall = Cast<UMobaGA_Recall>(ASC->ActiveInput(MobaTags::Ability_Utility_Recall));
+	auto* Recall = Cast<UMobaGA_Recall>(ASC->ActiveInput(MobaTags::Ability_Utility_Recall));
 	if (Action == 1)
 	{
 		if (Recall)
@@ -340,7 +358,7 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn *Sender, ui
 		Recall->K2_CancelAbility();
 	if (!Hero->IsA<AMobaLiuErCharacter>())
 		return;
-	if (auto *W = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_W));
+	if (auto* W = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_W));
 	    W && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging))
 	{
 		if (Action == 0)
@@ -349,7 +367,7 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn *Sender, ui
 			W->ReleaseW(Point);
 	}
 	if (Action == 0)
-		if (auto *E = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_E)))
+		if (auto* E = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_E)))
 			E->Redirect(Point);
 }
 void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
@@ -378,7 +396,7 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 		if (bSamePawn && Release)
 		{
 			FVector Point;
-			AActor *Actor = nullptr;
+			AActor* Actor = nullptr;
 			if (CursorPoint(*GetPawn(), Point, Actor))
 				Server_ChannelInput(GetPawn(), 2, Point);
 			else
@@ -392,7 +410,8 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
 			const auto* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr;
 			FMobaAbilityPreviewInfo P;
-			const bool bSingle = Ability && Ability->PreviewFor(*ASC, P) && P.Shape == EMobaAbilityPreviewType::SingleTarget;
+			const bool bSingle =
+			    Ability && Ability->PreviewFor(*ASC, P) && P.Shape == EMobaAbilityPreviewType::SingleTarget;
 			TGuardValue<float> Scope(CommittingLockRange, bSingle ? P.CastRange : 0.f);
 			ActivateAbilityInput(InputTag);
 		}
@@ -439,7 +458,7 @@ void AMobaPlayerController::UpdateSkillPreview()
 	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(ActivePreviewInputTag) : nullptr;
 	FMobaAbilityPreviewInfo Preview;
-	if (!Ability || !Ability->PreviewFor(*ASC,Preview))
+	if (!Ability || !Ability->PreviewFor(*ASC, Preview))
 	{
 		SkillIndicator->HidePreview();
 		return;
@@ -463,7 +482,7 @@ void AMobaPlayerController::UpdateSkillPreview()
 			{
 				auto* Other = Weak.IsValid() ? Weak->GetOwner() : nullptr;
 				if (!IMobaCombatUnitInterface::CanAttack(Hero, Other) || Other->IsHidden() ||
-					!UMobaVisionSubsystem::CanSee(Hero, Other))
+				    !UMobaVisionSubsystem::CanSee(Hero, Other))
 					continue;
 				if (bDash)
 				{
@@ -480,13 +499,15 @@ void AMobaPlayerController::UpdateSkillPreview()
 				const auto* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Other);
 				if (TargetASC && TargetASC->HasMatchingGameplayTag(MobaTags::State_Mark_Hainuo))
 					State.SecondaryTargetLocations.Add(Other->GetActorLocation());
-				if (State.SecondaryTargetLocations.Num() == 6) break;
+				if (State.SecondaryTargetLocations.Num() == 6)
+					break;
 			}
 			State.bUseCustomAccentColor = bDash;
-			State.CustomAccentColor = bMelee ? FLinearColor(.95f,.76f,.25f) : FLinearColor(.12f,.78f,1);
+			State.CustomAccentColor = bMelee ? FLinearColor(.95f, .76f, .25f) : FLinearColor(.12f, .78f, 1);
 		}
 	}
-	else if (Preview.Shape == EMobaAbilityPreviewType::TargetLocationCircle || Preview.Shape == EMobaAbilityPreviewType::SingleTarget)
+	else if (Preview.Shape == EMobaAbilityPreviewType::TargetLocationCircle ||
+	         Preview.Shape == EMobaAbilityPreviewType::SingleTarget)
 	{
 		FVector Point;
 		AActor* CursorActor = nullptr;
@@ -507,7 +528,7 @@ void AMobaPlayerController::UpdateSkillPreview()
 	}
 	State.Preview = Preview;
 	State.bIsCharging = bHoldingVault && ActivePreviewInputTag == MobaTags::Ability_Skill_W &&
-		ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging);
+	                    ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging);
 	if (State.bIsCharging)
 		State.ChargeProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - VaultPreviewStart) / 1.5, 0., 1.);
 	float Remaining, Duration;
@@ -519,10 +540,10 @@ void AMobaPlayerController::UpdateSkillPreview()
 
 AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const
 {
-	auto Eligible = [&](AActor* Unit)
-	{
+	auto Eligible = [&](AActor* Unit) {
 		if (!IMobaCombatUnitInterface::CanAttack(&Hero, Unit) || Unit->IsHidden() ||
-			!UMobaVisionSubsystem::CanSee(&Hero, Unit) || FVector::Dist2D(Hero.GetActorLocation(), Unit->GetActorLocation()) > Range)
+		    !UMobaVisionSubsystem::CanSee(&Hero, Unit) ||
+		    FVector::Dist2D(Hero.GetActorLocation(), Unit->GetActorLocation()) > Range)
 			return false;
 		if (CastChecked<IMobaCombatUnitInterface>(Unit)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
 		{
@@ -531,13 +552,15 @@ AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point
 		}
 		return true;
 	};
-	if (Eligible(Direct)) return Direct;
+	if (Eligible(Direct))
+		return Direct;
 	AActor* Best = nullptr;
 	double BestScore = MAX_dbl;
 	for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
 	{
 		auto* Unit = Weak.IsValid() ? Weak->GetOwner() : nullptr;
-		if (!Eligible(Unit)) continue;
+		if (!Eligible(Unit))
+			continue;
 		const double Distance = FVector::Dist2D(Point, Unit->GetActorLocation());
 		const double Score = Distance + (Unit->IsA<AMobaHeroCharacter>() ? 0. : 150.);
 		if (Distance <= 140 && Score < BestScore)
@@ -549,21 +572,25 @@ AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point
 	return Best;
 }
 
-bool AMobaPlayerController::CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const
+bool AMobaPlayerController::CursorPoint(const APawn& User, FVector& Point, AActor*& Target) const
 {
- FHitResult Hit;
- if(TraceCombatCursor(User,Hit) && Hit.bBlockingHit)
- {
-  Target=Hit.GetActor();
-  Point=Hit.ImpactPoint;
-  if (CommittingLockRange > 0) Target = PreviewCandidate(User, Point, Target, CommittingLockRange);
-  return true;
- }
- FVector From,Dir;
- if(!DeprojectMousePositionToWorld(From,Dir) || Dir.Z>=-.001)return false;
- Point=From+Dir*((User.GetActorLocation().Z-From.Z)/Dir.Z);
- Target=CommittingLockRange > 0 && !Point.ContainsNaN() ? PreviewCandidate(User, Point, nullptr, CommittingLockRange) : nullptr;
- return !Point.ContainsNaN();
+	FHitResult Hit;
+	if (TraceCombatCursor(User, Hit) && Hit.bBlockingHit)
+	{
+		Target = Hit.GetActor();
+		Point = Hit.ImpactPoint;
+		if (CommittingLockRange > 0)
+			Target = PreviewCandidate(User, Point, Target, CommittingLockRange);
+		return true;
+	}
+	FVector From, Dir;
+	if (!DeprojectMousePositionToWorld(From, Dir) || Dir.Z >= -.001)
+		return false;
+	Point = From + Dir * ((User.GetActorLocation().Z - From.Z) / Dir.Z);
+	Target = CommittingLockRange > 0 && !Point.ContainsNaN()
+	             ? PreviewCandidate(User, Point, nullptr, CommittingLockRange)
+	             : nullptr;
+	return !Point.ContainsNaN();
 }
 
 AActor* AMobaPlayerController::GetCombatAimTarget() const
@@ -586,7 +613,8 @@ FVector AMobaPlayerController::GetCombatAimDirection(const APawn& Hero) const
 	{
 		const AActor* CursorCharacter = Cast<IMobaCombatUnitInterface>(Hit.GetActor()) ? Hit.GetActor() : nullptr;
 		const FVector AimPoint = IsValid(CursorCharacter) && CursorCharacter != &Hero
-			? CursorCharacter->GetActorLocation() : Hit.ImpactPoint;
+		                             ? CursorCharacter->GetActorLocation()
+		                             : Hit.ImpactPoint;
 		const FVector ToCursor = AimPoint - Hero.GetActorLocation();
 		if (Hit.bBlockingHit && !ToCursor.ContainsNaN())
 		{

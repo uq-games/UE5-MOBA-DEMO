@@ -16,14 +16,14 @@ void UMobaShopSlot::NativeDestruct()
 		TradeButton->OnClicked.RemoveDynamic(this, &UMobaShopSlot::Trade);
 	Super::NativeDestruct();
 }
-void UMobaShopSlot::Present(const UMobaItemDefinition *Item, int32 ItemSlot, int32 Gold, bool bShopOpen)
+void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, int32 Gold, bool bShopOpen)
 {
 	SellIndex = ItemSlot;
 	ItemId = Item ? Item->ItemId : NAME_None;
 	if (!ItemLabel || !TradeButton)
 		return;
 	const bool bBuy = SellIndex == INDEX_NONE;
-	TradeButton->SetIsEnabled(Item && (bBuy ? Gold >= Item->Cost : bShopOpen));
+	TradeButton->SetIsEnabled(Item && (bBuy ? Gold >= Item->Cost : true));
 	FString Text = TEXT("—");
 	if (Item)
 	{
@@ -34,11 +34,15 @@ void UMobaShopSlot::Present(const UMobaItemDefinition *Item, int32 ItemSlot, int
 			Text += FString::Printf(TEXT("\n+%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio));
 		TradeButton->SetToolTipText(Item->Description);
 	}
-	ItemLabel->SetText(FText::FromString(Text));
+	ItemLabel->SetText(FText::FromString(bBuy ? Text : FString()));
+	if (Item && !bBuy)
+		TradeButton->SetToolTipText(FText::FromString(
+		    Item->DisplayName.ToString() +
+		    FString::Printf(TEXT("   出售 +%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio))));
 }
 void UMobaShopSlot::Trade()
 {
-	auto *PC = Cast<AMobaPlayerController>(GetOwningPlayer());
+	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
 	if (!PC || !PC->IsLocalController() || ItemId.IsNone())
 		return;
 	if (SellIndex == INDEX_NONE)

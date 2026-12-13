@@ -19,9 +19,9 @@ class MOBADEMO_API AMobaGCN_Neutral : public AGameplayCueNotify_Actor
 {
 	GENERATED_BODY()
   public:
-	AMobaGCN_Neutral(const FObjectInitializer &Init);
-	virtual bool WhileActive_Implementation(AActor *Target, const FGameplayCueParameters &Params) override;
-	virtual bool OnRemove_Implementation(AActor *Target, const FGameplayCueParameters &Params) override;
+	AMobaGCN_Neutral(const FObjectInitializer& Init);
+	virtual bool WhileActive_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
+	virtual bool OnRemove_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UParticleSystemComponent> Aura;
 };
 
@@ -41,18 +41,18 @@ class MOBADEMO_API AMobaNeutralAIController : public AAIController, public IMoba
 {
 	GENERATED_BODY()
   public:
-	virtual FVector GetCombatAimDirection(const APawn &Avatar) const override;
-	virtual AActor *GetCombatAimTarget() const override
+	virtual FVector GetCombatAimDirection(const APawn& Avatar) const override;
+	virtual AActor* GetCombatAimTarget() const override
 	{
 		return Target.Get();
 	}
 
   protected:
-	virtual void OnPossess(APawn *Unit) override;
+	virtual void OnPossess(APawn* Unit) override;
 	virtual void OnUnPossess() override;
 
   private:
-	void Damaged(AActor &Victim, AActor *Attacker, float Damage);
+	void Damaged(AActor& Victim, AActor* Attacker, float Damage);
 	void Think();
 	enum class EState : uint8
 	{
@@ -74,6 +74,8 @@ class MOBADEMO_API AMobaNeutralCampSpawner : public AActor
   public:
 	AMobaNeutralCampSpawner();
 	void Schedule(float Delay);
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	UPROPERTY(Replicated) double NextSpawnTime = 0;
 	UPROPERTY(EditAnywhere) TSubclassOf<AMobaNeutralCreepCharacter> CreepClass;
 	UPROPERTY(EditAnywhere) float InitialSpawnDelay = 15;
 	UPROPERTY(EditAnywhere) float RespawnDelay = 45;
@@ -85,7 +87,7 @@ class MOBADEMO_API AMobaNeutralCampSpawner : public AActor
 
   private:
 	void Spawn();
-	void Killed(AActor &Victim, AActor *Killer, FGameplayTag Type);
+	void Killed(AActor& Victim, AActor* Killer, FGameplayTag Type);
 	TWeakObjectPtr<AMobaNeutralCreepCharacter> Current;
 	FTimerHandle Timer;
 };

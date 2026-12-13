@@ -18,14 +18,14 @@ UMobaNeutralBuff::UMobaNeutralBuff()
 	DurationMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(45.f));
 	GameplayCues.Emplace(MobaTags::GameplayCue_Buff_Neutral, 1.f, 1.f);
 }
-AMobaGCN_Neutral::AMobaGCN_Neutral(const FObjectInitializer &Init) : Super(Init)
+AMobaGCN_Neutral::AMobaGCN_Neutral(const FObjectInitializer& Init) : Super(Init)
 {
 	bAutoDestroyOnRemove = true;
 	Aura = CreateDefaultSubobject<UParticleSystemComponent>(TEXT("Aura"));
 	Aura->SetAutoActivate(false);
 	SetRootComponent(Aura);
 }
-bool AMobaGCN_Neutral::WhileActive_Implementation(AActor *Target, const FGameplayCueParameters &Params)
+bool AMobaGCN_Neutral::WhileActive_Implementation(AActor* Target, const FGameplayCueParameters& Params)
 {
 	if (!IsValid(Target) || GetNetMode() == NM_DedicatedServer)
 		return false;
@@ -33,7 +33,7 @@ bool AMobaGCN_Neutral::WhileActive_Implementation(AActor *Target, const FGamepla
 	Aura->Activate(true);
 	return true;
 }
-bool AMobaGCN_Neutral::OnRemove_Implementation(AActor *Target, const FGameplayCueParameters &Params)
+bool AMobaGCN_Neutral::OnRemove_Implementation(AActor* Target, const FGameplayCueParameters& Params)
 {
 	Aura->Deactivate();
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -41,39 +41,39 @@ bool AMobaGCN_Neutral::OnRemove_Implementation(AActor *Target, const FGameplayCu
 }
 AMobaNeutralCreepCharacter::AMobaNeutralCreepCharacter()
 {
-	Vision->VisionRadius=0.f;
+	Vision->VisionRadius = 0.f;
 	TeamTag = MobaTags::Team_Neutral;
 	UnitTypeTag = MobaTags::Unit_Neutral_Crab;
 	AIControllerClass = AMobaNeutralAIController::StaticClass();
 }
-void AMobaNeutralAIController::OnPossess(APawn *Unit)
+void AMobaNeutralAIController::OnPossess(APawn* Unit)
 {
 	Super::OnPossess(Unit);
 	if (!HasAuthority() || !Unit)
 		return;
 	State = EState::Idle;
 	Home = Unit->GetActorLocation();
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaNeutralAIController::Damaged);
 	GetWorldTimerManager().SetTimer(Timer, this, &AMobaNeutralAIController::Think, .2f, true);
 }
 void AMobaNeutralAIController::OnUnPossess()
 {
 	GetWorldTimerManager().ClearTimer(Timer);
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.RemoveAll(this);
 	Target.Reset();
 	Super::OnUnPossess();
 }
-FVector AMobaNeutralAIController::GetCombatAimDirection(const APawn &Avatar) const
+FVector AMobaNeutralAIController::GetCombatAimDirection(const APawn& Avatar) const
 {
 	return Target.IsValid() ? (Target->GetActorLocation() - Avatar.GetActorLocation()).GetSafeNormal2D()
-							: Avatar.GetActorForwardVector();
+	                        : Avatar.GetActorForwardVector();
 }
-void AMobaNeutralAIController::Damaged(AActor &Victim, AActor *Attacker, float Damage)
+void AMobaNeutralAIController::Damaged(AActor& Victim, AActor* Attacker, float Damage)
 {
 	if (!HasAuthority() || &Victim != GetPawn() || State == EState::Returning ||
-		!IMobaCombatUnitInterface::CanAttack(&Victim, Attacker))
+	    !IMobaCombatUnitInterface::CanAttack(&Victim, Attacker))
 		return;
 	Target = Attacker;
 	State = EState::Engaged;
@@ -81,20 +81,20 @@ void AMobaNeutralAIController::Damaged(AActor &Victim, AActor *Attacker, float D
 }
 void AMobaNeutralAIController::Think()
 {
-	auto *C = Cast<AMobaNeutralCreepCharacter>(GetPawn());
+	auto* C = Cast<AMobaNeutralCreepCharacter>(GetPawn());
 	if (!HasAuthority() || !C || C->IsMoveCommandBlocked() || State == EState::Idle)
 	{
 		if (State != EState::Idle)
 			StopMovement();
 		return;
 	}
-	auto *ASC = Cast<UMobaAbilitySystemComponent>(C->GetAbilitySystemComponent());
+	auto* ASC = Cast<UMobaAbilitySystemComponent>(C->GetAbilitySystemComponent());
 	if (!ASC)
 		return;
 	const double Distance = FVector::Dist2D(C->GetActorLocation(), Home);
-	AActor *Enemy = Target.Get();
+	AActor* Enemy = Target.Get();
 	if (State == EState::Engaged && (!IMobaCombatUnitInterface::CanAttack(C, Enemy) || Distance > C->LeashRadius ||
-									 FVector::Dist2D(Home, Enemy->GetActorLocation()) > C->LeashRadius * 2))
+	                                 FVector::Dist2D(Home, Enemy->GetActorLocation()) > C->LeashRadius * 2))
 	{
 		Target.Reset();
 		State = EState::Returning;
@@ -103,12 +103,12 @@ void AMobaNeutralAIController::Think()
 	}
 	if (State == EState::Returning)
 	{
-		auto *Stats = C->GetAttributeSet();
+		auto* Stats = C->GetAttributeSet();
 		const bool bHome = Distance < 65;
 		const float Factor = bHome ? 1.f : .07f;
 		if (Stats)
 			UMobaRecoveryEffect::Restore(ASC, UMobaRecoveryEffect::StaticClass(), Stats->GetMaxHealth() * Factor,
-										 Stats->GetMaxMana() * Factor);
+			                             Stats->GetMaxMana() * Factor);
 		if (bHome)
 		{
 			State = EState::Idle;
@@ -118,7 +118,7 @@ void AMobaNeutralAIController::Think()
 			MoveToLocation(Home, 35, false);
 		return;
 	}
-	const auto *Ability = ASC->GetAbilityByInputTag(MobaTags::Ability_Attack_Basic);
+	const auto* Ability = ASC->GetAbilityByInputTag(MobaTags::Ability_Attack_Basic);
 	if (!Ability)
 		return;
 	const float Range = Ability->GetCastRange();
@@ -137,8 +137,16 @@ void AMobaNeutralAIController::Think()
 	}
 }
 
+#include "Net/UnrealNetwork.h"
+void AMobaNeutralCampSpawner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaNeutralCampSpawner, NextSpawnTime);
+}
 AMobaNeutralCampSpawner::AMobaNeutralCampSpawner()
 {
+	bReplicates = true;
+	bAlwaysRelevant = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 void AMobaNeutralCampSpawner::BeginPlay()
@@ -146,18 +154,18 @@ void AMobaNeutralCampSpawner::BeginPlay()
 	Super::BeginPlay();
 	if (!HasAuthority() || GetNetMode() == NM_Client)
 		return;
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnCombatReward.AddUObject(this, &AMobaNeutralCampSpawner::Killed);
 	// The match director starts the countdown once hero selection ends.
 }
 void AMobaNeutralCampSpawner::EndPlay(const EEndPlayReason::Type Reason)
 {
 	GetWorldTimerManager().ClearTimer(Timer);
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnCombatReward.RemoveAll(this);
 	Super::EndPlay(Reason);
 }
-void AMobaNeutralCampSpawner::Killed(AActor &Victim, AActor *Killer, FGameplayTag Type)
+void AMobaNeutralCampSpawner::Killed(AActor& Victim, AActor* Killer, FGameplayTag Type)
 {
 	if (&Victim == Current.Get())
 	{
@@ -167,16 +175,19 @@ void AMobaNeutralCampSpawner::Killed(AActor &Victim, AActor *Killer, FGameplayTa
 }
 void AMobaNeutralCampSpawner::Schedule(float Delay)
 {
-	if (HasAuthority() && GetNetMode() != NM_Client)
-		GetWorldTimerManager().SetTimer(Timer, this, &AMobaNeutralCampSpawner::Spawn, FMath::Max(Delay, .1f), false);
+	if (!HasAuthority() || GetNetMode() == NM_Client)
+		return;
+	NextSpawnTime = GetWorld()->GetTimeSeconds() + Delay;
+	ForceNetUpdate();
+	GetWorldTimerManager().SetTimer(Timer, this, &AMobaNeutralCampSpawner::Spawn, FMath::Max(Delay, .1f), false);
 }
 void AMobaNeutralCampSpawner::Spawn()
 {
-	auto *GS = GetWorld()->GetGameState<AMobaGameState>();
+	auto* GS = GetWorld()->GetGameState<AMobaGameState>();
 	if (!HasAuthority() || !CreepClass || Current.IsValid() || !GS ||
-		GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
+	    GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
 		return;
-	auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	FNavLocation Ground;
 	if (!Nav || !Nav->ProjectPointToNavigation(GetActorLocation(), Ground, FVector(150, 150, 250)))
 	{
@@ -185,8 +196,8 @@ void AMobaNeutralCampSpawner::Spawn()
 		return;
 	}
 	const FTransform Transform(GetActorRotation(), Ground.Location + FVector(0, 0, 76));
-	auto *C = GetWorld()->SpawnActorDeferred<AMobaNeutralCreepCharacter>(
-		CreepClass, Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	auto* C = GetWorld()->SpawnActorDeferred<AMobaNeutralCreepCharacter>(
+	    CreepClass, Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	if (!C)
 	{
 		Schedule(2);

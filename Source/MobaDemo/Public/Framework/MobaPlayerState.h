@@ -22,16 +22,16 @@ class MOBADEMO_API AMobaPlayerState : public APlayerState, public IAbilitySystem
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaPlayerState();
-	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> PurchaseSound;
-	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) FName SelectedHeroId;
-	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) bool bHeroLockedIn=false;
-	UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<class UMobaSummonManagerComponent> Summons;
+	UPROPERTY(EditDefaultsOnly, Category = "Audio") TObjectPtr<class USoundBase> PurchaseSound;
+	UPROPERTY(ReplicatedUsing = OnRep_HeroSelection, BlueprintReadOnly) FName SelectedHeroId;
+	UPROPERTY(ReplicatedUsing = OnRep_HeroSelection, BlueprintReadOnly) bool bHeroLockedIn = false;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UMobaSummonManagerComponent> Summons;
 	FMobaPlayerStateChanged OnHeroSelectionChanged;
 	UFUNCTION() void OnRep_HeroSelection();
-	void Choose(FName Id,bool bLock);
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Economy")
+	void Choose(FName Id, bool bLock);
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Economy")
 	TObjectPtr<class UMobaInventoryComponent> Inventory;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -41,32 +41,48 @@ public:
 	//~ End IAbilitySystemInterface
 
 	UFUNCTION(BlueprintPure, Category = "AbilitySystem")
-	UMobaAttributeSet* GetAttributeSet() const { return AttributeSet; }
+	UMobaAttributeSet* GetAttributeSet() const
+	{
+		return AttributeSet;
+	}
 
 	UFUNCTION(BlueprintPure, Category = "Team")
-	FGameplayTag GetTeamTag() const { return TeamTag; }
+	FGameplayTag GetTeamTag() const
+	{
+		return TeamTag;
+	}
 
 	void SetTeamTag(const FGameplayTag& NewTeamTag);
 	void InitializeDefaultAttributes(TSubclassOf<UGameplayEffect> EffectClass, AActor* Avatar);
 	void InitializeStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& AbilityClasses, AActor* Avatar);
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Stats")
-	int32 GetKills() const { return Kills; }
+	int32 GetKills() const
+	{
+		return Kills;
+	}
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Stats")
-	int32 GetDeaths() const { return Deaths; }
+	int32 GetDeaths() const
+	{
+		return Deaths;
+	}
 
+	UPROPERTY(Replicated, BlueprintReadOnly) int32 LastHits = 0;
 	void AddKill();
 	void AddDeath();
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Respawn")
-	double GetRespawnEndTime() const { return RespawnEndTime; }
+	double GetRespawnEndTime() const
+	{
+		return RespawnEndTime;
+	}
 
 	void SetRespawnEndTime(double NewTime);
 	FMobaPlayerStateChanged OnScoreChanged;
 	FMobaPlayerStateChanged OnRespawnChanged;
 
-protected:
+  protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AbilitySystem")
 	TObjectPtr<UMobaAbilitySystemComponent> AbilitySystemComponent;
 
@@ -82,7 +98,7 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Deaths, BlueprintReadOnly, Category = "Combat|Stats")
 	int32 Deaths = 0;
 
-private:
+  private:
 	UFUNCTION()
 	void OnRep_TeamTag();
 	UFUNCTION()

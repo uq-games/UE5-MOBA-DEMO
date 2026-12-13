@@ -20,22 +20,24 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaPlayerController();
 	UFUNCTION(Server, Reliable) void Server_RequestRematch();
 	UFUNCTION(Client, Unreliable) void Client_Announce(FGameplayTag Event, FGameplayTag Team);
 	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(class USoundBase* Sound);
 	UFUNCTION(Server, Reliable) void Server_DemoCommand(uint8 Action, int32 Value);
-	UFUNCTION(Server,Reliable,BlueprintCallable) void Server_SelectHero(FName HeroId);
-	UFUNCTION(Server,Reliable,BlueprintCallable) void Server_LockInHero();
-	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_PurchaseItem(FName ItemId);
-	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_SellItem(int32 SlotIndex);
+	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_SelectHero(FName HeroId);
+	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_LockInHero();
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop") void Server_PurchaseItem(FName ItemId);
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop") void Server_SellItem(int32 SlotIndex);
 	void ToggleShop();
+	void QuickBuy();
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UInputAction> QuickBuyAction;
 	void ChannelMove();
 	UFUNCTION(Server, Reliable)
-	void Server_ChannelInput(APawn *Sender, uint8 Action, FVector_NetQuantize Point);
+	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point);
 	bool bHoldingVault = false;
-	UPROPERTY(EditDefaultsOnly, Category="Input") TObjectPtr<UInputAction> ShopAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> ShopAction;
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -46,12 +48,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Movement")
 	void StopAutoMove();
 
-	virtual bool CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const override;
- virtual AActor* GetCombatAimTarget() const override;
+	virtual bool CursorPoint(const APawn& User, FVector& Point, AActor*& Target) const override;
+	virtual AActor* GetCombatAimTarget() const override;
 	virtual FVector GetCombatAimDirection(const APawn& Hero) const override;
 	bool TraceCombatCursor(const APawn& Hero, FHitResult& Hit) const;
 
-protected:
+  protected:
 	virtual void OnRep_PlayerState() override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
@@ -81,7 +83,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Combat")
 	TObjectPtr<UMobaInputConfig> InputConfig;
 
-private:
+  private:
 	void BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding);
 	void ActivateAbilityInput(FGameplayTag InputTag);
 	void StartPreview(FGameplayTag InputTag);

@@ -8,11 +8,12 @@
 #include "Character/MobaSummonCharacter.h"
 #include "AbilitySystem/MobaSummonManagerComponent.h"
 
-void AMobaPlayerState::Choose(FName Id,bool bLock)
+void AMobaPlayerState::Choose(FName Id, bool bLock)
 {
-	if (!HasAuthority() || bHeroLockedIn || Id.IsNone()) return;
-	SelectedHeroId=Id;
-	bHeroLockedIn=bLock;
+	if (!HasAuthority() || bHeroLockedIn || Id.IsNone())
+		return;
+	SelectedHeroId = Id;
+	bHeroLockedIn = bLock;
 	OnRep_HeroSelection();
 	ForceNetUpdate();
 }
@@ -27,10 +28,10 @@ AMobaPlayerState::AMobaPlayerState()
 	Inventory = CreateDefaultSubobject<UMobaInventoryComponent>(TEXT("Inventory"));
 	AbilitySystemComponent = CreateDefaultSubobject<UMobaAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AttributeSet = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("AttributeSet"));
-	
+
 	AbilitySystemComponent->SetIsReplicated(true);
 	AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
-	
+
 	SetNetUpdateFrequency(100.0f);
 }
 
@@ -41,6 +42,7 @@ void AMobaPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AMobaPlayerState, SelectedHeroId);
 	DOREPLIFETIME(AMobaPlayerState, bHeroLockedIn);
 	DOREPLIFETIME(AMobaPlayerState, TeamTag);
+	DOREPLIFETIME(AMobaPlayerState, LastHits);
 	DOREPLIFETIME(AMobaPlayerState, Kills);
 	DOREPLIFETIME(AMobaPlayerState, Deaths);
 	DOREPLIFETIME(AMobaPlayerState, RespawnEndTime);
@@ -62,8 +64,8 @@ void AMobaPlayerState::SetTeamTag(const FGameplayTag& NewTeamTag)
 
 void AMobaPlayerState::InitializeDefaultAttributes(TSubclassOf<UGameplayEffect> EffectClass, AActor* Avatar)
 {
-	if (!HasAuthority() || bDefaultAttributesInitialized || !IsValid(AbilitySystemComponent)
-		|| !IsValid(Avatar) || AbilitySystemComponent->GetAvatarActor() != Avatar)
+	if (!HasAuthority() || bDefaultAttributesInitialized || !IsValid(AbilitySystemComponent) || !IsValid(Avatar) ||
+	    AbilitySystemComponent->GetAvatarActor() != Avatar)
 	{
 		return;
 	}
@@ -82,14 +84,16 @@ void AMobaPlayerState::InitializeDefaultAttributes(TSubclassOf<UGameplayEffect> 
 	{
 		// Applying an instant effect can call attribute delegates before returning.
 		bDefaultAttributesInitialized = true;
-		bDefaultAttributesInitialized = AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec.Data).WasSuccessfullyApplied();
+		bDefaultAttributesInitialized =
+		    AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec.Data).WasSuccessfullyApplied();
 	}
 }
 
-void AMobaPlayerState::InitializeStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& AbilityClasses, AActor* Avatar)
+void AMobaPlayerState::InitializeStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& AbilityClasses,
+                                                  AActor* Avatar)
 {
-	if (!HasAuthority() || bStartupAbilitiesGranted || !IsValid(AbilitySystemComponent)
-		|| !IsValid(Avatar) || AbilitySystemComponent->GetAvatarActor() != Avatar || AbilityClasses.IsEmpty())
+	if (!HasAuthority() || bStartupAbilitiesGranted || !IsValid(AbilitySystemComponent) || !IsValid(Avatar) ||
+	    AbilitySystemComponent->GetAvatarActor() != Avatar || AbilityClasses.IsEmpty())
 	{
 		return;
 	}

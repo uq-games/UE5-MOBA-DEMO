@@ -17,15 +17,21 @@
 #include "GameFramework/PlayerController.h"
 #include "MobaGameplayTags.h"
 
-
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	if (RematchButton) RematchButton->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::RequestRematch);
- if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero0")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectFirst);
- if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero1")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectSecond);
- if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero2")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectThird);
- if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::LockHero);
+	if (auto* B = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::BuyRecommended);
+	if (RematchButton)
+		RematchButton->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::RequestRematch);
+	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero0"))))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectFirst);
+	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero1"))))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectSecond);
+	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero2"))))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectThird);
+	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::LockHero);
 	if (const APlayerController* Controller = GetOwningPlayer())
 	{
 		BindToPlayerState(Controller->GetPlayerState<AMobaPlayerState>());
@@ -50,13 +56,15 @@ void UMobaHUDWidget::NativeDestruct()
 		GameState->OnRosterChanged.RemoveAll(this);
 		GameState->OnMatchResultChanged.RemoveAll(this);
 	}
-	if (RematchButton) RematchButton->OnClicked.RemoveAll(this);
+	if (RematchButton)
+		RematchButton->OnClicked.RemoveAll(this);
 	BoundGameState.Reset();
 	UnbindRoster();
 	UnbindPlayerState();
- for(FName Id:{FName("Hero0"),FName("Hero1"),FName("Hero2"),FName("LockHeroButton")})
- if(auto* B=Cast<UButton>(GetWidgetFromName(Id)))B->OnClicked.RemoveAll(this);
- Super::NativeDestruct();
+	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("QuickBuyButton"), FName("LockHeroButton")})
+		if (auto* B = Cast<UButton>(GetWidgetFromName(Id)))
+			B->OnClicked.RemoveAll(this);
+	Super::NativeDestruct();
 }
 
 void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
@@ -67,18 +75,19 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 		OwnState = PlayerState;
 		if (PlayerState)
 		{
-			PlayerState->Inventory->OnEconomyChanged.AddUObject(this,&UMobaHUDWidget::RefreshEconomy);
-			PlayerState->Inventory->OnInventoryChanged.AddUObject(this,&UMobaHUDWidget::RefreshEconomy);
+			PlayerState->Inventory->OnEconomyChanged.AddUObject(this, &UMobaHUDWidget::RefreshEconomy);
+			PlayerState->Inventory->OnInventoryChanged.AddUObject(this, &UMobaHUDWidget::RefreshEconomy);
 			PlayerState->OnRespawnChanged.AddUObject(this, &UMobaHUDWidget::RefreshTimers);
 			OwnASC = Cast<UMobaAbilitySystemComponent>(PlayerState->GetAbilitySystemComponent());
 			if (UMobaAbilitySystemComponent* ASC = OwnASC.Get())
 			{
-				for (const FGameplayAttribute& Attribute : {UMobaAttributeSet::GetHealthAttribute(),
-					UMobaAttributeSet::GetMaxHealthAttribute(), UMobaAttributeSet::GetManaAttribute(),
-					UMobaAttributeSet::GetMaxManaAttribute()})
+				for (const FGameplayAttribute& Attribute :
+				     {UMobaAttributeSet::GetHealthAttribute(), UMobaAttributeSet::GetMaxHealthAttribute(),
+				      UMobaAttributeSet::GetManaAttribute(), UMobaAttributeSet::GetMaxManaAttribute()})
 				{
-					AttributeBindings.Emplace(Attribute, ASC->GetGameplayAttributeValueChangeDelegate(Attribute)
-						.AddUObject(this, &UMobaHUDWidget::OnAttributeChanged));
+					AttributeBindings.Emplace(Attribute,
+					                          ASC->GetGameplayAttributeValueChangeDelegate(Attribute).AddUObject(
+					                              this, &UMobaHUDWidget::OnAttributeChanged));
 				}
 				AbilityTagBinding =
 				    ASC->RegisterGenericGameplayTagEvent().AddUObject(this, &UMobaHUDWidget::OnAbilityTagChanged);
@@ -123,8 +132,10 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 		World->GetTimerManager().ClearTimer(ResultAnimationTimer);
 	ActiveResultPanel.Reset();
 	bDisplayedResult = false;
-	if (RematchButton) RematchButton->SetVisibility(ESlateVisibility::Collapsed);
-	if (BattleNews) BattleNews->SetVisibility(ESlateVisibility::Collapsed);
+	if (RematchButton)
+		RematchButton->SetVisibility(ESlateVisibility::Collapsed);
+	if (BattleNews)
+		BattleNews->SetVisibility(ESlateVisibility::Collapsed);
 	if (ResultBackdrop)
 		ResultBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	if (VictoryPanel)
@@ -211,6 +222,8 @@ void UMobaHUDWidget::RefreshAttributes()
 	{
 		ManaBar->SetPercent(MaxMana > 0.0f ? FMath::Clamp(Mana / MaxMana, 0.0f, 1.0f) : 0.0f);
 	}
+	Label9("HPValue", FString::Printf(TEXT("%.0f / %.0f"), Health, MaxHealth));
+	Label9("MPValue", FString::Printf(TEXT("%.0f / %.0f"), Mana, MaxMana));
 	OnAttributesUpdated(Health, MaxHealth, Mana, MaxMana);
 	RefreshTimers();
 }
@@ -230,6 +243,7 @@ void UMobaHUDWidget::RefreshTimers()
 	if (BattleNews && GetWorld() && GetWorld()->GetTimeSeconds() >= NewsDeadline)
 		BattleNews->SetVisibility(ESlateVisibility::Collapsed);
 	RefreshSelection();
+	RefreshDock();
 	RefreshMatchResult();
 	const AGameStateBase* GameState = BoundGameState.Get();
 	if (GameState && !GameState->IsA<AMobaGameState>() && ScorePlayers.Num() != GameState->PlayerArray.Num())
@@ -248,10 +262,11 @@ void UMobaHUDWidget::RefreshTimers()
 	OnRespawnStateUpdated(bRespawning, Remaining);
 
 	const UMobaAbilitySystemComponent* ASC = OwnASC.Get();
-	const auto* Match=Cast<AMobaGameState>(GameState);
- const auto* Def=Match && Player? Match->Hero(Player->SelectedHeroId):nullptr;
- if(Def && ASC) RefreshPassive(*Def,*ASC);
- for (const FGameplayTag& InputTag : TrackedSkillInputTags)
+	const auto* Match = Cast<AMobaGameState>(GameState);
+	const auto* Def = Match && Player ? Match->Hero(Player->SelectedHeroId) : nullptr;
+	if (Def && ASC)
+		RefreshPassive(*Def, *ASC);
+	for (const FGameplayTag& InputTag : TrackedSkillInputTags)
 	{
 		FMobaSkillSlotViewState SlotState;
 		SlotState.InputTag = InputTag;
@@ -264,44 +279,53 @@ void UMobaHUDWidget::RefreshTimers()
 			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
 			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
 		}
-		if(ASC && ASC->GetAvatarActor() && GameState)
-        {
-         if(auto* Charges=ASC->GetAvatarActor()->FindComponentByClass<UMobaAbilityCharges>();Charges && Charges->Input==InputTag)
-         {
-          SlotState.CurrentCharges=Charges->State.Current;
-          SlotState.MaxCharges=Charges->Capacity;
-          SlotState.RechargeRemaining=FMath::Max(0.,Charges->State.NextCharge-GameState->GetServerWorldTimeSeconds());
-         }
-        }
-        if(Def)
- {
-  const FString Key=InputTag.ToString().Right(1);
-  if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(FName(*(TEXT("Slot")+Key)))))
-  {
-   const auto* Info=Def->AbilityDisplayMap.Find(InputTag);
-   FString Label=SlotState.bIsOnCooldown?FString::Printf(TEXT("%.1fs"),SlotState.CooldownRemaining):
-    Info?Info->Name.ToString():FString();
-   if(SlotState.MaxCharges>0)
-    {
-     Label=FString::Printf(TEXT("%d/%d"),SlotState.CurrentCharges,SlotState.MaxCharges);
-     if(SlotState.RechargeRemaining>0)Label+=FString::Printf(TEXT("  %.1fs"),SlotState.RechargeRemaining);
-    }
-    if(InputTag==MobaTags::Ability_Skill_Q && ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
-    {
-     Label=TEXT("再次分裂");
-     SlotState.bIsReady=true;
-    }
-    Text->SetText(FText::FromString(Key+TEXT("  ")+Label));
-   Text->SetColorAndOpacity(FSlateColor(SlotState.bIsReady?FLinearColor(.95f,.81f,.5f):FLinearColor(.5f,.61f,.7f)));
-   if(Info)Text->SetToolTipText(Info->Description);
-  }
- }
- else if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
+		if (ASC && ASC->GetAvatarActor() && GameState)
+		{
+			if (auto* Charges = ASC->GetAvatarActor()->FindComponentByClass<UMobaAbilityCharges>();
+			    Charges && Charges->Input == InputTag)
+			{
+				SlotState.CurrentCharges = Charges->State.Current;
+				SlotState.MaxCharges = Charges->Capacity;
+				SlotState.RechargeRemaining =
+				    FMath::Max(0., Charges->State.NextCharge - GameState->GetServerWorldTimeSeconds());
+			}
+		}
+		if (Def)
+		{
+			const FString Key = InputTag == MobaTags::Ability_Utility_Recall ? TEXT("T") : InputTag.ToString().Right(1);
+			if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(FName(*(TEXT("Slot") + Key)))))
+			{
+				const auto* Info = Def->AbilityDisplayMap.Find(InputTag);
+				FString Label = SlotState.bIsOnCooldown ? FString::Printf(TEXT("%.1fs"), SlotState.CooldownRemaining)
+				                : Info                  ? Info->Name.ToString()
+				                                        : FString();
+				if (SlotState.MaxCharges > 0)
+				{
+					Label = FString::Printf(TEXT("%d/%d"), SlotState.CurrentCharges, SlotState.MaxCharges);
+					if (SlotState.RechargeRemaining > 0)
+						Label += FString::Printf(TEXT("  %.1fs"), SlotState.RechargeRemaining);
+				}
+				if (InputTag == MobaTags::Ability_Skill_Q && ASC &&
+				    ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
+				{
+					Label = TEXT("再次分裂");
+					SlotState.bIsReady = true;
+				}
+				Text->SetText(FText::FromString(Key + TEXT("  ") + Label));
+				Text->SetColorAndOpacity(
+				    FSlateColor(SlotState.bIsReady ? FLinearColor(.95f, .81f, .5f) : FLinearColor(.5f, .61f, .7f)));
+				if (Info)
+					Text->SetToolTipText(Info->Description);
+			}
+		}
+		else if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
 		{
 			const FText Label = SlotState.bIsOnCooldown ? FText::AsNumber(FMath::CeilToInt(SlotState.CooldownRemaining))
 			                                            : (SlotState.bIsReady ? ReadySkillLabel : BlockedSkillLabel);
 			SkillCooldown->SetText(Label);
 		}
+		if (Def && ASC)
+			DrawSkill(SlotState, *Def);
 		OnSkillSlotUpdated(SlotState);
 	}
 }
@@ -314,7 +338,8 @@ void UMobaHUDWidget::RefreshMatchResult()
 	    !Player->GetTeamTag().IsValid() || !Match->MatchResult.WinningTeamTag.IsValid())
 		return;
 	bDisplayedResult = true;
-	if (ShopPanel) ShopPanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (ShopPanel)
+		ShopPanel->SetVisibility(ESlateVisibility::Collapsed);
 	const bool bWon = Player->GetTeamTag() == Match->MatchResult.WinningTeamTag;
 	UWidget* Panel = bWon ? VictoryPanel.Get() : DefeatPanel.Get();
 	if (ResultBackdrop)
@@ -331,7 +356,8 @@ void UMobaHUDWidget::RefreshMatchResult()
 		}
 		AnimateMatchResult();
 	}
-	if (RematchButton) RematchButton->SetVisibility(ESlateVisibility::Visible);
+	if (RematchButton)
+		RematchButton->SetVisibility(ESlateVisibility::Visible);
 	OnMatchEnded(bWon, Match->MatchResult.WinningTeamTag);
 }
 
@@ -356,7 +382,8 @@ void UMobaHUDWidget::AnimateMatchResult()
 void UMobaHUDWidget::ToggleShop()
 {
 	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
-	if (!ShopPanel || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress) return;
+	if (!ShopPanel || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
+		return;
 	const bool bOpen = ShopPanel->GetVisibility() == ESlateVisibility::Collapsed;
 	ShopPanel->SetVisibility(bOpen ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 	OnShopToggled(bOpen);
@@ -366,28 +393,45 @@ void UMobaHUDWidget::ToggleShop()
 void UMobaHUDWidget::RefreshEconomy()
 {
 	auto* PS = OwnState.Get();
-	if (!PS || !PS->Inventory) return;
+	if (!PS || !PS->Inventory)
+		return;
 	const auto* Rules = PS->Inventory->Config();
-	if (!Rules) return;
+	if (!Rules)
+		return;
 	const auto& Data = PS->Inventory->Wallet;
 	const auto& Items = PS->Inventory->EquippedItems;
 	const bool bOpen = ShopPanel && ShopPanel->GetVisibility() != ESlateVisibility::Collapsed;
 	if (WalletText)
-		WalletText->SetText(FText::FromString(FString::Printf(TEXT("Lv %d     %d G     [B] 商店"),Data.Level,Data.Gold)));
-	if (ExperienceBar)
-		ExperienceBar->SetPercent(Data.NextLevelExp ? float(Data.Experience)/Data.NextLevelExp : 1.f);
-	for (int32 i=0;i<6;++i)
+		WalletText->SetText(
+		    FText::FromString(FString::Printf(TEXT("Lv %d     %d G     [B] 商店"), Data.Level, Data.Gold)));
+	Label9("LevelBadge", FString::Printf(TEXT("Lv.%d"), Data.Level));
+	const auto* Next = PS->Inventory->Recommended();
+	const bool Ready = Next && Next->Cost <= Data.Gold;
+	if (auto* Button = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 	{
-		if (auto* ItemSlot=Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Slot%d"),i))))
-			ItemSlot->Present(Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr,i,Data.Gold,bOpen);
+		Button->SetVisibility(Next ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		Button->SetIsEnabled(Ready);
+		Button->SetBackgroundColor(Ready ? FLinearColor(.95f, .54f, .12f) : FLinearColor(.04f, .10f, .16f));
+	}
+	Picture("NextIcon", Next ? Next->Icon.Get() : nullptr);
+	Label9("NextItem",
+	       Next ? FString::Printf(TEXT("%s   %d G    [G]"), *Next->DisplayName.ToString(), Next->Cost) : FString());
+	if (ExperienceBar)
+		ExperienceBar->SetPercent(Data.NextLevelExp ? float(Data.Experience) / Data.NextLevelExp : 1.f);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const auto* Item = Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr;
+		Picture(*FString::Printf(TEXT("Bag%d"), i), Item ? Item->Icon.Get() : nullptr);
+		if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Slot%d"), i))))
+			ItemSlot->Present(Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr, i, Data.Gold, bOpen);
 	}
 	if (bOpen)
 	{
-		for (int32 i=0;i<Rules->Catalog.Num();++i)
-			if (auto* ItemSlot=Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Buy%d"),i))))
-				ItemSlot->Present(Rules->Catalog[i],INDEX_NONE,Data.Gold,true);
+		for (int32 i = 0; i < Rules->Catalog.Num(); ++i)
+			if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Buy%d"), i))))
+				ItemSlot->Present(Rules->Catalog[i], INDEX_NONE, Data.Gold, true);
 	}
-	OnEconomyUpdated(Data.Gold,Data.Level,Data.Experience,Data.NextLevelExp);
+	OnEconomyUpdated(Data.Gold, Data.Level, Data.Experience, Data.NextLevelExp);
 	OnInventoryUpdated(Items);
 }
 
@@ -403,14 +447,30 @@ void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 {
 	if (BattleNews && GetWorld())
 	{
-		const FString Team = TeamTag == MobaTags::Team_Blue ? TEXT("蓝方") : TeamTag == MobaTags::Team_Red ? TEXT("红方") : TEXT("野区");
+		const FString Team = TeamTag == MobaTags::Team_Blue  ? TEXT("蓝方")
+		                     : TeamTag == MobaTags::Team_Red ? TEXT("红方")
+		                                                     : TEXT("野区");
 		FString Message = TEXT("击败敌方英雄");
-		if (EventType == MobaTags::Announcement_FirstBlood) Message = TEXT("拿下第一滴血");
-		if (EventType == MobaTags::Announcement_Tower) Message = TEXT("摧毁敌方外塔");
-		if (EventType == MobaTags::Announcement_Elite) Message = TEXT("击败魔眼");
+		if (EventType == MobaTags::Announcement_FirstBlood)
+			Message = TEXT("拿下第一滴血");
+		if (EventType == MobaTags::Announcement_Tower)
+			Message = TEXT("摧毁敌方外塔");
+		if (EventType == MobaTags::Announcement_Elite)
+			Message = TEXT("击败魔眼");
 		BattleNews->SetText(FText::FromString(Team + TEXT("   /   ") + Message));
 		BattleNews->SetVisibility(ESlateVisibility::HitTestInvisible);
-		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.8;
+		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.4;
+		if (EventType == MobaTags::Announcement_FirstBlood || EventType == MobaTags::Announcement_Kill)
+		{
+			Feed.Insert(TeamTag, 0);
+			FeedExpiry.Insert(NewsDeadline + 5.6, 0);
+			if (Feed.Num() > 3)
+			{
+				Feed.Pop();
+				FeedExpiry.Pop();
+			}
+		}
+		RefreshDock();
 	}
 	OnMatchAnnouncement(EventType, TeamTag);
 }
