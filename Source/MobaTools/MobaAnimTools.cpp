@@ -189,6 +189,42 @@ TArray<float> UMobaAnimTools::DamageProbe(AActor* Unit, bool Reset)
 
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/AnimData/IAnimationDataController.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
+
+bool UMobaAnimTools::FitDomainRing(UAnimSequence* Original, UAnimSequence* Copy)
+{
+	// Rebuild from imported keys every time. Never bake adjustments into the Paragon source.
+	if (!Original || !Copy || Original == Copy || Original->GetSkeleton() != Copy->GetSkeleton() ||
+	    !Copy->GetPathName().StartsWith(TEXT("/Game/Blueprints/Character/Hainuo/AS10_")))
+		return false;
+	const FName Track(TEXT("outer_ring_base"));
+	const auto* Model = Original->GetDataModel();
+	if (!Model || !Model->IsValidBoneTrackName(Track) || !Copy->GetDataModel() ||
+	    Model->GetNumberOfKeys() != Copy->GetDataModel()->GetNumberOfKeys())
+		return false;
+	TArray<FTransform> Keys;
+	Model->GetBoneTrackTransforms(Track, Keys);
+	TArray<FVector> Positions, Scales;
+	TArray<FQuat> Rotations;
+	for (const auto& Key : Keys)
+	{
+		// Keep the opening motion, compress only the oversized extension and scale of the accessory.
+		Positions.Add(Key.GetTranslation().GetClampedToMaxSize(118.));
+		Rotations.Add(Key.GetRotation());
+		const FVector Scale = Key.GetScale3D();
+		const double Peak = Scale.GetAbsMax();
+		Scales.Add(Peak > 1. ? Scale * ((1. + (Peak - 1.) * .2) / Peak) : Scale);
+	}
+	if (Keys.IsEmpty())
+		return false;
+	UE_LOG(LogTemp, Display, TEXT("Domain ring %s keys=%d pos=%s -> %s scale=%s -> %s"), *Copy->GetName(),
+	       Keys.Num(), *Keys.Last().GetTranslation().ToString(), *Positions.Last().ToString(),
+	       *Keys.Last().GetScale3D().ToString(), *Scales.Last().ToString());
+	Copy->Modify();
+	return Copy->GetController().SetBoneTrackKeys(Track, Positions, Rotations, Scales, false);
+}
+
 bool UMobaAnimTools::SequenceMontage(UAnimMontage* Montage, const TArray<UAnimSequence*>& Clips,
                                      const TArray<float>& Times, bool Loop)
 {

@@ -16,6 +16,8 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	static void PlayShowcase(class ULevelEditorPlaySettings* Settings);
 
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool FitDomainRing(class UAnimSequence* Original, UAnimSequence* Copy);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool SequenceMontage(class UAnimMontage* Montage, const TArray<UAnimSequence*>& Clips,
 	                            const TArray<float>& Times, bool Loop);
 

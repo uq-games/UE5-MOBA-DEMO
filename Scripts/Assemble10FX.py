@@ -82,16 +82,22 @@ else if (GlyphKind<2.5)
 {
     float2 q=float2(p.x,p.y-.19*p.x);
     float d=length(q*float2(1.38,2.58));
-    a=.7*(1.-smoothstep(.027,.112,abs(d-1.)));
-    col=gold;
+    float ring=abs(d-1.);
+    float3 amber=float3(.64,.16,.015);
+    a=.52*(1.-smoothstep(.012,.068,ring));
+    col=lerp(amber,gold,.48+.32*cos(atan2(q.y,q.x)+tt*2.));
     [unroll] for(int j=0;j<3;++j)
     {
         float angle=tt*6.+2.094395*j;
-        float2 off=(q-float2(.72*cos(angle),.39*sin(angle)))*float2(1.,.55);
-        float star=length(off)*(1.-.32*cos(5.*atan2(off.x,-off.y+.00001)+tt*3.));
-        float edge=1.-smoothstep(.16,.197,star);
-        col=lerp(col,lerp(float3(.56,.15,.012),gold,1.-smoothstep(.108,.153,star)),edge);
-        col=lerp(col,snow,1.-smoothstep(.02,.085,star));
+        float2 off=(q-float2(.72*cos(angle),.39*sin(angle)))*float2(1.,.486);
+        float rays=.5+.5*cos(5.*atan2(off.x,-off.y+.00001)+tt*3.);
+        float radius=.079+.151*pow(saturate(rays),2.2);
+        float r=length(off);
+        float aa=clamp(fwidth(r),.009,.029);
+        float edge=1.-smoothstep(radius-aa,radius+aa,r);
+        float3 metal=lerp(amber,gold,1.-smoothstep(.38,.96,r/radius));
+        float3 star=lerp(metal,float3(4.,3.6,2.7),1.-smoothstep(.018,.079,r));
+        col=lerp(col,star,edge);
         a=max(a,edge);
     }
 }
