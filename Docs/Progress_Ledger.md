@@ -110,3 +110,9 @@
 - **资产与工具**　`Presentation/CombatFX/` 下的 DA_CombatEffects、14 个三色贴花材质、M_StarCurrent 和 13 个 BP_FX，`Combat/` 下 5 个英雄弹道及原小兵、塔弹道，`AbilitySystem/GameplayCues/` 下的 GCN 和五个仅增补通知的 GE。装配入口为 Scripts/Assemble8Indicators.py、AssembleCombatFX.py，配套 Moba8Assets.py、Moba8Patterns.py、MobaFXMaterial.py。重启读回 20 份贴花，外圈内填 0.065，其余 0.10–0.20，自发光系数 1.40。
 - **8C**　UE 5.9 Win64 Development Editor 编译成功，0 编译错误、0 弃用警告。Scripts/AuditPhase.py 统计 0 违规。Scripts/Test8VFX.py 和 Test8Scenes.py 在 L_Mojia1v1 双客户端专服 PIE 实拍 6 张指示器和 10 张三英雄技能图。画廊 5 组 103 项全部通过，另存 8 张补帧，覆盖心能放大前后、海诺 W 形态切换、空目标射程及分时发生的技能动作。原版 Scripts/PIE7.py 同一次运行 16 组 343 项通过，含视野 42、经济 42 和再战 50。证据在 `Saved/Phase8_VFX_Verification/` 下的 EditorBuild.log、Audit.txt、Gallery.log、VisualChecks.txt、PIE.log、FinalChecks.txt、Gallery.html 与 PNG。详见[装配、复现与测试范围](Phase8/Phase8_Verification.md)。
 - **边界**　启动仍有基线已记录的 13 条 AutomationTest Condition failed、旧 Rig 和 KiteDemo 碰撞警告。受控 PIE 截图与自动断言未覆盖打包、弱网、长局性能及人工美术验收。
+
+### Phase 8 输入修复（2026-12-13）
+
+- UE 5.9 读回 `/Game/Blueprints/Player/IMC_MobaDefault` 确认 9 条键名被解析成无效的左括号。修正 `Scripts/MobaEditor.py` 的 FKey 导入和有效性检查，并通过 UE 保存输入映射。保留右键、S 和滚轮，补齐 A、Q/W/E、B、T、Y、空格及四个方向键，重启读回 15 个有效键。
+- 原画廊与 PIE7 通过 InputAction 注入，跳过了键名解析。新增 `Scripts/TestKeyboard.py` 和 `Scripts/RunPhase.ps1` 成功标志检查。在 L_Mojia1v1 双客户端专服 PIE 下，首轮普攻与回城未通过。改在兵线到达前测试近距离普攻、回城和取消后，48/48 通过，包含两端映射、选人、商店、镜头及六耳 Q/W/E 按住和松开。静态审计 0 违规。未修改 C++ 或玩法配置。
+- 证据位于 `Saved/Phase8_Input_Verification/` 的 Inspect.log、RepairFinal.log 和 Keyboard2.log。按键经 UE PlayerController 模拟，未实测 Windows 物理键盘焦点。详见[操作与复现说明](Phase8/Phase8_Verification.md#键盘与鼠标)。

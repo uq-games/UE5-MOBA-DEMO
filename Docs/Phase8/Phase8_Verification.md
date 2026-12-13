@@ -24,6 +24,22 @@ python Scripts/Archive8.py
 
 ## 代码和资产入口
 
+### 键盘与鼠标
+
+双端选人锁定后，点击要控制的客户端画面。鼠标指向战场，按住 Q、W 或 E 可预览，松开施放。六耳 W 在按下时开始蓄力，期间右键可取消。米莱狄 E 需要锁定有效目标。底部技能栏用于显示状态。
+
+| 键位 | 操作 |
+| --- | --- |
+| 鼠标右键、S | 移动或追击、停止 |
+| A | 普攻 |
+| B、T | 商店、回城 |
+| Y、方向键、空格 | 切换跟随、自由镜头平移、重新居中并跟随 |
+| 鼠标滚轮 | 镜头缩放 |
+
+用 `./Scripts/RunPhase.ps1 8_Input Keyboard Scripts/TestKeyboard.py` 单独回归键位。测试会读回 `/Game/Blueprints/Player/IMC_MobaDefault`，检查两个客户端当前生效的按键，再用 UE 的 `Input.+key` 和 `Input.-key` 经 PlayerController 发送按键，覆盖从键位映射到动作触发的链路。原有画廊及玩法测试直接注入 InputAction，无法发现键名写错。两类测试均不模拟 Windows 输入法和前台焦点。
+
+### 表现层
+
 - `BP_SkillIndicator` 在每个本地控制器下实例化。四个主层和六个复用标记均在 BeginPlay 创建。材质来自 `/Game/Blueprints/Presentation/Indicators/`。旧 ShowPreview 转发到 ShowPreviewState。六耳 Q 的箭头只修改 PreviewFor 返回的副本，伤害继续取原技能的偏移球体。海诺 W 色彩基于理论终点附近可见英雄，障碍物或目标移动可能使实际停点与提示不同。
 - 米莱狄 E 的直接命中优先，其次在光标附近 140 cm 内按英雄优先再按距离选取候选。松手时在原本的 TargetData 生成期间再筛一次。客户端沿用动态单位网络相关性和建筑血条可见性。服务端仍检查敌对、可命中、可见和施法距离。
 - `BP_MobaGameState.CombatEffects` 仍指向 `/Game/Blueprints/Presentation/CombatFX/DA_CombatEffects`。源粒子完整路径见 [Moba8Assets.py](../../Scripts/Moba8Assets.py)，每种样式使用的粒子、时长、偏移、缩放和 GE 入口见 [AssembleCombatFX.py](../../Scripts/AssembleCombatFX.py)。45 个粒子模板都通过 UParticleSystem 类型检查。海诺使用 Characters 下的 SM_Gideon_Ring_Outer，入口粒子位于 Skins/Undertow，米莱狄的电门侧弧位于 ElectroGate/FX。

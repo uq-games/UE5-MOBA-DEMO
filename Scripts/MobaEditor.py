@@ -78,7 +78,10 @@ def text_style(w,txt,size,color):
     w.set_shadow_offset(u.Vector2D(1,2))
 def key(name):
     val=u.Key()
-    val.import_text(f'(KeyName="{name}")')
+    # FKey::ImportTextItem reads a single token, not a (KeyName=...) struct.
+    val.import_text(name)
+    if not u.InputLibrary.key_is_valid(val) or val.export_text()!=name:
+        raise ValueError(f'Invalid input key {name!r} parsed as {val.export_text()!r}')
     return val
 def place(label,typ,loc,rot):
     a=by.get(label)

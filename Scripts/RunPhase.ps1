@@ -20,6 +20,9 @@ if ($Action -eq 'Build'){
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
  if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}
+ if ($scriptPath.EndsWith('/TestKeyboard.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'LogPython: KEYBOARD PASS')) {
+  throw "Keyboard mapping or gameplay check failed. See $out\$Action.log"
+ }
  if ($scriptPath.EndsWith('/Test8VFX.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE8 GALLERY PASS 16/16')) {
   throw "Gallery assertions or screenshot capture failed. See $out\$Action.log"
  }
