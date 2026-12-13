@@ -85,3 +85,13 @@
 - **代码及资产**　UI/MobaMinimapWidget、Framework/MobaCheatManager、CameraControl、HUD、GameMode、PlayerController、PlayerState、LaneSpawner、GameplayTags、GameplayAbility、AttributeSet、StructureBase、GCN_CombatHit 和编辑器 MobaTools。新增 /Game/Blueprints/UI/WBP_Minimap，更新 WBP_BattleHUD、Game/BP_MobaGamemode 的备用角色和 Vision/M_BushVeil 的布料、形变用途。保留 L_Basic 默认入口，可通过 Scripts/OpenMobaArena.ps1 打开对战地图。
 - **契约调整**　小地图使用与迷雾一致的 X ±8500 和 Y ±2600，镜像投影并过滤全局相关的敌方建筑。重开走控制器 Reliable RPC，仅结算后接受，默认 1.5 秒后发起相对 ServerTravel，保留 PIE 监听端口，双端自动重连重新选人。战况与音效走本地或单次 Client 通知，插槽默认可空。非 Shipping 调试入口在服务端校验，MobaSetLevel 只向上补等级。专服开发包另需 -MobaDemoCheats。
 - **验证**　Win64 Development Editor 编译零错误零弃用，Source 静态审计零命中。2P DS PIE 共 13 组 296 项，含同次 PIE 双局 50 项、选人超时和全套前序回归。材质补测覆盖其中 105 项，计数不重复。Saved/Phase6_Verification 下有构建和审计日志、PIE.log、VeilReview.log、FullRunChecks.txt、FinalChecks.txt 和 26 张截图。详见[总报告、操作与限制](Phase6/Final_Verification.md)。
+
+## Phase 7 三英雄技能对齐与双端回归
+
+- **状态**　`[PASSED]` 2026-12-13。先以 `843630f` 单独保存原有视觉润色。对照该提交，地图、英雄外观、材质、打击特效和场景摆放脚本均无变化。原检查点所含文件中仅调整了 `Scripts/Test4.py` 和 `Scripts/Test6.py` 的测试条件。
+- **7.0**　`e840452` 在 `Source/MobaDemo/Private/AbilitySystem/` 下更新 MobaAttributeSet、MobaAbilitySystemComponent、Abilities/MobaGameplayAbility 与 MobaTargetedMontageAbility，配套修改 Public 头文件、MobaGameplayTags、Character、Combat 和 UI/MobaHeroSelect。加入暴击、心能、吸血、免伤、阶位冷却和可选目标过滤，保留 PlayerState 持有英雄 ASC 及 IncomingDamage 结算。
+- **7A**　`7cd36f1` 修改 `Source/MobaDemo/Private/Hero/MobaHeroSkill.cpp`、`Framework/MobaPlayerController.cpp` 和对应蓝图。六耳改为 60 点心能、四连击、撑杆蓄力和分段大招。通用 T 回城，六耳可二次 T 乘云，B 仍为商店。
+- **7B**　`cad885c` 修改 `Hero/MobaHainuo.cpp`、`Structure/MobaStructureBase.cpp` 和 `Structure/MobaTurretActor.cpp`。海诺实现双形态、7 秒印记、追加神杖及领域锚点。己方塔按 5 秒前快照恢复生命、碰撞和索敌，水晶恢复保护且自身不回溯。
+- **7C**　`035ec87` 修改 `Hero/MobaMilady*.cpp`、`AbilitySystem/MobaAbilityCharges.cpp` 和 `AI/MobaMinionAIController.cpp`。米莱狄使用共享召唤系统，区分到期、顶替与敌杀，双机同轮命中减速，信号标记按实际损血汇总爆破。W 三层储备，充能按阶位变化。
+- **7D**　`cd1c786` 更新 `Source/MobaTools/`，新增 `Scripts/Assemble7.py`、`Scripts/PIE7.py`、`Scripts/Test7.py` 并更新回归与归档脚本。装配 `/Game/Blueprints/` 下的三英雄定义、GA、GE、六个 GCN、投射物及输入配置。HUD 复用 PassiveLabel。重启编辑器核对 HeroCatalog 三人、15 个初始技能及 6 个 GCN，所需引用齐全。
+- **验收**　UE 5.9 MobaDemoEditor Win64 Development 编译 0 错误、0 弃用警告，静态审计 0 违规。`/Game/Assets/Maps/L_Mojia1v1` 单进程 2P Dedicated Server PIE 共 16 组 343 项通过，含商店、对称野怪、迷雾、草丛、镜像小地图和 ServerTravel 两局回归。首次再战因测试传送落点不可用中止，改为同距离选空位后整组重跑通过。原始日志、分组断言和 19 张截图在 `Saved/Phase7_Verification/`。详见[验收记录、数值选择、受控测试条件和遗留警告](Phase7/Phase7_Verification.md)。
