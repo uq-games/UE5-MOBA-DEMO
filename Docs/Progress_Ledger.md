@@ -116,3 +116,61 @@
 - UE 5.9 读回 `/Game/Blueprints/Player/IMC_MobaDefault` 确认 9 条键名被解析成无效的左括号。修正 `Scripts/MobaEditor.py` 的 FKey 导入和有效性检查，并通过 UE 保存输入映射。保留右键、S 和滚轮，补齐 A、Q/W/E、B、T、Y、空格及四个方向键，重启读回 15 个有效键。
 - 原画廊与 PIE7 通过 InputAction 注入，跳过了键名解析。新增 `Scripts/TestKeyboard.py` 和 `Scripts/RunPhase.ps1` 成功标志检查。在 L_Mojia1v1 双客户端专服 PIE 下，首轮普攻与回城未通过。改在兵线到达前测试近距离普攻、回城和取消后，48/48 通过，包含两端映射、选人、商店、镜头及六耳 Q/W/E 按住和松开。静态审计 0 违规。未修改 C++ 或玩法配置。
 - 证据位于 `Saved/Phase8_Input_Verification/` 的 Inspect.log、RepairFinal.log 和 Keyboard2.log。按键经 UE PlayerController 模拟，未实测 Windows 物理键盘焦点。详见[操作与复现说明](Phase8/Phase8_Verification.md#键盘与鼠标)。
+
+
+### Phase 9 动作、HUD、单人对战与反馈（2026-12-13）
+
+基线为 Phase 8 键盘修复 `71496c8`。对应[实施规范](Phase9/Phase9_HoK_Fidelity_And_Polish_Master_Spec.md)。动作依据规范第 2 节和本机 Paragon 原始资源，未逐帧解码外部视频。
+
+- **9A　`69e6137`**　`Source/MobaDemo/Private/Character/MobaHeroCharacter.cpp` 的 StartKineticDash 与 StartKineticArcLeap 使用服务端逐帧胶囊扫掠、移动复制和中断回调。`Hero/MobaHeroSkill.cpp`、`Hero/MobaHainuo.cpp` 保留 SafeDash 的导航预检。六耳 Q 在 0.15 秒命中，强化普攻第四段、W、E 和海诺 W 的移动分别持续 0.14、0.24、0.18、0.18 秒。W 高度叠加 190 cm 正弦偏移。`AbilitySystem/Abilities/MobaTargetedMontageAbility.cpp` 和 `Presentation/MobaActionFX.cpp` 处理轮播、分段动作与本地残影、弯刃、扫描束。装配入口 `Scripts/Assemble9A.py`，资产在 `/Game/Blueprints/Character/<英雄>/AM9_*`、`Combat/BP_HainuoSpear`、`Combat/BP_HainuoEcho` 和 `Presentation/CombatFX`。
+- **9B　`b4e767c`**　`Scripts/Assemble9B.py` 调用 `Scripts/Import9Icons.py` 绑定图标并保存 `UI/WBP_BattleHUD`、`Player/IA_QuickBuy` 与 `Player/IMC_MobaDefault`。`UI/MobaHeroSelect.cpp`、`MobaBattleDock.cpp`、`MobaHUDWidget.cpp`、`MobaShopSlot.cpp` 处理三张选人卡、英雄机制条、Q/W/E/T、头像血蓝经验、比分与计时、击杀横幅、野区刷新、六格背包和右下角小地图。1v1 每队只有一个英雄，助攻显示 0。鼠标与 G 共用 Server_PurchaseItem，购买校验和 AI 共用的推荐路线在 `Economy/MobaInventoryComponent.cpp`。
+- **9C　`7ee8276`**　`Framework/MobaGameMode.cpp` 在只有一位真人时响应选人按钮、`?Bot=1` 或 `-SoloBot`。`AI/MobaHeroAIController.cpp` 每 0.25 秒决策，复用 PlayerState、ASC、背包、召唤管理和英雄技能。遍历候选与释放前均经 CanSee，寻路只传位置，失去视野即清除目标。覆盖补刀、推线、防越塔、血量阈值、回城和各英雄组合技。
+- **9D　`edcabee`**　`Scripts/Assemble9D.py` 核验音效并保存软引用。Gadget 音频目录扫描结果为 0，米莱狄采用 Sparrow、Gideon 和引擎 Laser_Push，公共反馈使用 Greystone 等音效。`Presentation/MobaGCN_CombatHit.cpp`、`MobaDamageNumber.cpp`、`Camera/MobaCameraRig.cpp` 处理暴击、治疗、金币、升级与局部震屏。`Structure/MobaTurretActor.cpp` 使用 M_Turret_RangeRing，内填 0.036，敌塔危险时高亮。关闭 L_Mojia1v1 的 96 个草丛组件接收贴花，近身锚点平放和降透明度，米莱狄预览在箭身中段按 ±18° 分叉，飞行器放大到 1.45 倍，六耳云粒子缩放至 0.48。
+- **实拍修正　`c450769`、`a3e99ab`**　一次性动作到时清除，扫描束增加脉冲序号，修正同一点重复命中时不再通知客户端的问题。补齐衣料材质与选人简述。米莱狄 W/E 首段的局部叠加姿势与后段 Cast 的完整姿势混合时会导致骨骼异常放大。用编辑器在 `Character/Milady/` 生成 AS9_Throw_Ready、AS9_Ability_Q_Target 完整姿势副本，原始 Paragon 序列保持不变。
+
+#### 图标导入与绑定
+
+源目录为 `Resources/UI_Icons/`，目标为 `/Game/Blueprints/UI/Icons/`。22 张纹理统一采用 UI 分组、TC_EditorIcon、无 Mip 和 sRGB。装备行对应 `Items/DA_Economy.Catalog` 所引用的装备定义。
+
+| PNG | Texture2D | 数据绑定 |
+| --- | --- | --- |
+| `Item_ArcaneStaff.png` | `T_Item_ArcaneStaff` | `Item_ArcaneStaff.Icon` |
+| `Item_ClothArmor.png` | `T_Item_ClothArmor` | `Item_ClothArmor.Icon` |
+| `Item_IronSword.png` | `T_Item_IronSword` | `Item_IronSword.Icon` |
+| `Item_ManaPendant.png` | `T_Item_ManaPendant` | `Item_ManaPendant.Icon` |
+| `Item_ShadowBlade.png` | `T_Item_ShadowBlade` | `Item_ShadowBlade.Icon` |
+| `Item_SpellBook.png` | `T_Item_SpellBook` | `Item_SpellBook.Icon` |
+| `Item_SwiftBoots.png` | `T_Item_SwiftBoots` | `Item_SwiftBoots.Icon` |
+| `Item_TitanPlate.png` | `T_Item_TitanPlate` | `Item_TitanPlate.Icon` |
+| `Item_VitalCrystal.png` | `T_Item_VitalCrystal` | `Item_VitalCrystal.Icon` |
+| `Portrait_Hainuo.png` | `T_Portrait_Hainuo` | `DA_Hero_Hainuo.HeroPortrait` |
+| `Portrait_LiuEr.png` | `T_Portrait_LiuEr` | `DA_Hero_LiuEr.HeroPortrait` |
+| `Portrait_Milady.png` | `T_Portrait_Milady` | `DA_Hero_Milady.HeroPortrait` |
+| `Skill_Hainuo_E.png` | `T_Skill_Hainuo_E` | `DA_Hero_Hainuo.AbilityDisplayMap[Ability.Skill.E].Icon` |
+| `Skill_Hainuo_Q.png` | `T_Skill_Hainuo_Q` | `DA_Hero_Hainuo.AbilityDisplayMap[Ability.Skill.Q].Icon` |
+| `Skill_Hainuo_W.png` | `T_Skill_Hainuo_W` | `DA_Hero_Hainuo.AbilityDisplayMap[Ability.Skill.W].Icon` |
+| `Skill_LiuEr_E.png` | `T_Skill_LiuEr_E` | `DA_Hero_LiuEr.AbilityDisplayMap[Ability.Skill.E].Icon` |
+| `Skill_LiuEr_Q.png` | `T_Skill_LiuEr_Q` | `DA_Hero_LiuEr.AbilityDisplayMap[Ability.Skill.Q].Icon` |
+| `Skill_LiuEr_W.png` | `T_Skill_LiuEr_W` | `DA_Hero_LiuEr.AbilityDisplayMap[Ability.Skill.W].Icon` |
+| `Skill_Milady_E.png` | `T_Skill_Milady_E` | `DA_Hero_Milady.AbilityDisplayMap[Ability.Skill.E].Icon` |
+| `Skill_Milady_Q.png` | `T_Skill_Milady_Q` | `DA_Hero_Milady.AbilityDisplayMap[Ability.Skill.Q].Icon` |
+| `Skill_Milady_W.png` | `T_Skill_Milady_W` | `DA_Hero_Milady.AbilityDisplayMap[Ability.Skill.W].Icon` |
+| `Skill_Recall.png` | `T_Skill_Recall` | `三名英雄 AbilityDisplayMap[Ability.Utility.Recall].Icon` |
+
+#### 9E 实测结果　`bfc83f1`
+
+[启动命令和验证范围](Phase9/Phase9_Verification.md) · 本机证据根目录 `Saved/Phase9_Verification/`，大图和日志未提交到 Git。运行 `python Scripts/Report9.py` 读取以下各次独立完整运行的日志，生成 `FinalChecks.txt` 和 `Gallery.html`。
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| UE 5.9 MobaDemoEditor Win64 Development | 成功，0 编译错误，0 弃用警告 | RuntimeCompile.log、EditorBuild.log |
+| Scripts/AuditPhase.py 9 | Violations = 0，覆盖反射、复制、Tick 到 Reliable 路径、AI 视野入口与音效软引用 | Audit.txt |
+| Scripts/Test9.py | 6 组 67/67。人机 30，六耳 16，海诺 11，米莱狄 10。另读回 22 张纹理、12 个技能蓝图、2 个法杖、96 个草丛组件、192 个 HUD 控件 | Test9.log、12 张主图、Sequence 下 4 张补帧，全部 1920×1080 |
+| Scripts/PIE7.py | 单轮双客户端专服 16 组 343/343，含视野 42、经济 42、再战 50 | PIE7.log |
+| Scripts/Test8VFX.py | 双客户端专服 5 组 103/103，28 种样式、20 份贴花、45 个粒子系统，16 张主图 | Gallery.log、Phase8/ |
+| Scripts/TestKeyboard.py | 50/50，16 条有效输入映射，两端均解析 G | Keyboard.log |
+| Standalone 离屏启动 | 使用启动脚本的海诺对米莱狄直开参数，附加离屏、静音和 24 秒基准测试。AI 自动施放 Q、W 和普攻，进程退出码 0 | Standalone.log |
+
+六耳 Q 起手到命中增加 0.15 秒，W 和 E 的位移改为分帧。旧采样过早时读不到 Q 或 E 的最后一次伤害，海诺领域也会漏读敌方 Q。更新 `Scripts/Test7.py` 的读取时刻，保留原有 343 项判定和数值，最终整轮无重试。专项测试还验证了米莱狄 W/E 施放时头部未异常偏离角色。程序化场景使用定位、属性、冷却及时间倍率控制，未验证完整自然对局、打包、弱网和整局性能。
+
+**日志边界**　编辑器仍有 Phase 8 记录的 13 条 AutomationTest Condition failed 及旧 Rig、KiteDemo 警告。最终 Gallery.log 中 1 次、PIE7.log 红塔密集受击时 5 次 `GameplayCue.Combat.Hit` 触发 UE 单次网络更新的 RPC 限流警告。可能漏播个别瞬时飘字或音效，未提高引擎 RPC 上限。服务端伤害、视野、持续特效和终爆断言通过。离屏验收使用 `-nosound`，不代表已完成听感、物理全屏焦点或人工美术验收。
