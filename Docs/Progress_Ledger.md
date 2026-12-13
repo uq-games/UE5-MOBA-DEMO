@@ -95,3 +95,9 @@
 - **7C**　`035ec87` 修改 `Hero/MobaMilady*.cpp`、`AbilitySystem/MobaAbilityCharges.cpp` 和 `AI/MobaMinionAIController.cpp`。米莱狄使用共享召唤系统，区分到期、顶替与敌杀，双机同轮命中减速，信号标记按实际损血汇总爆破。W 三层储备，充能按阶位变化。
 - **7D**　`cd1c786` 更新 `Source/MobaTools/`，新增 `Scripts/Assemble7.py`、`Scripts/PIE7.py`、`Scripts/Test7.py` 并更新回归与归档脚本。装配 `/Game/Blueprints/` 下的三英雄定义、GA、GE、六个 GCN、投射物及输入配置。HUD 复用 PassiveLabel。重启编辑器核对 HeroCatalog 三人、15 个初始技能及 6 个 GCN，所需引用齐全。
 - **验收**　UE 5.9 MobaDemoEditor Win64 Development 编译 0 错误、0 弃用警告，静态审计 0 违规。`/Game/Assets/Maps/L_Mojia1v1` 单进程 2P Dedicated Server PIE 共 16 组 343 项通过，含商店、对称野怪、迷雾、草丛、镜像小地图和 ServerTravel 两局回归。首次再战因测试传送落点不可用中止，改为同距离选空位后整组重跑通过。原始日志、分组断言和 19 张截图在 `Saved/Phase7_Verification/`。详见[验收记录、数值选择、受控测试条件和遗留警告](Phase7/Phase7_Verification.md)。
+
+## Phase 7 三英雄技能特效增量
+
+- **状态**　`[PASSED]` 2026-12-13，功能与资产提交 `8f53d8e`。地图和视觉润色基线中 38 个文件相对 `f6104ea` 均无变化。
+- **实现**　`Source/MobaDemo/Private/Presentation/MobaCuePalette.cpp`、MobaSkillImpact、MobaGCN_GroundImpact 与 Hero 下六耳、海诺、飞行器接入 18 种样式。新增 GameplayCue.LiuEr.Rush 和 GameplayCue.Hainuo.Sweep。修复塔回溯事件缺少位置、半径以及锚点和飞行器拥有者看不到提示的问题。配置入口为 BP_MobaGameState.CombatEffects，资产位于 `/Game/Blueprints/Presentation/CombatFX/`。
+- **验收**　UE 5.9 编译零错误零弃用，审计零违规，单进程 2P DS PIE 专项 8 组 201 项全部通过。field 和 rush 使用 0.5 倍 PIE 时间。日志、断言和 24 张截图位于 `Saved/PhaseVFX_Verification/`。详见[技能表现、复现命令与测试边界](Phase7/CombatFX_Verification.md)。
