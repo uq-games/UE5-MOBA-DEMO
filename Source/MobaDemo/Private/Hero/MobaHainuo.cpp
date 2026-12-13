@@ -187,7 +187,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (Accent)
 	{
 		Accent->SetVisibility(bVisible);
-		if (bVisible) Accent->SetRelativeRotation(FRotator(12, Age*32, 0));
+		if (bVisible) Accent->SetRelativeRotation(FRotator(68, Age*32, 0));
 	}
 	if (!bVisible || Style->RepeatInterval <= 0 || Age < NextPulse || Particles.IsEmpty()) return;
 	NextPulse = Age + Style->RepeatInterval;

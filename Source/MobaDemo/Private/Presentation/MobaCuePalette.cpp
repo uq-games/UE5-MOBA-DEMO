@@ -66,7 +66,8 @@ UStaticMeshComponent* UMobaCuePalette::AddAccent(AActor& Owner, const FMobaCueSt
 	Ring->SetCastShadow(false);
 	Ring->SetReceivesDecals(false);
 	Ring->SetStaticMesh(Style.AccentMesh);
-	Ring->SetMaterial(0, Style.AccentMeshMaterial);
+	for (int32 i = 0; i < Ring->GetNumMaterials(); ++i)
+		Ring->SetMaterial(i, Style.AccentMeshMaterial);
 	Ring->SetupAttachment(Owner.GetRootComponent());
 	Ring->SetRelativeLocation(FVector(0, 0, Z + 66));
 	Ring->SetRelativeScale3D(FVector(Radius / FMath::Max(1., Style.AccentMesh->GetBounds().BoxExtent.GetMax())));

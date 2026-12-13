@@ -18,11 +18,14 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	}
 
 	const FVector Center = Parameters.Location;
+	UE_LOG(LogTemp, Verbose, TEXT("Ground cue %s on %s at %s"), *Parameters.MatchedTagName.ToString(),
+		*World->GetName(), *Center.ToString());
 	const FVector Up(0.0, 0.0, GroundTraceHalfHeight);
 	FHitResult Ground;
 	if (Center.ContainsNaN() || !World->LineTraceSingleByObjectType(Ground, Center + Up, Center - Up,
 		FCollisionObjectQueryParams(GroundObjectType.GetValue())) || Ground.ImpactNormal.Z < MinSurfaceNormalZ)
 	{
+		UE_LOG(LogTemp, Verbose, TEXT("No ground for %s"), *Parameters.MatchedTagName.ToString());
 		return false;
 	}
 

@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
+#include "GameplayPrediction.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -43,6 +44,9 @@ void UMobaHeroSkill::Impact(FGameplayTag Cue, FVector Position, float Radius) co
 	Params.Location = Position;
 	Params.Normal = GetAttackDirection();
 	Params.RawMagnitude = Radius;
+	// These impacts only execute on the server. Q runs inside the target-data prediction
+	// window, but the owner never predicted its impact. Restore the input key on return.
+	FScopedPredictionWindow VisualOnly(ASC, FPredictionKey(), false);
 	ASC->ExecuteGameplayCue(Cue, Params);
 }
 void UMobaHeroSkill::Consume(UAbilitySystemComponent &ASC, FGameplayTag Tag)
