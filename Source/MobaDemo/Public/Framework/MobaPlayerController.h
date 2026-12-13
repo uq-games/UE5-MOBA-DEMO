@@ -31,6 +31,10 @@ public:
 	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_PurchaseItem(FName ItemId);
 	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_SellItem(int32 SlotIndex);
 	void ToggleShop();
+	void ChannelMove();
+	UFUNCTION(Server, Reliable)
+	void Server_ChannelInput(APawn *Sender, uint8 Action, FVector_NetQuantize Point);
+	bool bHoldingVault = false;
 	UPROPERTY(EditDefaultsOnly, Category="Input") TObjectPtr<UInputAction> ShopAction;
 
 	virtual void BeginPlay() override;

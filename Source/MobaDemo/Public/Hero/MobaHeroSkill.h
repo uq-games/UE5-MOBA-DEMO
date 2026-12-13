@@ -18,7 +18,7 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
   protected:
 	UPROPERTY(EditDefaultsOnly) FMobaAbilityPreviewInfo Preview;
 	FActiveGameplayEffectHandle Status(AActor *Target, TSubclassOf<UGameplayEffect> Effect) const;
-	void SafeDash(AMobaHeroCharacter &Hero, float MaxTravel);
+	void SafeDash(AMobaHeroCharacter &Hero, float MaxTravel, FVector Direction = FVector::ZeroVector);
 	void Impact(FGameplayTag Cue, FVector Position, float Radius) const;
 	AActor *PickTarget(AActor *Source, float Reach) const;
 	static void Consume(UAbilitySystemComponent &ASC, FGameplayTag Tag);
@@ -29,19 +29,9 @@ class MOBADEMO_API AMobaLiuErCharacter : public AMobaHeroCharacter
 {
 	GENERATED_BODY()
   public:
-	void GrantGuard(FActiveGameplayEffectHandle Effect);
-	virtual void HandleDeath(AActor *KillerActor) override;
-
-  protected:
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> CounterEffect;
-
-  private:
-	UFUNCTION() void Absorbed(AActor *Victim, AActor *Attacker, float Amount);
-	void ReleaseGuard();
-	FActiveGameplayEffectHandle Guard;
-	float RemainingGuard = 0;
-	bool bCounterUsed = false;
+	float GetEnergyRangeScale() const;
+	void AddEnergy(float Delta);
+	void ConsumeEnergy(float Amount);
 };
 
 UCLASS()
@@ -49,19 +39,81 @@ class MOBADEMO_API UMobaGA_LiuEr : public UMobaHeroSkill
 {
 	GENERATED_BODY()
   public:
+	UMobaGA_LiuEr();
 	virtual float GetCastRangeFor(const UAbilitySystemComponent &ASC) const override;
+	virtual bool PreviewFor(const UAbilitySystemComponent &ASC, FMobaAbilityPreviewInfo &Out) const override;
+	void ReleaseW(FVector Point);
+	void Redirect(FVector Point);
 
   protected:
 	virtual UAnimMontage *PrepareAttack(AActor *Source) override;
+	virtual bool BeginSequence(AActor *Source) override;
+	virtual bool UsesCursorData() const override;
 	virtual void ResolveHit_Implementation(AActor *Source) override;
-	UPROPERTY(EditDefaultsOnly) TObjectPtr<UAnimMontage> HeavyMontage;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> EnhancedEffect;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> GuardEffect;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> StunEffect;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> MarkEffect;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaSummonCharacter> CloneClass;
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
+	UPROPERTY(EditDefaultsOnly)
+	TObjectPtr<UAnimMontage> HeavyMontage;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> EnhancedEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> StunEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> SunkEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> SequenceEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> ChannelEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> AirborneEffect;
 
   private:
-	void Dash(AMobaLiuErCharacter &Hero);
-	bool bEnhanced = false;
+	enum class EPhase : uint8
+	{
+		Idle,
+		Combo,
+		Charging,
+		Strikes,
+		Channel
+	};
+	EPhase Phase = EPhase::Idle;
+	FActiveGameplayEffectHandle PhaseEffect;
+	FTimerHandle SequenceTimer;
+	int32 Step = 0;
+	bool bEnhanced = false, bComboCrit = false, bAwarded = false;
+	FVector Heading = FVector::ForwardVector;
+	TWeakObjectPtr<AActor> ComboTarget;
+	void Advance();
+	void Slash(AMobaLiuErCharacter &Hero, bool bVault);
+	void FinishRush(AMobaLiuErCharacter &Hero);
+	void Complete(bool Cancelled = false);
+};
+
+UCLASS()
+class MOBADEMO_API UMobaGA_Recall : public UMobaGameplayAbility
+{
+	GENERATED_BODY()
+  public:
+	UMobaGA_Recall();
+	void RideCloud();
+
+  protected:
+	virtual void ActivateAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                             FGameplayAbilityActivationInfo Activation, const FGameplayEventData *Data) override;
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> RecallEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> CloudEffect;
+
+  private:
+	void ReturnHome();
+	void Fly();
+	bool SetState(TSubclassOf<UGameplayEffect> Effect);
+	FTimerHandle Timer;
+	FActiveGameplayEffectHandle State;
+	FVector Home = FVector::ZeroVector;
+	TArray<FVector> Route;
+	int32 Node = 0;
 };

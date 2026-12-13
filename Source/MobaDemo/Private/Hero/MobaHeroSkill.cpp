@@ -1,12 +1,14 @@
 #include "Hero/MobaHeroSkill.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "AbilitySystem/MobaSummonManagerComponent.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "Economy/MobaRecovery.h"
+#include "NavigationPath.h"
+#include "GameFramework/PlayerStart.h"
+#include "EngineUtils.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Character/MobaSummonCharacter.h"
 #include "Components/CapsuleComponent.h"
-#include "Framework/MobaPlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
 #include "Vision/MobaVision.h"
@@ -65,90 +67,12 @@ AActor *UMobaHeroSkill::PickTarget(AActor *Source, float Reach) const
 	}
 	return Best;
 }
-void AMobaLiuErCharacter::GrantGuard(FActiveGameplayEffectHandle Effect)
+void UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel, FVector Direction)
 {
-	auto *ASC = GetAbilitySystemComponent();
-	auto *Stats = GetAttributeSet();
-	if (!HasAuthority() || !Stats || !ASC || !Effect.IsValid())
+	if (Hero.GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
 		return;
-	ReleaseGuard();
-	Guard = Effect;
-	RemainingGuard = 140.f + .8f * Stats->GetAttackDamage();
-	Stats->SetShield(Stats->GetShield() + RemainingGuard);
-	bCounterUsed = false;
-	Stats->OnShieldAbsorbedDamage.AddUniqueDynamic(this, &AMobaLiuErCharacter::Absorbed);
-	if (auto *Event = ASC->OnGameplayEffectRemoved_InfoDelegate(Guard))
-		Event->AddWeakLambda(this, [this](const FGameplayEffectRemovalInfo &) { ReleaseGuard(); });
-}
-void AMobaLiuErCharacter::ReleaseGuard()
-{
-	if (!Guard.IsValid())
-		return;
-	const auto OldGuard = Guard;
-	Guard.Invalidate();
-	if (auto *Stats = GetAttributeSet())
-	{
-		Stats->OnShieldAbsorbedDamage.RemoveDynamic(this, &AMobaLiuErCharacter::Absorbed);
-		Stats->SetShield(FMath::Max(0.f, Stats->GetShield() - RemainingGuard));
-	}
-	RemainingGuard = 0;
-	if (auto *ASC = GetAbilitySystemComponent(); ASC && ASC->GetActiveGameplayEffect(OldGuard))
-	{
-		if (auto *Event = ASC->OnGameplayEffectRemoved_InfoDelegate(OldGuard))
-			Event->RemoveAll(this);
-		ASC->RemoveActiveGameplayEffect(OldGuard);
-	}
-}
-void AMobaLiuErCharacter::HandleDeath(AActor *KillerActor)
-{
-	ReleaseGuard();
-	Super::HandleDeath(KillerActor);
-}
-void AMobaLiuErCharacter::EndPlay(const EEndPlayReason::Type Reason)
-{
-	ReleaseGuard();
-	Super::EndPlay(Reason);
-}
-void AMobaLiuErCharacter::Absorbed(AActor *Victim, AActor *Attacker, float Amount)
-{
-	if (Victim != this || RemainingGuard <= 0 || Amount <= 0)
-		return;
-	RemainingGuard = FMath::Max(0.f, RemainingGuard - Amount);
-	auto *ASC = GetAbilitySystemComponent();
-	if (!bCounterUsed && CounterEffect && ASC && ASC->HasMatchingGameplayTag(State_Buff_LiuErShieldReactive) &&
-		IsValid(Cast<AMobaHeroCharacter>(Attacker)) && IMobaCombatUnitInterface::CanAttack(Attacker, this))
-	{
-		bCounterUsed = true;
-		ASC->ApplyGameplayEffectToSelf(CounterEffect.GetDefaultObject(), 1, ASC->MakeEffectContext());
-	}
-}
-float UMobaGA_LiuEr::GetCastRangeFor(const UAbilitySystemComponent &ASC) const
-{
-	return GetCastRange() +
-		   ((StartupInputTag == Ability_Attack_Basic && ASC.HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack))
-				? 150.f
-				: 0.f);
-}
-UAnimMontage *UMobaGA_LiuEr::PrepareAttack(AActor *Source)
-{
-	auto *ASC = GetAbilitySystemComponentFromActorInfo();
-	bEnhanced = ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
-	if (StartupInputTag == Ability_Attack_Basic)
-	{
-		if (bEnhanced && HasAuthority(&CurrentActivationInfo))
-			Consume(*ASC, State_Buff_LiuErEnhancedAttack);
-		if (bEnhanced && HeavyMontage)
-			return HeavyMontage;
-	}
-	else if (HasAuthority(&CurrentActivationInfo))
-	{
-		Consume(*ASC, State_Buff_LiuErEnhancedAttack);
-		Status(Source, EnhancedEffect);
-	}
-	return AttackMontage;
-}
-void UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel)
-{
+	if (Direction.IsNearlyZero())
+		Direction = GetAttackDirection();
 	const FTransform Origin = Hero.GetActorTransform();
 	auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	if (!Nav)
@@ -158,9 +82,9 @@ void UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel)
 	const auto Shape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Half - 2.f);
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(LiuErDash), false, &Hero);
 	FVector Safe = Origin.GetLocation();
-	for (float Travel = 15; Travel <= FMath::Min(MaxTravel, GetCastRange()); Travel += 15)
+	for (float Travel = 15; Travel <= MaxTravel; Travel += 15)
 	{
-		FVector Foot = Origin.GetLocation() + GetAttackDirection() * Travel;
+		FVector Foot = Origin.GetLocation() + Direction * Travel;
 		Foot.Z = Safe.Z - Half;
 		FNavLocation Projected;
 		if (!Nav->ProjectPointToNavigation(Foot, Projected, FVector(15, 15, 50)) ||
@@ -177,49 +101,385 @@ void UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel)
 	Hero.SetActorLocation(Safe, false, nullptr, ETeleportType::TeleportPhysics);
 	Hero.ForceNetUpdate();
 }
-void UMobaGA_LiuEr::Dash(AMobaLiuErCharacter &Hero)
+float AMobaLiuErCharacter::GetEnergyRangeScale() const
 {
-	const FTransform Origin = Hero.GetActorTransform();
-	SafeDash(Hero, 480.f);
-	if (auto *PS = Hero.GetPlayerState<AMobaPlayerState>())
-		PS->Summons->SpawnTrackedSummon(CloneClass, Origin, &Hero, Unit_Summon_Clone, 1, 3.5f);
+	const auto *Stats = GetAttributeSet();
+	return Stats ? 1.f + .25f * FMath::Clamp(Stats->GetEnergy() / 60.f, 0.f, 1.f) : 1.f;
+}
+void AMobaLiuErCharacter::AddEnergy(float Delta)
+{
+	if (auto *Stats = GetAttributeSet(); HasAuthority() && Stats && FMath::IsFinite(Delta))
+		Stats->SetEnergy(FMath::Clamp(Stats->GetEnergy() + Delta, 0.f, Stats->GetMaxEnergy()));
+}
+void AMobaLiuErCharacter::ConsumeEnergy(float Amount)
+{
+	AddEnergy(-FMath::Max(0.f, Amount));
+}
+UMobaGA_LiuEr::UMobaGA_LiuEr()
+{
+	ActivationOwnedTags.RemoveTag(State_Combat_Casting);
+}
+bool UMobaGA_LiuEr::UsesCursorData() const
+{
+	return StartupInputTag == Ability_Skill_W;
+}
+float UMobaGA_LiuEr::GetCastRangeFor(const UAbilitySystemComponent &ASC) const
+{
+	const auto *Hero = Cast<AMobaLiuErCharacter>(ASC.GetAvatarActor());
+	return GetCastRange() * (Hero ? Hero->GetEnergyRangeScale() : 1.f);
+}
+bool UMobaGA_LiuEr::PreviewFor(const UAbilitySystemComponent &ASC, FMobaAbilityPreviewInfo &Out) const
+{
+	if (!Super::PreviewFor(ASC, Out))
+		return false;
+	float Scale = GetCastRangeFor(ASC) / FMath::Max(1.f, GetCastRange());
+	Out.Radius *= Scale;
+	Out.Width *= Scale;
+	Out.ForwardOffset *= Scale;
+	Out.CastRange *= Scale;
+	return true;
+}
+UAnimMontage *UMobaGA_LiuEr::PrepareAttack(AActor *Source)
+{
+	auto *ASC = CastChecked<UMobaAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	bEnhanced = StartupInputTag == Ability_Attack_Basic && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
+	if (HasAuthority(&CurrentActivationInfo))
+	{
+		if ((StartupInputTag == Ability_Skill_Q || StartupInputTag == Ability_Skill_W) &&
+		    ASC->HasMatchingGameplayTag(State_Ability_LiuErUltChanneling))
+			if (auto *Ult = ASC->ActiveInput(Ability_Skill_E))
+				Ult->K2_CancelAbility();
+		if (bEnhanced || StartupInputTag != Ability_Attack_Basic)
+			Consume(*ASC, State_Buff_LiuErEnhancedAttack);
+		if (StartupInputTag != Ability_Attack_Basic)
+			Status(Source, EnhancedEffect);
+	}
+	return bEnhanced && HeavyMontage ? HeavyMontage.Get() : AttackMontage.Get();
+}
+bool UMobaGA_LiuEr::BeginSequence(AActor *Source)
+{
+	auto *Hero = CastChecked<AMobaLiuErCharacter>(Source);
+	auto *ASC = CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	if (StartupInputTag == Ability_Skill_Q)
+	{
+		// Resolve immediately, but leave the replicated montage running on both peers.
+		Slash(*Hero, false);
+		return false;
+	}
+	Step = 0;
+	Heading = GetAttackDirection();
+	if (bEnhanced)
+	{
+		ComboTarget = PickTarget(Hero, GetCastRangeFor(*ASC));
+		if (!ComboTarget.IsValid())
+		{
+			Complete();
+			return true;
+		}
+		bComboCrit = ASC->RollCrit();
+		bAwarded = false;
+		Phase = EPhase::Combo;
+	}
+	else if (StartupInputTag == Ability_Skill_W)
+		Phase = EPhase::Charging;
+	else if (StartupInputTag == Ability_Skill_E)
+		Phase = EPhase::Strikes;
+	else
+		return false;
+	PhaseEffect = Status(Hero, SequenceEffect);
+	const bool Charging = Phase == EPhase::Charging;
+	Hero->GetWorldTimerManager().SetTimer(SequenceTimer, this, &UMobaGA_LiuEr::Advance, Charging ? .05f : .15f, true,
+	                                      Charging ? .05f : .01f);
+	return true;
 }
 void UMobaGA_LiuEr::ResolveHit_Implementation(AActor *Source)
 {
-	auto *Hero = Cast<AMobaLiuErCharacter>(Source);
-	if (!Hero)
-		return;
-	if (StartupInputTag == Ability_Skill_Q)
-		Hero->GrantGuard(Status(Hero, GuardEffect));
-	else if (StartupInputTag == Ability_Skill_W)
-		Dash(*Hero);
-	else if (StartupInputTag == Ability_Attack_Basic)
+	auto *Hero = CastChecked<AMobaLiuErCharacter>(Source);
+	if (StartupInputTag == Ability_Attack_Basic && !bEnhanced)
+		if (auto *Target = PickTarget(Source, GetCastRangeFor(*Hero->GetAbilitySystemComponent())))
+			if (ApplyBasicAttackDamage(Target, CalculateSkillDamage()))
+				Hero->AddEnergy(2);
+}
+void UMobaGA_LiuEr::Slash(AMobaLiuErCharacter &Hero, bool bVault)
+{
+	float Scale = Hero.GetEnergyRangeScale();
+	float Distance = bVault ? 0 : Preview.ForwardOffset * Scale;
+	float Radius = Preview.Radius * Scale;
+	Impact(GameplayCue_LiuEr_Slam, GetAttackCenter(Hero, Distance), Radius);
+	const float AD = Hero.GetAttributeSet()->GetAttackDamage();
+	const float Damage = bVault ? 170 + 34 * (Rank() - 1) + 1.5f * AD : CalculateSkillDamage() + 25 * (Rank() - 1);
+	float Heal = 0;
+	bool Hit = false;
+	for (auto *Target : FindActorsInAimSphere(Distance, Radius))
 	{
-		if (auto *Target = PickTarget(Hero, GetCastRange() + (bEnhanced ? 150.f : 0.f)))
+		if (!CanHit(&Hero, Target))
+			continue;
+		auto Type = CastChecked<IMobaCombatUnitInterface>(Target)->GetUnitTypeTag();
+		if (!ApplyBasicAttackDamage(Target, Damage))
+			continue;
+		Hit = true;
+		if (Type.MatchesTag(Unit_Structure))
+			continue;
+		if (!bVault)
+			Heal += (60 + 10 * (Rank() - 1) + .35f * AD) * (Type.MatchesTag(Unit_Hero) ? 1.f : .5f);
+		if (CanHit(&Hero, Target) && CanApplyCrowdControl(Target))
 		{
-			auto *ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
-			bool bMarked = ASC && ASC->HasMatchingGameplayTag(State_Mark_LiuEr);
-			if (bMarked)
-				Consume(*ASC, State_Mark_LiuEr);
-			ApplyDamageToTarget(Target, CalculateSkillDamage() * (bEnhanced ? 1.65f : 1.f) + (bMarked ? 110.f : 0.f));
-		}
-	}
-	else if (StartupInputTag == Ability_Skill_E)
-	{
-		Impact(GameplayCue_LiuEr_Slam, GetAttackCenter(*Hero, Preview.ForwardOffset), Preview.Radius);
-		for (auto *Target : FindActorsInAimSphere(Preview.ForwardOffset, Preview.Radius))
-		{
-			if (!CanHit(Hero, Target))
-				continue;
-			bool bStructure =
-				CastChecked<IMobaCombatUnitInterface>(Target)->GetUnitTypeTag().MatchesTag(Unit_Structure);
-			if (!ApplyDamageToTarget(Target, CalculateSkillDamage() * (bStructure ? .65f : 1.f)) || bStructure ||
-				!CanHit(Hero, Target))
-				continue;
 			Status(Target, StunEffect);
-			Status(Target, MarkEffect);
-			if (auto *Pawn = Cast<ACharacter>(Target))
-				Pawn->LaunchCharacter(FVector(0, 0, 460), false, true);
+			Status(Target, SunkEffect);
 		}
 	}
+	if (Hit || bVault)
+		Hero.AddEnergy(15);
+	if (Heal > 0)
+		UMobaRecoveryEffect::Restore(Hero.GetAbilitySystemComponent(), UMobaRecoveryEffect::StaticClass(), Heal, 0);
+}
+void UMobaGA_LiuEr::ReleaseW(FVector Point)
+{
+	if (Phase != EPhase::Charging || !IsActive() || !HasAuthority(&CurrentActivationInfo) || Point.ContainsNaN())
+		return;
+	auto *Hero = CastChecked<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
+	const FVector Delta = Point - Hero->GetActorLocation();
+	SafeDash(*Hero, FMath::Min<float>(Delta.Size2D(), GetCastRangeFor(*Hero->GetAbilitySystemComponent())),
+	         Delta.GetSafeNormal2D());
+	Slash(*Hero, true);
+	Complete();
+}
+void UMobaGA_LiuEr::Redirect(FVector Point)
+{
+	if ((Phase == EPhase::Channel || Phase == EPhase::Strikes) && HasAuthority(&CurrentActivationInfo) &&
+	    !Point.ContainsNaN())
+	{
+		FVector Dir = (Point - GetAvatarActorFromActorInfo()->GetActorLocation()).GetSafeNormal2D();
+		if (!Dir.IsNearlyZero())
+			Heading = Dir;
+	}
+}
+void UMobaGA_LiuEr::Advance()
+{
+	auto *Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
+	if (!IsActive())
+		return;
+	if (!IsValid(Hero) || Hero->IsDead())
+	{
+		Complete(true);
+		return;
+	}
+	auto *ASC = Hero->GetAbilitySystemComponent();
+	++Step;
+	switch (Phase)
+	{
+	case EPhase::Charging:
+		Hero->AddEnergy(1);
+		if (Step >= 30)
+			ReleaseW(CursorLocation);
+		return;
+	case EPhase::Combo: {
+		auto *Target = ComboTarget.Get();
+		if (!Target || !CanHit(Hero, Target) || !UMobaVisionSubsystem::CanSee(Hero, Target))
+		{
+			Complete(true);
+			return;
+		}
+		double Distance = IMobaCombatUnitInterface::EdgeDistance(*Hero, *Target);
+		if (Step == 4)
+		{
+			const FVector Dir = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
+			SafeDash(*Hero, FMath::Clamp<double>(Distance - 5., 0., 210.), Dir);
+			if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Target) <= GetCastRangeFor(*ASC) &&
+			    ApplyBasicAttackDamage(Target, 1.25f * CalculateSkillDamage()))
+				Hero->AddEnergy(2);
+			Complete();
+		}
+		else if (Distance <= GetCastRangeFor(*ASC) &&
+		         ApplyBasicAttackDamageWithCrit(Target, CalculateSkillDamage() / 3.f, bComboCrit) && !bAwarded)
+		{
+			Hero->AddEnergy(2);
+			bAwarded = true;
+		}
+		return;
+	}
+	case EPhase::Strikes: {
+		auto Targets = FindActorsInAimSphere(0, Preview.Radius * Hero->GetEnergyRangeScale());
+		Targets.RemoveAll(
+		    [this, Hero](AActor *T) { return !CanHit(Hero, T) || !UMobaVisionSubsystem::CanSee(Hero, T); });
+		if (!Targets.IsEmpty())
+		{
+			auto *Target = Targets[FMath::RandHelper(Targets.Num())];
+			Impact(GameplayCue_LiuEr_Slam, Target->GetActorLocation(), 85);
+			ApplyDamageToTarget(Target, 25 + 10 * (Rank() - 1) + .35f * Hero->GetAttributeSet()->GetAttackDamage());
+		}
+		if (Step == 4 && IsActive())
+		{
+			ASC->RemoveActiveGameplayEffect(PhaseEffect);
+			Phase = EPhase::Channel;
+			PhaseEffect = Status(Hero, ChannelEffect);
+			Hero->GetWorldTimerManager().SetTimer(SequenceTimer, this, &UMobaGA_LiuEr::Advance, .45f, false);
+		}
+		return;
+	}
+	case EPhase::Channel:
+		FinishRush(*Hero);
+		Complete();
+		return;
+	default:
+		return;
+	}
+}
+void UMobaGA_LiuEr::FinishRush(AMobaLiuErCharacter &Hero)
+{
+	const float Energy = Hero.GetAttributeSet()->GetEnergy();
+	int32 Tier = Energy >= 60 ? 2 : (Energy >= 30 ? 1 : 0);
+	const float Reach = GetCastRangeFor(*Hero.GetAbilitySystemComponent());
+	auto Candidates = FindActorsInAimSphere(0, Reach + 200);
+	const auto Start = Hero.GetActorLocation();
+	SafeDash(Hero, Reach, Heading);
+	Hero.ConsumeEnergy(30 * Tier);
+	for (auto *Target : Candidates)
+	{
+		if (!CanHit(&Hero, Target))
+			continue;
+		FVector Closest =
+		    FMath::ClosestPointOnSegment(Target->GetActorLocation(), Start, Hero.GetActorLocation() + Heading * 100);
+		if (FVector::Dist2D(Closest, Target->GetActorLocation()) > 150)
+			continue;
+		if (ApplyBasicAttackDamage(Target, (CalculateSkillDamage() + 60 * (Rank() - 1)) * (1 + .25f * Tier)) &&
+		    Tier > 0 && CanApplyCrowdControl(Target))
+			if (auto *Unit = Cast<ACharacter>(Target))
+			{
+				if (Tier == 2)
+				{
+					Status(Target, AirborneEffect);
+					Unit->LaunchCharacter(Heading * 385 + FVector(0, 0, 320), true, true);
+				}
+				else
+					Unit->SetActorLocation(Unit->GetActorLocation() + Heading * 145, true);
+			}
+	}
+}
+void UMobaGA_LiuEr::Complete(bool Cancelled)
+{
+	if (IsActive())
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, Cancelled);
+}
+void UMobaGA_LiuEr::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+                               FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
+{
+	if (auto *World = GetWorld())
+		World->GetTimerManager().ClearTimer(SequenceTimer);
+	auto Old = Phase;
+	Phase = EPhase::Idle;
+	if (auto *ASC = Cast<UMobaAbilitySystemComponent>(Info->AbilitySystemComponent.Get());
+	    ASC && HasAuthority(&Activation))
+	{
+		if (PhaseEffect.IsValid())
+			ASC->RemoveActiveGameplayEffect(PhaseEffect);
+		PhaseEffect.Invalidate();
+		if (Cancelled && Old == EPhase::Charging)
+			ASC->RefundCooldownFraction(Cooldown_Skill_W, .2f);
+		if (Cancelled && Old == EPhase::Channel)
+			ASC->RefundCooldownFraction(Cooldown_Skill_E, .3f);
+	}
+	ComboTarget.Reset();
+	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
+}
+UMobaGA_Recall::UMobaGA_Recall()
+{
+	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
+	StartupInputTag = Ability_Utility_Recall;
+	FGameplayTagContainer Tags(Ability_Combat_Interruptible);
+	Tags.AddTag(Ability_Utility_Recall);
+	SetAssetTags(Tags);
+	ActivationBlockedTags.AddTag(State_Combat_Casting);
+	ActivationBlockedTags.AddTag(State_Ability_LiuErUltChanneling);
+}
+bool UMobaGA_Recall::SetState(TSubclassOf<UGameplayEffect> Effect)
+{
+	auto *ASC = GetAbilitySystemComponentFromActorInfo();
+	if (!Effect || !ASC)
+		return false;
+	if (State.IsValid())
+		ASC->RemoveActiveGameplayEffect(State);
+	State = ASC->ApplyGameplayEffectToSelf(Effect.GetDefaultObject(), 1, ASC->MakeEffectContext());
+	return State.IsValid();
+}
+void UMobaGA_Recall::ActivateAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+                                     FGameplayAbilityActivationInfo Activation, const FGameplayEventData *Data)
+{
+	auto *Hero = Cast<AMobaHeroCharacter>(Info->AvatarActor.Get());
+	if (Hero && Hero->HasAuthority() && CommitAbility(H, Info, Activation))
+	{
+		const auto Team = Hero->GetTeamTag();
+		for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+		{
+			if (It->PlayerStartTag != Team.GetTagName() &&
+			    It->PlayerStartTag != (Team == Team_Blue ? FName("Team_Blue") : FName("Team_Red")))
+				continue;
+			if (!SetState(RecallEffect))
+				break;
+			Home = It->GetActorLocation();
+			Hero->GetCharacterMovement()->StopMovementImmediately();
+			Hero->GetWorldTimerManager().SetTimer(Timer, this, &UMobaGA_Recall::ReturnHome, 4.f, false);
+			return;
+		}
+	}
+	EndAbility(H, Info, Activation, true, true);
+}
+void UMobaGA_Recall::RideCloud()
+{
+	auto *Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
+	if (!Hero || !Hero->HasAuthority() || !IsActive() ||
+	    !Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Ability_Recalling) ||
+	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
+		return;
+	auto *Path = UNavigationSystemV1::FindPathToLocationSynchronously(Hero, Hero->GetActorLocation(), Home, Hero);
+	if (!Path || !Path->IsValid() || Path->IsPartial() || !SetState(CloudEffect))
+		return;
+	Route = Path->PathPoints;
+	Hero->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	Node = 1;
+	Hero->GetWorldTimerManager().SetTimer(Timer, this, &UMobaGA_Recall::Fly, .0333333f, true);
+}
+void UMobaGA_Recall::Fly()
+{
+	auto *Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
+	if (!IsValid(Hero) || Hero->IsDead() ||
+	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
+	{
+		K2_CancelAbility();
+		return;
+	}
+	if (!Route.IsValidIndex(Node))
+	{
+		ReturnHome();
+		return;
+	}
+	// Follow the authoritative nav corridor above the floor. A swept walking capsule
+	// catches the lip of the fountain ramp and cannot traverse friendly buildings.
+	const FVector Goal = Route[Node] + FVector(0, 0, Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 120);
+	const FVector Next = FMath::VInterpConstantTo(Hero->GetActorLocation(), Goal, 1.f / 30, 1200);
+	Hero->SetActorLocation(Next, false, nullptr, ETeleportType::TeleportPhysics);
+	if (FVector::Dist2D(Goal, Next) < 2)
+		++Node;
+	Hero->ForceNetUpdate();
+}
+void UMobaGA_Recall::ReturnHome()
+{
+	auto *Hero = Cast<AMobaHeroCharacter>(GetAvatarActorFromActorInfo());
+	if (IsValid(Hero) && !Hero->IsDead())
+		Hero->TeleportTo(Home, Hero->GetActorRotation());
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+}
+void UMobaGA_Recall::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+                                FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
+{
+	if (GetWorld())
+		GetWorld()->GetTimerManager().ClearTimer(Timer);
+	if (State.IsValid() && Info->AbilitySystemComponent.IsValid())
+		Info->AbilitySystemComponent->RemoveActiveGameplayEffect(State);
+	State.Invalidate();
+	if (!Route.IsEmpty())
+		if (auto *Hero = Cast<AMobaHeroCharacter>(Info->AvatarActor.Get()); Hero && !Hero->IsDead())
+			Hero->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+	Route.Reset();
+	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
 }
