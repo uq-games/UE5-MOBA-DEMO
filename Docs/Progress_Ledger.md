@@ -61,7 +61,7 @@
 
 ## Phase 5B：英雄「海诺」（双形态 + 印记联动 + 时空回溯）
 
-- **状态**　`[PASSED]`。
+- **状态**　`[PASSED]` 本地提交 ff07fc2。
 - **代码**　Hero/MobaHainuo 定义 AMobaHainuo、AMobaHainuoAnchor、AMobaHainuoBolt、UMobaGA_Hainuo 和 AMobaGCN_Sigil。MobaGameplayTags、CharacterBase、ProjectileBase、Vision、HeroSkill、GameplayAbility、PlayerController 和 HUD 共同接入。
 - **资产**　/Game/Blueprints 下新增 Heroes/DA_Hero_Hainuo、Character/BP_Hero_Hainuo、BP_HainuoAnchor、ABP_MobaHainuo、Character/Hainuo 动作、Combat/BP_HainuoOrb、Spear、Echo，AbilitySystem/Hainuo 中的 GA、GE 和 GameplayCues 目录的五个通知。修改 BP_MobaGameState.HeroCatalog。原 Gideon 动作实际引用 ParagonGideon_Recovered 骨架，选用同骨架的 Recovered/Gideon 网格，hand_l 挂 Hainuo_PrototypeStaff。
 - **契约**　原投射物在命中后调用虚函数 OnServerHit，直线飞矛按可见印记目标去重追击。SafeDash 共用 15 cm 步进。PreviewFor 和 GetCastRangeFor 显式传入 ASC。State.Combat.Untargetable 通过 IsTargetableForCombat 同时保护追击、弹道与 IncomingDamage。锚点独立 ASC，Vision.bDynamicMarker 加入草丛和通道关闭，半径 0，8 秒有效。回溯沿用统一的起手提交消耗和冷却。可选重建外塔仅预留关闭的 bEnableTurretRecall。
