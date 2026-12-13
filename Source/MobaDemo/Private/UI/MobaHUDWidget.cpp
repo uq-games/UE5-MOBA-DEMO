@@ -1,4 +1,5 @@
 #include "UI/MobaHUDWidget.h"
+#include "AbilitySystem/MobaAbilityCharges.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Hero/MobaHeroDefinition.h"
@@ -257,15 +258,34 @@ void UMobaHUDWidget::RefreshTimers()
 			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
 			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
 		}
-		if(Def)
+		if(ASC && ASC->GetAvatarActor() && GameState)
+        {
+         if(auto* Charges=ASC->GetAvatarActor()->FindComponentByClass<UMobaAbilityCharges>();Charges && Charges->Input==InputTag)
+         {
+          SlotState.CurrentCharges=Charges->State.Current;
+          SlotState.MaxCharges=Charges->Capacity;
+          SlotState.RechargeRemaining=FMath::Max(0.,Charges->State.NextCharge-GameState->GetServerWorldTimeSeconds());
+         }
+        }
+        if(Def)
  {
   const FString Key=InputTag.ToString().Right(1);
   if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(FName(*(TEXT("Slot")+Key)))))
   {
    const auto* Info=Def->AbilityDisplayMap.Find(InputTag);
-   const FString Label=SlotState.bIsOnCooldown?FString::Printf(TEXT("%.1fs"),SlotState.CooldownRemaining):
+   FString Label=SlotState.bIsOnCooldown?FString::Printf(TEXT("%.1fs"),SlotState.CooldownRemaining):
     Info?Info->Name.ToString():FString();
-   Text->SetText(FText::FromString(Key+TEXT("  ")+Label));
+   if(SlotState.MaxCharges>0)
+    {
+     Label=FString::Printf(TEXT("%d/%d"),SlotState.CurrentCharges,SlotState.MaxCharges);
+     if(SlotState.RechargeRemaining>0)Label+=FString::Printf(TEXT("  %.1fs"),SlotState.RechargeRemaining);
+    }
+    if(InputTag==MobaTags::Ability_Skill_Q && ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
+    {
+     Label=TEXT("再次分裂");
+     SlotState.bIsReady=true;
+    }
+    Text->SetText(FText::FromString(Key+TEXT("  ")+Label));
    Text->SetColorAndOpacity(FSlateColor(SlotState.bIsReady?FLinearColor(.95f,.81f,.5f):FLinearColor(.5f,.61f,.7f)));
    if(Info)Text->SetToolTipText(Info->Description);
   }

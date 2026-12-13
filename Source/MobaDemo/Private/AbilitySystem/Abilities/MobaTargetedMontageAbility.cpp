@@ -26,7 +26,7 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 {
 	AActor* Source = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
-	if (!IsValid(Source) || !IsValid(ASC) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	if (!IsValid(Source) || !IsValid(ASC) || (!UsesCursorData() && !CommitAbility(Handle, ActorInfo, ActivationInfo)))
 	{
 		FinishAttack(true);
 		return;
@@ -38,6 +38,7 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 
 	bHitResolved = false;
 	RequestedTarget.Reset();
+ CursorLocation=Source->GetActorLocation();
 	if (auto* Character = Cast<ACharacter>(Source); bStopMovementOnActivate && Character)
 	{
 		Character->ConsumeMovementInputVector();
@@ -63,11 +64,23 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 	const FVector Direction = IsLocallyControlled() && Controller ? Controller->GetCombatAimDirection(*Pawn)
 	                                                              : Source->GetActorForwardVector().GetSafeNormal2D();
 
-	if (IsLocallyControlled() && !bAuthority)
+	if (UsesCursorData())
+ {
+  AActor* CursorActor=nullptr;
+  if (!Controller || !Controller->CursorPoint(*Pawn,CursorLocation,CursorActor))
+  {
+   FinishAttack(true);
+   return;
+  }
+  RequestedTarget=Cast<IMobaCombatUnitInterface>(CursorActor)?CursorActor:nullptr;
+ }
+ if (IsLocallyControlled() && !bAuthority)
 	{
 		// A clicked actor is a preference. The server independently checks range, hostility and the hit volume.
 		auto* AimData = new FGameplayAbilityTargetData_LocationInfo();
-		AimData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		AimData->SourceLocation.LocationType=EGameplayAbilityTargetingLocationType::LiteralTransform;
+  AimData->SourceLocation.LiteralTransform.SetTranslation(CursorLocation);
+  AimData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
 		AimData->TargetLocation.LiteralTransform.SetTranslation(Direction);
 		FGameplayAbilityTargetDataHandle TargetData(AimData);
 		if (RequestedTarget.IsValid())
@@ -109,7 +122,9 @@ void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTarget
 		const auto* AimData = static_cast<const FGameplayAbilityTargetData_LocationInfo*>(Data);
 		if (AimData->TargetLocation.LocationType == EGameplayAbilityTargetingLocationType::LiteralTransform)
 		{
-			Direction = AimData->TargetLocation.LiteralTransform.GetTranslation();
+			if(UsesCursorData() && AimData->SourceLocation.LocationType==EGameplayAbilityTargetingLocationType::LiteralTransform)
+    CursorLocation=AimData->SourceLocation.LiteralTransform.GetTranslation();
+   Direction = AimData->TargetLocation.LiteralTransform.GetTranslation();
 		}
 	}
 
@@ -170,7 +185,12 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		return;
 	}
 
-	AimDirection = Direction;
+	if(UsesCursorData() && (CursorLocation.ContainsNaN() || !ValidateCursor(Source) || !CommitAbility(CurrentSpecHandle,CurrentActorInfo,CurrentActivationInfo)))
+ {
+  FinishAttack(true);
+  return;
+ }
+ AimDirection = Direction;
 	if (bOrientToAimDirection)
 	{
 		FRotator Rotation = Source->GetActorRotation();

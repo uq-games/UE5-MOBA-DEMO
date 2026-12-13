@@ -17,6 +17,7 @@ class MOBADEMO_API IMobaCombatAimInterface
 	GENERATED_BODY()
 
 public:
-	virtual AActor* GetCombatAimTarget() const { return nullptr; }
+	virtual bool CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const {return false;}
+ virtual AActor* GetCombatAimTarget() const { return nullptr; }
 	virtual FVector GetCombatAimDirection(const APawn& Avatar) const = 0;
 };

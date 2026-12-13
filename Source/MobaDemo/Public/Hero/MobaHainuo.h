@@ -16,6 +16,11 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(EditDefaultsOnly) FLinearColor Color = FLinearColor(.05f, .68f, 1.f);
 	UPROPERTY(EditDefaultsOnly) float Radius = 110;
 	UPROPERTY(EditDefaultsOnly) bool bDoubleRing = true;
+	UPROPERTY(EditDefaultsOnly) float CountdownSeconds = 0;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	void ShrinkRing();
+	double RingStart = 0;
+	FTimerHandle RingTimer;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UDecalComponent> Inner;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UDecalComponent> OuterRing;
 };

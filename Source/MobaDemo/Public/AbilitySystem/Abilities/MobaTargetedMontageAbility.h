@@ -25,6 +25,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
 	bool bCanHitStructures = true;
 	TWeakObjectPtr<AActor> RequestedTarget;
+ FVector CursorLocation=FVector::ZeroVector;
+ virtual bool UsesCursorData() const {return false;}
+ virtual bool ValidateCursor(AActor* Source) {return true;}
 	virtual UAnimMontage* PrepareAttack(AActor* Source) {return AttackMontage;}
 	UPROPERTY(EditDefaultsOnly,Category="Ability|Montage") float StrikeTime=0.f;
 	FTimerHandle StrikeTimer;

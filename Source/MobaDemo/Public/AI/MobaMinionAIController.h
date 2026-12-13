@@ -33,8 +33,9 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	UPROPERTY(EditDefaultsOnly, Category = "AI")
 	FGameplayTag AttackInputTag;
 
+ virtual AActor* SelectPriorityTarget() const {return nullptr;}
+ void Think();
   private:
-	void Think();
 	void OnDamage(AActor &Victim, AActor *Attacker, float Amount);
 	TWeakObjectPtr<AActor> Target;
 	TWeakObjectPtr<AActor> Aggressor;

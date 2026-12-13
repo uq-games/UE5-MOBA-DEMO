@@ -16,6 +16,7 @@
 #include "MobaGameplayTags.h"
 #include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
+#include "Hero/MobaMilady.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaGameState.h"
@@ -243,7 +244,12 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 		ASC && ASC->GetAvatarActor() == Hero)
 	{
 		const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
-		const bool bStopsClickMove = Ability && Ability->StopsClickMove();
+		if(InputTag==MobaTags::Ability_Skill_Q && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
+        {
+          if(auto* Caster=Cast<AMobaMilady>(Hero)) Caster->Server_SplitDrone();
+          return;
+        }
+        const bool bStopsClickMove = Ability && Ability->StopsClickMove();
 		if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
 		{
 			ClickMove->CancelMoveCommand();
@@ -319,23 +325,39 @@ void AMobaPlayerController::UpdateSkillPreview()
 		Center=Hero->GetActorLocation()+Direction*(Preview.CastRange*.5f);
 	if (Preview.Shape==EMobaAbilityPreviewType::TargetLocationCircle || Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
 	{
-		FHitResult Hit;
-		if (!TraceCombatCursor(*Hero,Hit)) { SkillIndicator->HidePreview(); return; }
+		FVector Point; AActor* CursorActor=nullptr;
+        if(!CursorPoint(*Hero,Point,CursorActor)) { SkillIndicator->HidePreview(); return; }
 		if (Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
 		{
-			if (!IMobaCombatUnitInterface::CanAttack(Hero,Hit.GetActor())) { SkillIndicator->HidePreview(); return; }
-			Center=Hit.GetActor()->GetActorLocation();
-			Preview.Radius=CastChecked<IMobaCombatUnitInterface>(Hit.GetActor())->GetCombatRadius()+20.f;
+			if (!IMobaCombatUnitInterface::CanAttack(Hero,CursorActor) || FVector::Dist2D(Hero->GetActorLocation(),CursorActor->GetActorLocation())>Preview.CastRange) { SkillIndicator->HidePreview(); return; }
+			Center=CursorActor->GetActorLocation();
+			Preview.Radius=CastChecked<IMobaCombatUnitInterface>(CursorActor)->GetCombatRadius()+20.f;
 		}
 		else
 		{
-			Center=Hero->GetActorLocation()+(Hit.ImpactPoint-Hero->GetActorLocation()).GetClampedToMaxSize2D(Preview.CastRange);
+			Center=Hero->GetActorLocation()+(Point-Hero->GetActorLocation()).GetClampedToMaxSize2D(Preview.CastRange);
 		}
 	}
 	float Remaining, Duration;
 	const bool bOnCooldown = ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
 	const bool bReady = ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);
 	SkillIndicator->ShowPreview(Center, Direction, Preview, bReady, bOnCooldown, ASC->CanAffordAbilityByInputTag(ActivePreviewInputTag));
+}
+
+bool AMobaPlayerController::CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const
+{
+ FHitResult Hit;
+ if(TraceCombatCursor(User,Hit) && Hit.bBlockingHit)
+ {
+  Target=Hit.GetActor();
+  Point=Hit.ImpactPoint;
+  return true;
+ }
+ FVector From,Dir;
+ if(!DeprojectMousePositionToWorld(From,Dir) || Dir.Z>=-.001)return false;
+ Point=From+Dir*((User.GetActorLocation().Z-From.Z)/Dir.Z);
+ Target=nullptr;
+ return !Point.ContainsNaN();
 }
 
 AActor* AMobaPlayerController::GetCombatAimTarget() const

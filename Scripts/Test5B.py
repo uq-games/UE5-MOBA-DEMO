@@ -163,3 +163,6 @@ def duel(server,clients,pcs):
  check('same brush hero and anchor re-entry',len(units(b,H))==2 and len(units(b,anchor))==1)
  shot(b,'HainuoBush')
  yield .3
+
+if globals().get('stage') in ('5C','6'):
+ exec((folder/'Test5C.py').read_text(encoding='utf8'))

@@ -223,7 +223,13 @@ static AMobaPlayerState* ResolveRewardOwner(AActor* Source)
 	{
 		if (auto* PS = Cast<AMobaPlayerState>(Source)) return PS;
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Source)) return Hero->GetPlayerState<AMobaPlayerState>();
-		if (const auto* Unit = Cast<IMobaCombatUnitInterface>(Source))
+		// Possession changes a pawn's Owner to the AI controller. The summon keeps the actual hero separately.
+        if (auto* Summon=Cast<AMobaSummonCharacter>(Source))
+        {
+            auto* Summoner=Cast<AMobaHeroCharacter>(Summon->SummonerActor.Get());
+            return Summoner ? Summoner->GetPlayerState<AMobaPlayerState>() : nullptr;
+        }
+        if (const auto* Unit = Cast<IMobaCombatUnitInterface>(Source))
 		{
 			const auto Type = Unit->GetUnitTypeTag();
 			if (Type.MatchesTag(MobaTags::Unit_Minion) || Type.MatchesTag(MobaTags::Unit_Structure) ||
@@ -245,8 +251,8 @@ void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplay
 {
 	const auto* GS = GetGameState<AMobaGameState>();
 	if (!HasAuthority() || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress) return;
-	OnCombatReward.Broadcast(Victim, Killer, UnitType);
 	auto* PS = ResolveRewardOwner(Killer);
+ OnCombatReward.Broadcast(Victim, Killer, UnitType);
 	if (!PS || !PS->Inventory || !GS->Economy || !Victim.Implements<UMobaTeamAgentInterface>() ||
 		PS->GetTeamTag() == IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim)) return;
 	if (const auto* Reward = GS->Economy->Rewards.Find(UnitType))
@@ -271,7 +277,8 @@ void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
 		return;
 	}
 	const FGameplayTag Type = Unit->GetUnitTypeTag();
-	HandleCombatReward(Victim, KillerActor, Type);
+	AMobaPlayerState* KillerState=ResolveRewardOwner(KillerActor);
+ HandleCombatReward(Victim, KillerActor, Type);
 	if (Type.MatchesTag(MobaTags::Unit_Structure_Tower))
 	{
 		if (auto* Tower = Cast<AMobaTurretActor>(&Victim))
@@ -298,7 +305,6 @@ void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
 	}
 
 	VictimState->AddDeath();
-	AMobaPlayerState* KillerState = ResolveRewardOwner(KillerActor);
 	if (IsValid(KillerState) && KillerState != VictimState && VictimState->GetTeamTag().IsValid() &&
 	    KillerState->GetTeamTag().IsValid() && KillerState->GetTeamTag() != VictimState->GetTeamTag())
 	{

@@ -119,6 +119,12 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition &Definition, const
 				 : Hero && Hero->CanRecall()									 ? TEXT("    锚点已记录")
 																				 : TEXT("    无锚点");
 	}
+	if (Definition.HeroId == "Milady")
+	{
+		State = MobaTags::State_Ability_MiladyQActive;
+		if (ASC.HasMatchingGameplayTag(State))
+			Label = TEXT("空中支援  ·  再按 Q 分裂");
+	}
 	const int32 Shield = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetShieldAttribute()));
 	if (Shield > 0)
 		Label += FString::Printf(TEXT("    护盾 %d"), Shield);

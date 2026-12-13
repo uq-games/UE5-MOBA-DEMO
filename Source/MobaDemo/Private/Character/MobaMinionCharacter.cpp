@@ -55,7 +55,11 @@ void AMobaMinionCharacter::BeginPlay()
 			OwnedASC->ApplyGameplayEffectToSelf(DefaultAttributesEffect.GetDefaultObject(), 1.f,
 												OwnedASC->MakeEffectContext());
 		OwnedASC->GrantStartupAbilities(StartupAbilities);
-		if (OwnedAttributes->GetMoveSpeed() > 0)
+		OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).AddWeakLambda(this,[this](const FOnAttributeChangeData& Changed)
+        {
+         GetCharacterMovement()->MaxWalkSpeed=FMath::Max(0.f,Changed.NewValue);
+        });
+        if (OwnedAttributes->GetMoveSpeed() > 0)
 			GetCharacterMovement()->MaxWalkSpeed = OwnedAttributes->GetMoveSpeed();
 	}
 	Super::BeginPlay();
@@ -109,7 +113,9 @@ void AMobaMinionCharacter::HandleDeath(AActor *Killer)
 void AMobaMinionCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
 	GetWorldTimerManager().ClearTimer(AnimationTimer);
-	Super::EndPlay(Reason);
+	if (HasAuthority() && OwnedASC)
+        OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).RemoveAll(this);
+    Super::EndPlay(Reason);
 }
 void AMobaMinionCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
 {

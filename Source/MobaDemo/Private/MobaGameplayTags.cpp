@@ -2,6 +2,16 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Hero_Milady, "Hero.Milady");
+	UE_DEFINE_GAMEPLAY_TAG(State_Ability_MiladyQActive, "State.Ability.MiladyQActive");
+	UE_DEFINE_GAMEPLAY_TAG(State_Mark_MiladyUlt, "State.Mark.MiladyUlt");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Milady_Drone, "GameplayCue.Milady.Drone");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Milady_UltMark, "GameplayCue.Milady.UltMark");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Milady_UltDetonate, "GameplayCue.Milady.UltDetonate");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Milady_Drop, "GameplayCue.Milady.Drop");
+	UE_DEFINE_GAMEPLAY_TAG(Data_Mech_Health, "Data.Mech.Health");
+	UE_DEFINE_GAMEPLAY_TAG(Data_Mech_Attack, "Data.Mech.Attack");
+	UE_DEFINE_GAMEPLAY_TAG(State_Debuff_MiladySlow, "State.Debuff.MiladySlow");
 	UE_DEFINE_GAMEPLAY_TAG(Hero_Hainuo, "Hero.Hainuo");
 	UE_DEFINE_GAMEPLAY_TAG(State_Form_Ranged, "State.Form.Ranged");
 	UE_DEFINE_GAMEPLAY_TAG(State_Form_Melee, "State.Form.Melee");

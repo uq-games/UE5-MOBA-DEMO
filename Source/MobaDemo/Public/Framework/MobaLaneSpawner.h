@@ -31,6 +31,8 @@ class MOBADEMO_API AMobaLaneSpawner : public AActor
 	AMobaLaneSpawner();
 	void StartSpawning();
 	void StopSpawning();
+ FGameplayTag Team() const {return TeamTag;}
+ const TArray<TObjectPtr<AActor>>& Route() const {return WaypointActors;}
 
   protected:
 	virtual void BeginPlay() override;

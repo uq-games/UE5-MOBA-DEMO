@@ -32,6 +32,9 @@ struct MOBADEMO_API FMobaSkillSlotViewState
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownRemaining = 0.0f;
+ UPROPERTY(BlueprintReadOnly) int32 CurrentCharges=0;
+ UPROPERTY(BlueprintReadOnly) int32 MaxCharges=0;
+ UPROPERTY(BlueprintReadOnly) float RechargeRemaining=0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	float CooldownDuration = 0.0f;

@@ -39,6 +39,12 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 	if (!IsValid(Target) || !RingMaterial || GetNetMode() == NM_DedicatedServer)
 		return false;
 	AttachToActor(Target, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Inner->SetRelativeScale3D(FVector::OneVector);
+	if (CountdownSeconds > 0)
+	{
+		RingStart = GetWorld()->GetTimeSeconds();
+		GetWorldTimerManager().SetTimer(RingTimer, this, &AMobaGCN_Sigil::ShrinkRing, .05f, true);
+	}
 	for (auto *Ring : {Inner.Get(), OuterRing.Get()})
 	{
 		const float Size = Radius * (Ring == Inner ? 1.23f : 1.47f);
@@ -53,8 +59,21 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 	}
 	return true;
 }
+void AMobaGCN_Sigil::ShrinkRing()
+{
+	const float Fraction = FMath::Clamp(1. - (GetWorld()->GetTimeSeconds() - RingStart) / CountdownSeconds, .05, 1.);
+	Inner->SetRelativeScale3D(FVector(1, Fraction, Fraction));
+	if (Fraction <= .05f)
+		GetWorldTimerManager().ClearTimer(RingTimer);
+}
+void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorldTimerManager().ClearTimer(RingTimer);
+	Super::EndPlay(Reason);
+}
 bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *, const FGameplayCueParameters &)
 {
+	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetVisibility(false);
 	OuterRing->SetVisibility(false);
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);

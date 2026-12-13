@@ -38,7 +38,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Movement")
 	void StopAutoMove();
 
-	virtual AActor* GetCombatAimTarget() const override;
+	virtual bool CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const override;
+ virtual AActor* GetCombatAimTarget() const override;
 	virtual FVector GetCombatAimDirection(const APawn& Hero) const override;
 	bool TraceCombatCursor(const APawn& Hero, FHitResult& Hit) const;
 

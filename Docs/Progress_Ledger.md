@@ -71,15 +71,11 @@
 
 ## Phase 5C：英雄「米莱狄」（机械仆从军团 + 分裂飞行器 + 拆塔大招）
 
-- **状态**：`[PENDING]`
-- **新增 / 修改 C++ 文件**：
-  - *(待填写)*
-- **新增 / 修改编辑器资产**：
-  - *(待填写)*
-- **契约变更与接口扩展（Contract Deltas）**：
-  - *(待填写)*
-- **门禁验证记录**：
-  - *(待填写)*
+- **状态**　`[PASSED]`。
+- **代码**　Hero/MobaMilady、MobaMiladyDrone、MobaMiladyMech、AbilitySystem/MobaAbilityCharges。扩展 CombatAimInterface、TargetedMontageAbility、PlayerController、GameMode、LaneSpawner、MinionAIController、MinionCharacter、MobaHainuo 内的通用 GCN、GameplayTags 和 HUD。
+- **资产**　/Game/Blueprints/Heroes/DA_Hero_Milady 注册到 BP_MobaGameState，Character/BP_Hero_Milady、ABP_MobaMilady、Milady 动作，Combat/BP_MiladyDrone、BP_MiladyMissile，Minions/BP_Summon_MiladyMech 和 M_MechAlloy，AbilitySystem/Milady 下的 GA/GE、GameplayCues/GCN_Milady_*。沿用现有三槽 HUD，显示 W 充能和 Q 二次施放提示。
+- **契约**　UMobaAbilityCharges 在所属连接同步层数和下一层截止时间。仅使用光标数据的技能延迟到 TargetData 校验后提交，服务端重投影 W 并复核 E。子机共享弱引用命中记录。AI 控制器接管会改写 Owner，奖励在广播前经 SummonerActor 解析。集火监听 OnUnitDamaged，计入实际损血的 35%，死亡、引爆或结算清理。5 只上限，8 秒寿命，W 每 5 秒恢复一层。
+- **验证**　UE 5.9 Editor 零编译错误零弃用，静态审计零违规。L_Mojia1v1 专服双端 PIE 243 项，含三组配对、视野、经济和兵线回归。机器人导入材质在蓝图局部替换，补测结果取 MechReview.log。详见 [Phase5C_Verification](Phase5/Phase5C_Verification.md) 与 Saved/Phase5C_Verification/FinalChecks.txt。
 
 ---
 

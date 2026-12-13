@@ -5,6 +5,11 @@ root=Path(__file__).resolve().parents[1]
 phase=sys.argv[1]
 out=root/'Saved'/f'Phase{phase}_Verification'
 log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
+if '--mech-review' in sys.argv:
+    sys.argv.remove('--mech-review')
+    review=(out/'MechReview.log').read_text(encoding='utf8',errors='replace')
+    assert not re.search('missing usage flag.*Quaternius',review)
+    log+='\n'+review
 assert 'Result: Succeeded' in (out/'EditorBuild.log').read_text(encoding='utf8',errors='replace')
 assert (out/'Audit.txt').read_text(encoding='utf8').endswith('Violations = 0')
 assert not re.search('Fatal error:|Ensure condition failed',log)

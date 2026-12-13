@@ -76,6 +76,7 @@ void AMobaMinionAIController::Think()
 	if (!IMobaCombatUnitInterface::CanAttack(Minion, Enemy) || !UMobaVisionSubsystem::CanSee(Minion,Enemy) ||
 		IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > AggroRadius)
 		Enemy = IMobaCombatUnitInterface::FindTarget(*Minion, AggroRadius, false);
+	if (AActor* FocusTarget=SelectPriorityTarget()) Enemy=FocusTarget;
 	if (!Target.IsValid() && Enemy)
 		EngagementOrigin = Minion->GetActorLocation();
 	if (Enemy && FVector::Dist2D(EngagementOrigin, Minion->GetActorLocation()) > LeashDistance &&
