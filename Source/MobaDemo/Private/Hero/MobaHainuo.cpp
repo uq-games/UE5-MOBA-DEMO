@@ -155,11 +155,9 @@ void AMobaGCN_Sigil::StopLayers()
 			FX->DestroyComponent();
 		}
 	Particles.Reset();
-	if (IsValid(AnchorGuide))
-		AnchorGuide->DestroyComponent();
+	ClearAnchorGuide();
 	if (IsValid(AnchorCore))
 		AnchorCore->DestroyComponent();
-	AnchorGuide = nullptr;
 	AnchorCore = nullptr;
 	if (IsValid(Accent))
 		Accent->DestroyComponent();
@@ -186,8 +184,15 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 	const auto* PC = GetWorld()->GetFirstPlayerController();
 	const auto* Hero = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
 	// The replicated pointer is owner-only. Seeing another player's beacon grants no guide.
-	if (!Hero || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !Palette->GuideMaterial ||
-	    !bVisible || !UMobaStatusTimeline::Visible(Hero) ||
+	auto* Root = IsValid(Hero) ? Hero->GetRootComponent() : nullptr;
+	if (!Root || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !Palette->GuideMaterial)
+	{
+		ClearAnchorGuide();
+		return;
+	}
+	if (GuideRoot.Get() != Root || !IsValid(AnchorGuide))
+		ClearAnchorGuide();
+	if (!bVisible || !UMobaStatusTimeline::Visible(Hero) ||
 	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
 	{
 		if (AnchorGuide)
@@ -197,16 +202,50 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 	if (!AnchorGuide)
 	{
 		AnchorGuide = NewObject<UDecalComponent>(this, NAME_None, RF_Transient);
-		AnchorGuide->SetupAttachment(GetRootComponent());
+		AnchorGuide->SetupAttachment(Root);
+		AnchorGuide->SetAbsolute(false, true, true);
 		AnchorGuide->ComponentTags.Add("AnchorGuide");
 		AnchorGuide->DecalSize = FVector(96, 48, 72);
 		AnchorGuide->SetFadeScreenSize(.001f);
 		AnchorGuide->SetDecalMaterial(Palette->GuideMaterial);
 		AnchorGuide->RegisterComponent();
+		GuideRoot = Root;
+		GuideTransformHandle = Root->TransformUpdated.AddWeakLambda(
+		    this, [this](USceneComponent*, EUpdateTransformFlags, ETeleportType) {
+			    if (IsValid(AnchorGuide) && AnchorGuide->IsVisible())
+				    AlignAnchorGuide();
+		    });
+	}
+	AlignAnchorGuide();
+}
+
+void AMobaGCN_Sigil::ClearAnchorGuide()
+{
+	if (auto* Root = GuideRoot.Get())
+		Root->TransformUpdated.Remove(GuideTransformHandle);
+	GuideTransformHandle.Reset();
+	GuideRoot.Reset();
+	if (IsValid(AnchorGuide))
+		AnchorGuide->DestroyComponent();
+	AnchorGuide = nullptr;
+}
+
+void AMobaGCN_Sigil::AlignAnchorGuide()
+{
+	const auto* Root = GuideRoot.Get();
+	const auto* Hero = Root ? Cast<AMobaHainuo>(Root->GetOwner()) : nullptr;
+	const auto* Target = Carrier.Get();
+	if (!Target || !IsValid(Hero) || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target ||
+	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
+	{
+		AnchorGuide->SetVisibility(false);
+		return;
 	}
 	const auto Direction = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
-	const auto Ground = Hero->GetActorLocation() - FVector(0, 0, Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	AnchorGuide->SetWorldLocationAndRotation(Ground + Direction * 141, FRotator(-90, Direction.Rotation().Yaw, 0));
+	// Absolute rotation locks the decal axes, but its translation still uses the moving root's basis.
+	const FVector Offset = Direction * 141 + FVector(0, 0, -Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	AnchorGuide->SetRelativeLocation(Root->GetComponentTransform().InverseTransformVector(Offset));
+	AnchorGuide->SetWorldRotation(FRotator(-90, Direction.Rotation().Yaw, 0));
 	AnchorGuide->SetVisibility(true);
 }
 

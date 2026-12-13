@@ -21,11 +21,6 @@ AMobaTurretActor::AMobaTurretActor()
 	UnitTypeTag = MobaTags::Unit_Structure_Tower;
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
-	RangeRingDecal = CreateDefaultSubobject<UDecalComponent>("RangeRingDecal");
-	RangeRingDecal->SetupAttachment(RootComponent);
-	RangeRingDecal->SetRelativeRotation(FRotator(-90, 0, 0));
-	RangeRingDecal->SetFadeScreenSize(.0001f);
-	RangeRingDecal->SetVisibility(false);
 	TargetBeam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TargetBeam"));
 	TargetBeam->SetupAttachment(RootComponent);
 	TargetBeam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -33,11 +28,33 @@ AMobaTurretActor::AMobaTurretActor()
 }
 void AMobaTurretActor::BeginPlay()
 {
+	// Placed towers can still have a serialized Phase 9 ring. Reuse it on clients,
+	// and remove it before component BeginPlay in single-process dedicated PIE.
+	const bool ShowRange = GetNetMode() != NM_DedicatedServer && RangeRingMaterial;
+	RangeRingDecal = nullptr;
+	for (auto* Decal : TInlineComponentArray<UDecalComponent*>(this))
+		if (Decal->GetFName() == TEXT("RangeRingDecal"))
+		{
+			if (ShowRange)
+				RangeRingDecal = Decal;
+			else
+				Decal->DestroyComponent();
+		}
 	Super::BeginPlay();
-	if (GetNetMode() != NM_DedicatedServer && RangeRingMaterial)
+	if (ShowRange)
 	{
+		if (!RangeRingDecal)
+		{
+			RangeRingDecal = NewObject<UDecalComponent>(this, NAME_None, RF_Transient);
+			RangeRingDecal->SetupAttachment(RootComponent);
+		}
+		RangeRingDecal->SetRelativeRotation(FRotator(-90, 0, 0));
+		RangeRingDecal->SetFadeScreenSize(.0001f);
+		RangeRingDecal->SetVisibility(false);
 		RangeRingDecal->SetDecalMaterial(RangeRingMaterial);
 		RangeRingDecal->DecalSize = FVector(320, AttackRange / .96f, AttackRange / .96f);
+		if (!RangeRingDecal->IsRegistered())
+			RangeRingDecal->RegisterComponent();
 		Ring = RangeRingDecal->CreateDynamicMaterialInstance();
 		GetWorldTimerManager().SetTimer(RangeCheck, this, &AMobaTurretActor::UpdateWarning, .066f, true);
 	}

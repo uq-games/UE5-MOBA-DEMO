@@ -232,7 +232,10 @@ void UMobaStatusTimeline::UpdateGlyphs()
 			Glyphs.Add(Tag, Plane);
 		}
 		Plane->SetVisibility(true);
-		Plane->SetWorldLocation(Unit->GetActorLocation() + FVector(0, 0, Height));
+		// Only a stack change needs a new offset. The unit root drives movement.
+		const FVector Offset(0, 0, Height);
+		if (!Plane->GetRelativeLocation().Equals(Offset))
+			Plane->SetRelativeLocation(Offset);
 		if (auto* Ink = Cast<UMaterialInstanceDynamic>(Plane->GetMaterial(0)))
 		{
 			Ink->SetScalarParameterValue(TEXT("RadialProgress"), Entry->Fraction(Time));
@@ -242,8 +245,8 @@ void UMobaStatusTimeline::UpdateGlyphs()
 	};
 	Draw(State_Mark_Hainuo, "FatePrism", 0, {54, 54}, Top + 58);
 	Draw(State_Mark_MiladyUlt, "MagneticBeacon", 1, {53, 53}, Top + 60);
-	Draw(State_CrowdControl_Stun, "StunStars", 2, {84, 46},
-	     Top + (Clock(State_Mark_MiladyUlt) || Clock(State_Mark_Hainuo) ? 5 : 54));
+	Draw(State_CrowdControl_Stun, "StunStars", 2, {70, 34},
+	     Top + (Glyphs.Contains(State_Mark_MiladyUlt) || Glyphs.Contains(State_Mark_Hainuo) ? 20 : 54));
 	Draw(State_Ability_HainuoDomain, "DomainGuard", 3, {119, 136}, 0);
 	auto& Timers = GetWorld()->GetTimerManager();
 	if (!Running)

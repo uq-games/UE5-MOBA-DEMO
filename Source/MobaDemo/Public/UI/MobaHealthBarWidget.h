@@ -8,6 +8,7 @@ class UAbilitySystemComponent;
 class UMobaAttributeSet;
 class UProgressBar;
 class UCanvasPanel;
+class UImage;
 class UTextBlock;
 class UMobaStatusTimeline;
 struct FGameplayTag;
@@ -58,6 +59,14 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	TObjectPtr<UTextBlock> StatusLabel;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> MarkBadgeText;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> FormBadgeContainer;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> FormBadgeContainerEdge;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> EnhancedBadgeContainer;
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> FrenzyBadgeContainer;
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> FormBadge;
 	UPROPERTY(meta = (BindWidgetOptional))

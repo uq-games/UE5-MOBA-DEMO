@@ -35,6 +35,10 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	int32 PulseIndex = 0;
 	void UpdateVisuals();
 	void StopLayers();
+	void ClearAnchorGuide();
+	void AlignAnchorGuide();
+	TWeakObjectPtr<USceneComponent> GuideRoot;
+	FDelegateHandle GuideTransformHandle;
 	void UpdateAnchor(AActor* Target, const class UMobaCuePalette* Palette, bool bVisible);
 	UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> AnchorCore;
 	UPROPERTY(Transient) TObjectPtr<UDecalComponent> AnchorGuide;

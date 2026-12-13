@@ -60,7 +60,31 @@ void UMobaHUDWidget::DrawSkill(const FMobaSkillSlotViewState& View, const UMobaH
 	float Seconds = View.bIsOnCooldown ? View.CooldownRemaining : View.RechargeRemaining;
 	const bool NoAnchor = View.InputTag == MobaTags::Ability_Skill_E && Def.HeroId == "Hainuo" &&
 	                      !View.bIsOnCooldown && !View.bIsReady;
-	Label9(Id(TEXT("CD")),
+	const FName Cooldown = Id(TEXT("CD"));
+	if (auto* W = Cast<UTextBlock>(GetWidgetFromName(Cooldown)))
+	{
+		auto* Original = CooldownStyles.Find(Cooldown);
+		if ((Split || NoAnchor) && !Original)
+		{
+			auto Font = W->GetFont();
+			CooldownStyles.Emplace(Cooldown, TPair<float, FSlateColor>(Font.Size, W->GetColorAndOpacity()));
+			Font.Size = 12;
+			W->SetFont(Font);
+			W->SetColorAndOpacity(FSlateColor(Split ? FLinearColor(1, .76f, .18f)
+			                                       : FLinearColor(.68f, .80f, .90f, .94f)));
+			W->SetRenderTranslation(FVector2D(0, 9));
+		}
+		else if (!Split && !NoAnchor && Original)
+		{
+			auto Font = W->GetFont();
+			Font.Size = Original->Key;
+			W->SetFont(Font);
+			W->SetColorAndOpacity(Original->Value);
+			W->SetRenderTranslation(FVector2D::ZeroVector);
+			CooldownStyles.Remove(Cooldown);
+		}
+	}
+	Label9(Cooldown,
 	       Split ? TEXT("分裂")
 	             : (NoAnchor ? TEXT("无锚点")
 	                         : ((View.bIsOnCooldown || (View.MaxCharges > 0 && View.CurrentCharges == 0))

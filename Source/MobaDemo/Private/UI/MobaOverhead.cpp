@@ -7,6 +7,7 @@
 #include "Hero/MobaMilady.h"
 #include "Structure/MobaStructureBase.h"
 #include "Components/CanvasPanel.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "MobaGameplayTags.h"
@@ -53,6 +54,9 @@ void UMobaHealthBarWidget::CollapseOverhead()
 	ShowPart(StatusContainer, false);
 	ShowPart(MarkBadgeContainer, false);
 	ShowPart(EnergyContainer, false);
+	ShowPart(FormBadgeContainer, false);
+	ShowPart(EnhancedBadgeContainer, false);
+	ShowPart(FrenzyBadgeContainer, false);
 	ShowPart(FormBadge, false);
 	ShowPart(EnhancedBadge, false);
 	ShowPart(FrenzyBadge, false);
@@ -85,9 +89,14 @@ void UMobaHealthBarWidget::RefreshStatus()
 	const bool Mech = Alive && Unit->IsA<AMobaMiladyMechCharacter>();
 	const FLinearColor Gold(1, .72f, .09f), Ice(.15f, .95f, 1), Pink(1, .15f, .65f);
 	ShowPart(EnergyContainer, Monkey);
-	ShowPart(FormBadge, Sea);
-	ShowPart(EnhancedBadge, Monkey && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack));
-	ShowPart(FrenzyBadge, Mech && ASC->HasMatchingGameplayTag(State_Buff_MechFrenzy));
+	const bool Enhanced = Visible && Monkey && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
+	const bool Frenzy = Visible && Mech && ASC->HasMatchingGameplayTag(State_Buff_MechFrenzy);
+	ShowPart(FormBadgeContainer, Visible && Sea);
+	ShowPart(FormBadge, Visible && Sea);
+	ShowPart(EnhancedBadgeContainer, Enhanced);
+	ShowPart(EnhancedBadge, Enhanced);
+	ShowPart(FrenzyBadgeContainer, Frenzy);
+	ShowPart(FrenzyBadge, Frenzy);
 	if (Monkey)
 	{
 		const float Energy = BoundAttributeSet->GetEnergy();
@@ -99,6 +108,8 @@ void UMobaHealthBarWidget::RefreshStatus()
 	if (Sea)
 	{
 		const bool Close = ASC->HasMatchingGameplayTag(State_Form_Melee);
+		if (FormBadgeContainerEdge)
+			FormBadgeContainerEdge->SetColorAndOpacity(Close ? Gold : Ice);
 		Caption(FormBadge, Close ? TEXT("近") : TEXT("远"), Close ? Gold : Ice);
 	}
 	const float Now = Alive ? Track->Now() : 0;

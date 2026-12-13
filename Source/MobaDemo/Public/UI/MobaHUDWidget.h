@@ -4,6 +4,7 @@
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "TimerManager.h"
+#include "Styling/SlateColor.h"
 #include "MobaHUDWidget.generated.h"
 
 class AGameStateBase;
@@ -58,6 +59,8 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	void RefreshDock();
 	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
 	void Label9(FName Id, const FString& Value);
+	// Save the designer's numeric style only while a slot is showing a status.
+	TMap<FName, TPair<float, FSlateColor>> CooldownStyles;
 	void Picture(FName Id, UTexture2D* Texture);
 	TArray<FGameplayTag> Feed;
 	TArray<double> FeedExpiry;

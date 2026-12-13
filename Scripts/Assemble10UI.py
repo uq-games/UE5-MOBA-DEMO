@@ -56,9 +56,21 @@ for k in (30,60):
     plate(energy,'EnergyTick'+str(k),int(128*k/60)-1,0,2,8,(1,.96,.75))
 energy.set_visibility(u.SlateVisibility.COLLAPSED)
 meter(tracks,'LifeProgressBar',52,92,128,4).set_visibility(u.SlateVisibility.COLLAPSED)
-for name,x,w,txt,size,color in [('FormBadge',15,28,'远',15,ice),('EnhancedBadge',187,36,'◆',16,gold),
-                                 ('FrenzyBadge',188,43,'狂暴',13,(1,.21,.65))]:
-    label(tracks,name,x,66,w,28,txt,size,color).set_visibility(u.SlateVisibility.COLLAPSED)
+for name,x,w,h,txt,size,color in [('FormBadge',15,25,22,'远',12,ice),
+                                  ('EnhancedBadge',192,24,22,'◆',13,gold),
+                                  ('FrenzyBadge',192,40,20,'狂暴',12,(1,.21,.65))]:
+    group=name+'Container'
+    panel=at(tracks,u.CanvasPanel,group,x,80-h/2,w,h)
+    plate(panel,group+'Edge',0,0,w,h,color)
+    plate(panel,group+'Ink',1,1,w-2,h-2,dark,.98)
+    item=add(b,u.TextBlock,name,panel)
+    if item.get_parent()!=panel:
+        widgets.move_widget(b,item,panel)
+    assert item.get_parent()==panel,name
+    label(panel,name,0,0,w,h,txt,size,color).set_shadow_offset(u.Vector2D(0,1))
+    item.get_editor_property('slot').set_z_order(1)
+    item.set_visibility(u.SlateVisibility.COLLAPSED)
+    panel.set_visibility(u.SlateVisibility.COLLAPSED)
 widgets.compile_widget_blueprint(b)
 save(b)
 u.log('PHASE10 OVERHEAD ASSEMBLED')
