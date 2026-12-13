@@ -1,13 +1,32 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "GameFramework/Actor.h"
 #include "MobaSkillIndicator.generated.h"
 
 class UDecalComponent;
-class UMaterialInstanceDynamic;
 class UMaterialInterface;
-struct FMobaAbilityPreviewInfo;
+
+USTRUCT(BlueprintType)
+struct MOBADEMO_API FMobaIndicatorState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite) FVector HeroLocation = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadWrite) FVector AimCenter = FVector::ZeroVector;
+	UPROPERTY(BlueprintReadWrite) FVector AimDirection = FVector::ForwardVector;
+	UPROPERTY(BlueprintReadWrite) FMobaAbilityPreviewInfo Preview;
+	UPROPERTY(BlueprintReadWrite) bool bReady = false;
+	UPROPERTY(BlueprintReadWrite) bool bOnCooldown = false;
+	UPROPERTY(BlueprintReadWrite) bool bCanAffordCost = true;
+	UPROPERTY(BlueprintReadWrite) bool bIsCharging = false;
+	UPROPERTY(BlueprintReadWrite) bool bTargetLocked = false;
+	UPROPERTY(BlueprintReadWrite) float ChargeProgress = 0;
+	UPROPERTY(BlueprintReadWrite) bool bUseCustomAccentColor = false;
+	UPROPERTY(BlueprintReadWrite) FLinearColor CustomAccentColor = FLinearColor::White;
+	UPROPERTY(BlueprintReadWrite) TArray<FVector> SecondaryTargetLocations;
+};
 
 UCLASS(Blueprintable, NotPlaceable)
 class MOBADEMO_API AMobaSkillIndicator : public AActor
@@ -16,63 +35,26 @@ class MOBADEMO_API AMobaSkillIndicator : public AActor
 
 public:
 	AMobaSkillIndicator();
-
-	UFUNCTION(BlueprintNativeEvent, Category = "Skill Preview")
+	UFUNCTION(BlueprintCallable, Category="Skill Preview")
+	void ShowPreviewState(const FMobaIndicatorState& State);
+	UFUNCTION(BlueprintNativeEvent, Category="Skill Preview")
 	void ShowPreview(const FVector& Center, const FVector& Direction, const FMobaAbilityPreviewInfo& Preview,
 		bool bReady, bool bOnCooldown, bool bCanAffordCost);
-	virtual void ShowPreview_Implementation(const FVector& Center, const FVector& Direction, const FMobaAbilityPreviewInfo& Preview,
-		bool bReady, bool bOnCooldown, bool bCanAffordCost);
-
-	UFUNCTION(BlueprintNativeEvent, Category = "Skill Preview")
+	UFUNCTION(BlueprintNativeEvent, Category="Skill Preview")
 	void HidePreview();
-	virtual void HidePreview_Implementation();
 
 protected:
 	virtual void BeginPlay() override;
+	UPROPERTY(Transient, BlueprintReadOnly) TObjectPtr<UDecalComponent> OuterRangeDecal;
+	UPROPERTY(Transient, BlueprintReadOnly) TObjectPtr<UDecalComponent> AimShapeDecal;
+	UPROPERTY(Transient, BlueprintReadOnly) TObjectPtr<UDecalComponent> TetherDecal;
+	UPROPERTY(Transient, BlueprintReadOnly) TObjectPtr<UDecalComponent> TargetLockDecal;
+	UPROPERTY(Transient, BlueprintReadOnly) TArray<TObjectPtr<UDecalComponent>> SecondaryLockDecals;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Skill Preview")
-	TObjectPtr<UDecalComponent> RangeDecal;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	TObjectPtr<UMaterialInterface> RingMaterial;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FLinearColor ReadyTint = FLinearColor(0.25f, 0.74f, 1.0f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FLinearColor CooldownTint = FLinearColor(0.60f, 0.42f, 0.30f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FLinearColor InsufficientCostTint = FLinearColor(0.48f, 0.30f, 0.68f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FLinearColor BlockedTint = FLinearColor(0.46f, 0.46f, 0.46f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview", meta = (ClampMin = "0.01"))
-	float OuterRadiusFraction = 0.805f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview", meta = (ClampMin = "0.0"))
-	float GroundTraceHalfHeight = 240.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float MinGroundNormalZ = 0.55f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	float GroundOffset = 2.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview", meta = (ClampMin = "0.0"))
-	float DecalDepth = 80.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FName TintParameter = TEXT("Tint");
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	FName StrengthParameter = TEXT("Strength");
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Skill Preview")
-	float Strength = 0.85f;
-
-private:
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> DynamicRingMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> OuterRangeMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> LineArrowMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> TargetAoEMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> SelfAoEMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> TetherMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> LockReticleMaterial;
 };

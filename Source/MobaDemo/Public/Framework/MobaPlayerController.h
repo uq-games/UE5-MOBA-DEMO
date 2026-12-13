@@ -88,6 +88,9 @@ private:
 	void CommitPreview(FGameplayTag InputTag);
 	void CancelPreview(FGameplayTag InputTag);
 	void UpdateSkillPreview();
+	double VaultPreviewStart = 0;
+	float CommittingLockRange = 0;
+	AActor* PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const;
 	const APawn* GetLivingCameraTarget() const;
 
 	// Legacy serialized slots used by the current controller Blueprint before input migration.

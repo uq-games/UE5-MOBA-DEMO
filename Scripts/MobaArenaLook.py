@@ -130,7 +130,7 @@ def effects():
     aim=glyph('M_JadeAim','aim')
     strike=glyph('M_JadeImpact','strike')
     mark=glyph('M_JadeMark','mark')
-    setup(load(base+'Presentation/BP_SkillIndicator'),ring_material=aim,ready_tint=u.LinearColor(.02,.69,1.,1.),strength=.82)
+    # Skill indicators are configured separately by Assemble8Indicators.
     setup(load(base+'Presentation/BP_SkillImpact'),ring_material=strike,ring_duration=.53,particle_reference_radius=350.,
           friendly_tint=u.LinearColor(.02,.78,1.,1),hostile_tint=u.LinearColor(1.,.14,.045,1.))
     for name in ['Hainuo_Anchor','Hainuo_FormMelee','Hainuo_Mark','Hainuo_Recall','Milady_Drone','Milady_UltMark']:
@@ -324,7 +324,6 @@ def prime_decals():
     # Match the decal template to the material used when creating a dynamic instance.
     # UDecalComponent::PostLoad can then precache the correct PSO before the first cue.
     components={
-        base+'Presentation/BP_SkillIndicator':('range_decal',),
         base+'Presentation/BP_SkillImpact':('impact_ring',)}
     for key in ('Milady_Drop','Milady_UltDetonate','Hainuo_Shock'):
         components[base+'Presentation/BP_Impact_'+key]=('impact_ring',)

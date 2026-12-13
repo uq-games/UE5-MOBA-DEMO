@@ -39,7 +39,7 @@ def gallery(server,clients,pcs):
         and impact.get_editor_property('impact_ring').get_decal_material()==mat
         and (cue=='LiuEr_Slam' or cue in impact.get_name()),particle.get_name() if particle else '')
  indicator=u.get_default_object(u.load_asset('/Game/Blueprints/Presentation/BP_SkillIndicator').generated_class())
- check('preview decal is primed',indicator.get_editor_property('range_decal').get_decal_material().get_name()=='M_JadeAim')
+ check('preview decal is primed',indicator.get_editor_property('line_arrow_material').get_name()=='M_Indicator_LineArrow')
  frame('ArenaHome')
  yield .25
  shot(b,'ArenaFountain')

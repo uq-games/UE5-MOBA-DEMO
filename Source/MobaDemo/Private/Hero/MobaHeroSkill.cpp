@@ -137,6 +137,12 @@ bool UMobaGA_LiuEr::PreviewFor(const UAbilitySystemComponent &ASC, FMobaAbilityP
 	Out.Width *= Scale;
 	Out.ForwardOffset *= Scale;
 	Out.CastRange *= Scale;
+	// Only the preview uses a directional arrow. Slash retains its offset sphere.
+	if (StartupInputTag == Ability_Skill_Q)
+	{
+		Out.Shape = EMobaAbilityPreviewType::Line;
+		Out.Width = Out.Radius * 1.15f;
+	}
 	return true;
 }
 UAnimMontage *UMobaGA_LiuEr::PrepareAttack(AActor *Source)

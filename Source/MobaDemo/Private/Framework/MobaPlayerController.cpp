@@ -18,6 +18,10 @@
 #include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
 #include "Hero/MobaMilady.h"
+#include "Hero/MobaHainuo.h"
+#include "Vision/MobaVision.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "Components/WidgetComponent.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaGameState.h"
@@ -357,6 +361,7 @@ void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 		if (InputTag == MobaTags::Ability_Skill_W && LivingPawn->IsA<AMobaLiuErCharacter>())
 		{
 			bHoldingVault = true;
+			VaultPreviewStart = GetWorld()->GetTimeSeconds();
 			ActivateAbilityInput(InputTag);
 		}
 	}
@@ -382,6 +387,13 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 		}
 		if (bSamePawn)
 		{
+			// Restrict assistance to the synchronous target-data read for a single-target cast.
+			const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+			const auto* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr;
+			FMobaAbilityPreviewInfo P;
+			const bool bSingle = Ability && Ability->PreviewFor(*ASC, P) && P.Shape == EMobaAbilityPreviewType::SingleTarget;
+			TGuardValue<float> Scope(CommittingLockRange, bSingle ? P.CastRange : 0.f);
 			ActivateAbilityInput(InputTag);
 		}
 	}
@@ -433,29 +445,108 @@ void AMobaPlayerController::UpdateSkillPreview()
 		return;
 	}
 
-	const FVector Direction = GetCombatAimDirection(*Hero);
-	FVector Center = Hero->GetActorLocation() + Direction * Preview.ForwardOffset;
-	if (Preview.Shape==EMobaAbilityPreviewType::Line)
-		Center=Hero->GetActorLocation()+Direction*(Preview.CastRange*.5f);
-	if (Preview.Shape==EMobaAbilityPreviewType::TargetLocationCircle || Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
+	FMobaIndicatorState State;
+	State.HeroLocation = Hero->GetActorLocation();
+	State.AimDirection = GetCombatAimDirection(*Hero);
+	State.AimCenter = State.HeroLocation;
+	if (Preview.Shape == EMobaAbilityPreviewType::Line)
 	{
-		FVector Point; AActor* CursorActor=nullptr;
-        if(!CursorPoint(*Hero,Point,CursorActor)) { SkillIndicator->HidePreview(); return; }
-		if (Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
+		State.AimCenter += State.AimDirection * (Preview.CastRange * .5f);
+		if (Hero->IsA<AMobaMilady>() && ActivePreviewInputTag == MobaTags::Ability_Skill_Q)
+			Preview.SecondaryAngleDeg = 18;
+		if (Hero->IsA<AMobaHainuo>())
 		{
-			if (!IMobaCombatUnitInterface::CanAttack(Hero,CursorActor) || FVector::Dist2D(Hero->GetActorLocation(),CursorActor->GetActorLocation())>Preview.CastRange) { SkillIndicator->HidePreview(); return; }
-			Center=CursorActor->GetActorLocation();
-			Preview.Radius=CastChecked<IMobaCombatUnitInterface>(CursorActor)->GetCombatRadius()+20.f;
-		}
-		else
-		{
-			Center=Hero->GetActorLocation()+(Point-Hero->GetActorLocation()).GetClampedToMaxSize2D(Preview.CastRange);
+			const bool bDash = ActivePreviewInputTag == MobaTags::Ability_Skill_W;
+			const FVector End = State.HeroLocation + State.AimDirection * Preview.CastRange;
+			bool bMelee = false;
+			for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
+			{
+				auto* Other = Weak.IsValid() ? Weak->GetOwner() : nullptr;
+				if (!IMobaCombatUnitInterface::CanAttack(Hero, Other) || Other->IsHidden() ||
+					!UMobaVisionSubsystem::CanSee(Hero, Other))
+					continue;
+				if (bDash)
+				{
+					if (Other->IsA<AMobaHeroCharacter>() && FVector::Dist2D(End, Other->GetActorLocation()) <= 550)
+					{
+						bMelee = true;
+						break;
+					}
+					continue;
+				}
+				const FVector Delta = Other->GetActorLocation() - State.HeroLocation;
+				if (Delta.Size2D() > Preview.CastRange || FVector::DotProduct(Delta, State.AimDirection) <= 0)
+					continue;
+				const auto* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Other);
+				if (TargetASC && TargetASC->HasMatchingGameplayTag(MobaTags::State_Mark_Hainuo))
+					State.SecondaryTargetLocations.Add(Other->GetActorLocation());
+				if (State.SecondaryTargetLocations.Num() == 6) break;
+			}
+			State.bUseCustomAccentColor = bDash;
+			State.CustomAccentColor = bMelee ? FLinearColor(.95f,.76f,.25f) : FLinearColor(.12f,.78f,1);
 		}
 	}
+	else if (Preview.Shape == EMobaAbilityPreviewType::TargetLocationCircle || Preview.Shape == EMobaAbilityPreviewType::SingleTarget)
+	{
+		FVector Point;
+		AActor* CursorActor = nullptr;
+		if (CursorPoint(*Hero, Point, CursorActor))
+		{
+			if (Preview.Shape == EMobaAbilityPreviewType::SingleTarget)
+			{
+				if (auto* Target = PreviewCandidate(*Hero, Point, CursorActor, Preview.CastRange))
+				{
+					State.bTargetLocked = true;
+					State.AimCenter = Target->GetActorLocation();
+					Preview.Radius = CastChecked<IMobaCombatUnitInterface>(Target)->GetCombatRadius() + 45.f;
+				}
+			}
+			else
+				State.AimCenter += (Point - State.HeroLocation).GetClampedToMaxSize2D(Preview.CastRange);
+		}
+	}
+	State.Preview = Preview;
+	State.bIsCharging = bHoldingVault && ActivePreviewInputTag == MobaTags::Ability_Skill_W &&
+		ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging);
+	if (State.bIsCharging)
+		State.ChargeProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - VaultPreviewStart) / 1.5, 0., 1.);
 	float Remaining, Duration;
-	const bool bOnCooldown = ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
-	const bool bReady = ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);
-	SkillIndicator->ShowPreview(Center, Direction, Preview, bReady, bOnCooldown, ASC->CanAffordAbilityByInputTag(ActivePreviewInputTag));
+	State.bOnCooldown = !State.bIsCharging && ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
+	State.bReady = State.bIsCharging || ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);
+	State.bCanAffordCost = ASC->CanAffordAbilityByInputTag(ActivePreviewInputTag);
+	SkillIndicator->ShowPreviewState(State);
+}
+
+AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const
+{
+	auto Eligible = [&](AActor* Unit)
+	{
+		if (!IMobaCombatUnitInterface::CanAttack(&Hero, Unit) || Unit->IsHidden() ||
+			!UMobaVisionSubsystem::CanSee(&Hero, Unit) || FVector::Dist2D(Hero.GetActorLocation(), Unit->GetActorLocation()) > Range)
+			return false;
+		if (CastChecked<IMobaCombatUnitInterface>(Unit)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
+		{
+			const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
+			return Bar && Bar->IsVisible();
+		}
+		return true;
+	};
+	if (Eligible(Direct)) return Direct;
+	AActor* Best = nullptr;
+	double BestScore = MAX_dbl;
+	for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
+	{
+		auto* Unit = Weak.IsValid() ? Weak->GetOwner() : nullptr;
+		if (!Eligible(Unit)) continue;
+		const double Distance = FVector::Dist2D(Point, Unit->GetActorLocation());
+		const double Score = Distance + (Unit->IsA<AMobaHeroCharacter>() ? 0. : 150.);
+		if (Distance <= 140 && Score < BestScore)
+		{
+			Best = Unit;
+			BestScore = Score;
+		}
+	}
+	return Best;
 }
 
 bool AMobaPlayerController::CursorPoint(const APawn& User,FVector& Point,AActor*& Target) const
@@ -465,12 +556,13 @@ bool AMobaPlayerController::CursorPoint(const APawn& User,FVector& Point,AActor*
  {
   Target=Hit.GetActor();
   Point=Hit.ImpactPoint;
+  if (CommittingLockRange > 0) Target = PreviewCandidate(User, Point, Target, CommittingLockRange);
   return true;
  }
  FVector From,Dir;
  if(!DeprojectMousePositionToWorld(From,Dir) || Dir.Z>=-.001)return false;
  Point=From+Dir*((User.GetActorLocation().Z-From.Z)/Dir.Z);
- Target=nullptr;
+ Target=CommittingLockRange > 0 && !Point.ContainsNaN() ? PreviewCandidate(User, Point, nullptr, CommittingLockRange) : nullptr;
  return !Point.ContainsNaN();
 }
 

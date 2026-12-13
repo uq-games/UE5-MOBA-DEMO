@@ -32,6 +32,7 @@ struct MOBADEMO_API FMobaAbilityPreviewInfo
 	float ForwardOffset = 0.0f;
 	UPROPERTY(EditAnywhere,BlueprintReadWrite) float Width=0.f;
 	UPROPERTY(EditAnywhere,BlueprintReadWrite) float CastRange=0.f;
+	UPROPERTY(EditAnywhere,BlueprintReadWrite) float SecondaryAngleDeg = 0.f;
 };
 
 /**
