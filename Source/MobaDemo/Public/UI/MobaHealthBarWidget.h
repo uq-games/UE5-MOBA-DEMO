@@ -75,6 +75,7 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 
   private:
 	void RefreshStatus();
+	void CollapseOverhead();
 	void OnStatusTag(FGameplayTag Tag, int32 Count);
 	void OnEnergy(const FOnAttributeChangeData&);
 	TWeakObjectPtr<UMobaStatusTimeline> Timeline;

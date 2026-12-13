@@ -1,4 +1,5 @@
 #include "Framework/MobaPlayerController.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Hero/MobaHeroSkill.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -547,9 +548,14 @@ void AMobaPlayerController::UpdateSkillPreview()
 					continue;
 				const auto* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Other);
 				if (TargetASC && TargetASC->HasMatchingGameplayTag(MobaTags::State_Mark_Hainuo))
-					State.SecondaryTargetLocations.Add(Other->GetActorLocation());
-				if (State.SecondaryTargetLocations.Num() == 6)
-					break;
+				{
+					if (State.SecondaryTargetLocations.Num() < 6)
+						State.SecondaryTargetLocations.Add(Other->GetActorLocation());
+					if (ActivePreviewInputTag == MobaTags::Ability_Skill_Q &&
+					    ASC->HasMatchingGameplayTag(MobaTags::State_Form_Ranged))
+						if (auto* Track = Other->FindComponentByClass<UMobaStatusTimeline>())
+							Track->HighlightEcho();
+				}
 			}
 			State.bUseCustomAccentColor = bDash;
 			State.CustomAccentColor = bMelee ? FLinearColor(.95f, .76f, .25f) : FLinearColor(.12f, .78f, 1);

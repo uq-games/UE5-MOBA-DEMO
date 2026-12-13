@@ -46,6 +46,13 @@ AMobaStructureBase::AMobaStructureBase()
 }
 void AMobaStructureBase::BeginPlay()
 {
+	// Single-process PIE is not a dedicated executable. Remove the screen component
+	// before Super dispatches its BeginPlay and implicitly instantiates the widget.
+	if (GetNetMode() == NM_DedicatedServer && HealthBar)
+	{
+		HealthBar->DestroyComponent();
+		HealthBar = nullptr;
+	}
 	Super::BeginPlay();
 	ASC->InitAbilityActorInfo(this, this);
 	StatusTimeline->Bind(ASC);

@@ -31,6 +31,8 @@ void AMobaDamageNumber::ShowDamage(float Damage, EMobaNumberStyle Style)
 	{
 		Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
 		Widget->Present(Damage, Style);
+		// Keep rising numbers beside the fixed-width overhead stack.
+		Widget->SetRenderTranslation(FVector2D(106, 0));
 		SetLifeSpan(FMath::Max(DisplayDuration, 0.01f));
 		SetActorTickEnabled(!FMath::IsNearlyZero(RiseDistance));
 	}

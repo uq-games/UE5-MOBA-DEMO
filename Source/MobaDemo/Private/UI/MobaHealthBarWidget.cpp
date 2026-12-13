@@ -64,6 +64,7 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	if (Timeline.IsValid())
 		Timeline->Changed.RemoveAll(this);
 	Timeline.Reset();
+	CollapseOverhead();
 	LastFateEnd = 0;
 	PulseStart = -1;
 	if (UAbilitySystemComponent* ASC = BoundASC.Get())

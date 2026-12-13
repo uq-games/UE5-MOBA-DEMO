@@ -24,6 +24,8 @@
 #include "Particles/ParticleSystemComponent.h"
 #include "CascadeFunctionLibrary.h"
 #include "Presentation/MobaCuePalette.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Combat/MobaTeamAgentInterface.h"
 #include "Engine/GameInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -82,6 +84,8 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		const bool bEnemy = Viewer && IMobaTeamAgentInterface::AreHostile(Viewer->GetPawn(), Source);
 		ActiveStyle = Params.MatchedTagName;
 		Carrier = Target;
+		if (auto* Track = Target->FindComponentByClass<UMobaStatusTimeline>())
+			Track->VisibilityChanged.AddUObject(this, &AMobaGCN_Sigil::UpdateVisuals);
 		RingStart = GetWorld()->GetTimeSeconds();
 		NextPulse = Style->RepeatInterval;
 		PulseIndex = 0;
@@ -151,12 +155,59 @@ void AMobaGCN_Sigil::StopLayers()
 			FX->DestroyComponent();
 		}
 	Particles.Reset();
+	if (IsValid(AnchorGuide))
+		AnchorGuide->DestroyComponent();
+	if (IsValid(AnchorCore))
+		AnchorCore->DestroyComponent();
+	AnchorGuide = nullptr;
+	AnchorCore = nullptr;
 	if (IsValid(Accent))
 		Accent->DestroyComponent();
 	Accent = nullptr;
 	Star = nullptr;
+	if (Carrier.IsValid())
+		if (auto* Track = Carrier->FindComponentByClass<UMobaStatusTimeline>())
+			Track->VisibilityChanged.RemoveAll(this);
 	Carrier.Reset();
 	ActiveStyle = {};
+}
+
+void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette, bool bVisible)
+{
+	if (!AnchorCore && bVisible)
+	{
+		AnchorCore = Palette->AddGlyph(*this, "AnchorCore", 4, {78, 176});
+		if (AnchorCore)
+			AnchorCore->SetRelativeLocation(FVector(0, 0, 78));
+	}
+	if (AnchorCore)
+		AnchorCore->SetVisibility(bVisible);
+
+	const auto* PC = GetWorld()->GetFirstPlayerController();
+	const auto* Hero = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
+	// The replicated pointer is owner-only. Seeing another player's beacon grants no guide.
+	if (!Hero || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !Palette->GuideMaterial ||
+	    !bVisible || !UMobaStatusTimeline::Visible(Hero) ||
+	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
+	{
+		if (AnchorGuide)
+			AnchorGuide->SetVisibility(false);
+		return;
+	}
+	if (!AnchorGuide)
+	{
+		AnchorGuide = NewObject<UDecalComponent>(this, NAME_None, RF_Transient);
+		AnchorGuide->SetupAttachment(GetRootComponent());
+		AnchorGuide->ComponentTags.Add("AnchorGuide");
+		AnchorGuide->DecalSize = FVector(96, 48, 72);
+		AnchorGuide->SetFadeScreenSize(.001f);
+		AnchorGuide->SetDecalMaterial(Palette->GuideMaterial);
+		AnchorGuide->RegisterComponent();
+	}
+	const auto Direction = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
+	const auto Ground = Hero->GetActorLocation() - FVector(0, 0, Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	AnchorGuide->SetWorldLocationAndRotation(Ground + Direction * 141, FRotator(-90, Direction.Rotation().Yaw, 0));
+	AnchorGuide->SetVisibility(true);
 }
 
 void AMobaGCN_Sigil::UpdateVisuals()
@@ -170,10 +221,9 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		ClearSigil();
 		return;
 	}
-	const auto* Bar = Unit && Unit->GetUnitTypeTag().MatchesTag(Unit_Structure)
-	                      ? Target->FindComponentByClass<UWidgetComponent>()
-	                      : nullptr;
-	const bool bVisible = !Target->IsHidden() && (!Bar || Bar->IsVisible());
+	const bool bVisible = UMobaStatusTimeline::Visible(Target);
+	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
+		UpdateAnchor(Target, Palette, bVisible);
 	Inner->SetVisibility(bVisible);
 	for (auto& FX : Particles)
 		if (IsValid(FX))
@@ -186,7 +236,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		if (Fall >= 1)
 		{
 			Lifted.Reset();
-			if (auto* Drop = Palette->Styles.Find(GameplayCue_Milady_Drop))
+			if (auto* Drop = Palette->Styles.Find(GameplayCue_Milady_Drop); bVisible && Drop)
 				if (auto* Burst =
 				        Palette->Emit(*this, Drop->BurstParticle ? Drop->BurstParticle.Get() : Drop->LoopParticle.Get(),
 				                      FVector(0, 0, -65), .6f))
@@ -258,7 +308,7 @@ void AMobaGCN_Sigil::ClearSigil()
 }
 bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueParameters&)
 {
-	if (Carrier.IsValid() && Target == Carrier.Get() && !Target->IsHidden() && Inner->IsVisible())
+	if (Carrier.IsValid() && Target == Carrier.Get() && UMobaStatusTimeline::Visible(Target) && Inner->IsVisible())
 	{
 		const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
 		const auto* Style = Palette ? Palette->Styles.Find(ActiveStyle) : nullptr;
@@ -449,6 +499,13 @@ static void MarkFate(AActor* Source, AActor* Target, TSubclassOf<UGameplayEffect
 	if (Spec.IsValid())
 		From->ApplyGameplayEffectSpecToTarget(*Spec.Data, To);
 }
+AMobaHainuoBolt::AMobaHainuoBolt()
+{
+	// M_StarCurrent is translucent. Keep Nanite for opaque assets, use the staff's
+	// fallback mesh for the flying spear and echo only.
+	Body->bDisallowNanite = true;
+}
+
 float AMobaHainuoBolt::ImpactDamage(AActor& Target, float Raw)
 {
 	if (!Volley)

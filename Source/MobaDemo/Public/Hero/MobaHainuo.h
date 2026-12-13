@@ -35,6 +35,9 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	int32 PulseIndex = 0;
 	void UpdateVisuals();
 	void StopLayers();
+	void UpdateAnchor(AActor* Target, const class UMobaCuePalette* Palette, bool bVisible);
+	UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> AnchorCore;
+	UPROPERTY(Transient) TObjectPtr<UDecalComponent> AnchorGuide;
 	TWeakObjectPtr<USkeletalMeshComponent> HiddenBody;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
@@ -106,6 +109,7 @@ class MOBADEMO_API AMobaHainuoBolt : public AMobaProjectileBase
 	virtual float ImpactDamage(AActor& Target, float Raw) override;
 
   public:
+	AMobaHainuoBolt();
 	struct FVolley
 	{
 		TMap<TWeakObjectPtr<AActor>, int32> Hits;

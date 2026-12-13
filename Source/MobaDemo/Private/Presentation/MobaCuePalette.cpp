@@ -1,5 +1,6 @@
 #include "Presentation/MobaCuePalette.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/MaterialBillboardComponent.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "Engine/StaticMesh.h"
@@ -73,4 +74,23 @@ UStaticMeshComponent* UMobaCuePalette::AddAccent(AActor& Owner, const FMobaCueSt
 	Ring->SetRelativeScale3D(FVector(Radius / FMath::Max(1., Style.AccentMesh->GetBounds().BoxExtent.GetMax())));
 	Ring->RegisterComponent();
 	return Ring;
+}
+
+UMaterialBillboardComponent* UMobaCuePalette::AddGlyph(AActor& Owner, FName Label, int32 Kind, FVector2D HalfSize) const
+{
+	if (!OverheadMaterial || Owner.GetNetMode() == NM_DedicatedServer || !Owner.GetRootComponent())
+		return nullptr;
+	auto* Plane = NewObject<UMaterialBillboardComponent>(&Owner, NAME_None, RF_Transient);
+	Plane->SetupAttachment(Owner.GetRootComponent());
+	Plane->SetCanEverAffectNavigation(false);
+	Plane->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Plane->SetCastShadow(false);
+	Plane->SetAbsolute(false, true, true);
+	Plane->ComponentTags.Add(Label);
+	auto* Ink = UMaterialInstanceDynamic::Create(OverheadMaterial, Plane);
+	Ink->SetScalarParameterValue(TEXT("GlyphKind"), Kind);
+	// MaterialBillboard maps BaseSizeX to camera up and BaseSizeY to camera right.
+	Plane->AddElement(Ink, nullptr, false, HalfSize.Y, HalfSize.X, nullptr);
+	Plane->RegisterComponent();
+	return Plane;
 }

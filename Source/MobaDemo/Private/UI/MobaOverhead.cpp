@@ -46,6 +46,19 @@ struct FStatusStyle
 	FLinearColor Color;
 };
 } // namespace
+void UMobaHealthBarWidget::CollapseOverhead()
+{
+	// A screen component can leave the Slate tree before the next countdown update.
+	// Its UUserWidget and children can survive until the unit becomes visible again.
+	ShowPart(StatusContainer, false);
+	ShowPart(MarkBadgeContainer, false);
+	ShowPart(EnergyContainer, false);
+	ShowPart(FormBadge, false);
+	ShowPart(EnhancedBadge, false);
+	ShowPart(FrenzyBadge, false);
+	ShowPart(LifeProgressBar, false);
+	SetRenderTranslation(FVector2D::ZeroVector);
+}
 void UMobaHealthBarWidget::OnStatusTag(FGameplayTag Tag, int32)
 {
 	if (Tag == State_Dead || UMobaStatusTimeline::Inspectable(Tag))
@@ -125,6 +138,9 @@ void UMobaHealthBarWidget::RefreshStatus()
 	const auto* Bomb = Active(State_Mark_MiladyUlt);
 	const auto* Fate = Active(State_Mark_Hainuo);
 	const auto* Mark = Bomb ? Bomb : Fate;
+	// Clear the elevated beacon above the turret crown and short non-hero bars.
+	const bool Raised = Alive && (Mark || Active(State_CrowdControl_Stun)) && !Unit->IsA<AMobaHeroCharacter>();
+	SetRenderTranslation(FVector2D(0, Raised ? (Unit->IsA<AMobaStructureBase>() ? -112 : -76) : 0));
 	ShowPart(MarkBadgeContainer, Visible && Mark);
 	if (Mark && MarkBadgeContainer)
 	{

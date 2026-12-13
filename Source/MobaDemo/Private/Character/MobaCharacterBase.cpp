@@ -81,6 +81,13 @@ void AMobaCharacterBase::RefreshBush(FGameplayTag Tag, int32 Count)
 
 void AMobaCharacterBase::BeginPlay()
 {
+	// Single-process PIE is not a dedicated executable. Remove the screen component
+	// before Super dispatches its BeginPlay and implicitly instantiates the widget.
+	if (GetNetMode() == NM_DedicatedServer && OverheadHealthBarComponent)
+	{
+		OverheadHealthBarComponent->DestroyComponent();
+		OverheadHealthBarComponent = nullptr;
+	}
 	Super::BeginPlay();
 
 	if (GetNetMode() == NM_DedicatedServer &&

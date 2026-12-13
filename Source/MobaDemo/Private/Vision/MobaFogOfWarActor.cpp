@@ -1,5 +1,6 @@
 #include "Vision/MobaFogOfWarActor.h"
 #include "Vision/MobaVision.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Combat/MobaCombatUnitInterface.h"
 #include "Framework/MobaPlayerState.h"
 #include "CanvasItem.h"
@@ -115,7 +116,17 @@ void AMobaFogOfWarActor::DrawVision(UCanvas *Canvas, int32 Width, int32 Height)
 			return FVector::DistSquared2D(S->GetOwner()->GetActorLocation(), Actor->GetActorLocation()) <=
 				   FMath::Square(S->VisionRadius);
 		});
-		if (auto *Bar = Actor->FindComponentByClass<UWidgetComponent>())
+		if (auto *Bar = Actor->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible() != bVisible)
+		{
 			Bar->SetVisibility(bVisible);
+			// Structure channels stay open under fog. Apply this visibility edge to all
+			// persistent layers now, independent of the next client animation timer.
+			if (auto *Track = Actor->FindComponentByClass<UMobaStatusTimeline>())
+			{
+				Track->Changed.Broadcast();
+				Track->UpdateGlyphs();
+				Track->VisibilityChanged.Broadcast();
+			}
+		}
 	}
 }

@@ -1,5 +1,10 @@
 #include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystemComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Presentation/MobaCuePalette.h"
+#include "Structure/MobaStructureBase.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
@@ -78,7 +83,13 @@ void UMobaStatusTimeline::Unbind()
 void UMobaStatusTimeline::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Unbind();
+	GetWorld()->GetTimerManager().ClearTimer(GlyphTimer);
+	for (auto& Pair : Glyphs)
+		if (IsValid(Pair.Value))
+			Pair.Value->DestroyComponent();
+	Glyphs.Reset();
 	Changed.Clear();
+	VisibilityChanged.Clear();
 	Super::EndPlay(Reason);
 }
 void UMobaStatusTimeline::TagChanged(FGameplayTag Tag, int32)
@@ -170,5 +181,73 @@ void UMobaStatusTimeline::Collect()
 void UMobaStatusTimeline::OnRep_Clocks()
 {
 	if (GetNetMode() != NM_DedicatedServer)
+	{
 		Changed.Broadcast();
+		UpdateGlyphs();
+	}
+}
+
+void UMobaStatusTimeline::HighlightEcho()
+{
+	if (GetNetMode() != NM_DedicatedServer)
+		EchoUntil = GetWorld()->GetTimeSeconds() + .09f;
+}
+
+void UMobaStatusTimeline::UpdateGlyphs()
+{
+	auto* Unit = GetOwner();
+	if (!IsValid(Unit) || GetNetMode() == NM_DedicatedServer)
+		return;
+	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
+	const float Time = Now();
+	const bool Show = Visible(Unit);
+	const auto* Capsule = Unit->FindComponentByClass<UCapsuleComponent>();
+	const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
+	const float Top = Unit->IsA<AMobaStructureBase>() && Bar ? Bar->GetRelativeLocation().Z + 35
+	                  : Capsule                              ? Capsule->GetScaledCapsuleHalfHeight()
+	                                                         : 90.f;
+	bool Running = false;
+	auto Draw = [&](FGameplayTag Tag, FName Label, int32 Kind, FVector2D HalfSize, float Height) {
+		const auto* Entry = Clock(Tag);
+		auto* Plane = Glyphs.FindRef(Tag).Get();
+		if (!Entry || (Entry->Span > 0 && Entry->End <= Time))
+		{
+			if (IsValid(Plane))
+				Plane->DestroyComponent();
+			Glyphs.Remove(Tag);
+			return;
+		}
+		Running = true;
+		if (!Show || !Palette)
+		{
+			if (IsValid(Plane))
+				Plane->SetVisibility(false);
+			return;
+		}
+		if (!IsValid(Plane))
+		{
+			Plane = Palette->AddGlyph(*Unit, Label, Kind, HalfSize);
+			if (!Plane)
+				return;
+			Glyphs.Add(Tag, Plane);
+		}
+		Plane->SetVisibility(true);
+		Plane->SetWorldLocation(Unit->GetActorLocation() + FVector(0, 0, Height));
+		if (auto* Ink = Cast<UMaterialInstanceDynamic>(Plane->GetMaterial(0)))
+		{
+			Ink->SetScalarParameterValue(TEXT("RadialProgress"), Entry->Fraction(Time));
+			Ink->SetScalarParameterValue(TEXT("Echo"),
+			                             Kind == 0 && EchoUntil > GetWorld()->GetTimeSeconds() ? 1.f : 0.f);
+		}
+	};
+	Draw(State_Mark_Hainuo, "FatePrism", 0, {54, 54}, Top + 58);
+	Draw(State_Mark_MiladyUlt, "MagneticBeacon", 1, {53, 53}, Top + 60);
+	Draw(State_CrowdControl_Stun, "StunStars", 2, {84, 46},
+	     Top + (Clock(State_Mark_MiladyUlt) || Clock(State_Mark_Hainuo) ? 5 : 54));
+	Draw(State_Ability_HainuoDomain, "DomainGuard", 3, {119, 136}, 0);
+	auto& Timers = GetWorld()->GetTimerManager();
+	if (!Running)
+		Timers.ClearTimer(GlyphTimer);
+	else if (!Timers.IsTimerActive(GlyphTimer))
+		Timers.SetTimer(GlyphTimer, this, &UMobaStatusTimeline::UpdateGlyphs, .033f, true);
 }

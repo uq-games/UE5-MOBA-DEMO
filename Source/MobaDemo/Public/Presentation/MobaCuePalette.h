@@ -38,6 +38,9 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	GENERATED_BODY()
 
   public:
+	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> OverheadMaterial;
+	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> GuideMaterial;
+	class UMaterialBillboardComponent* AddGlyph(AActor& Owner, FName Label, int32 Kind, FVector2D HalfSize) const;
 	UPROPERTY(EditAnywhere) TObjectPtr<UStaticMesh> BeamMesh;
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> ActionGlow;
 	UPROPERTY(EditAnywhere) TArray<TObjectPtr<class UAnimSequence>> CloneSwings;

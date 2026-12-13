@@ -52,8 +52,11 @@ class MOBADEMO_API UMobaStatusTimeline : public UActorComponent
 	}
 	DECLARE_MULTICAST_DELEGATE(FChanged);
 	FChanged Changed;
+	FChanged VisibilityChanged;
 	static bool Visible(const AActor* Actor);
 	static bool Inspectable(FGameplayTag Tag);
+	void HighlightEcho();
+	void UpdateGlyphs();
 
   private:
 	UPROPERTY(ReplicatedUsing = OnRep_Clocks) TArray<FMobaStatusClock> Clocks;
@@ -64,6 +67,9 @@ class MOBADEMO_API UMobaStatusTimeline : public UActorComponent
 	void TagChanged(FGameplayTag Tag, int32 Count);
 	void Added(UAbilitySystemComponent*, const FGameplayEffectSpec&, FActiveGameplayEffectHandle);
 	void Removed(const FActiveGameplayEffect&);
+	UPROPERTY(Transient) TMap<FGameplayTag, TObjectPtr<class UMaterialBillboardComponent>> Glyphs;
+	float EchoUntil = -1;
+	FTimerHandle GlyphTimer;
 	FTimerHandle Pending;
 	TWeakObjectPtr<UAbilitySystemComponent> Bound;
 	float FlightTime = 0;
