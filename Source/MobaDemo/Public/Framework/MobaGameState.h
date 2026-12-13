@@ -31,6 +31,7 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	UPROPERTY(EditDefaultsOnly, Category="Presentation") TObjectPtr<class UMobaCuePalette> CombatEffects;
 	UPROPERTY(EditDefaultsOnly,BlueprintReadOnly) TArray<TObjectPtr<class UMobaHeroDefinition>> HeroCatalog;
 	UPROPERTY(Replicated,BlueprintReadOnly) double HeroSelectEndTime=0;
 	const UMobaHeroDefinition* Hero(FName Id) const;

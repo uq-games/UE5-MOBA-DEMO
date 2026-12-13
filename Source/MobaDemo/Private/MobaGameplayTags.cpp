@@ -66,6 +66,8 @@ UE_DEFINE_GAMEPLAY_TAG(State_Mark_LiuEr, "State.Mark.LiuEr");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Shield, "GameplayCue.LiuEr.Shield");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Clone, "GameplayCue.LiuEr.Clone");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Slam, "GameplayCue.LiuEr.Slam");
+UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Rush, "GameplayCue.LiuEr.Rush");
+UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Sweep, "GameplayCue.Hainuo.Sweep");
 
 UE_DEFINE_GAMEPLAY_TAG(State_InBush, "State.InBush");
 UE_DEFINE_GAMEPLAY_TAG(State_Revealed, "State.Revealed");

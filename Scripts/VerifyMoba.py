@@ -261,6 +261,8 @@ if globals().get('selection'):
  exec((folder/'Test5A.py').read_text(encoding='utf8'))
 if globals().get('phase7'):
  exec((folder/'Test7.py').read_text(encoding='utf8'))
+ if globals().get('review_fx'):
+  exec((folder/'TestCombatFX.py').read_text(encoding='utf8'))
 if case=='vision':
  exec((folder/'Test4.py').read_text(encoding='utf8'))
 if case=='economy':

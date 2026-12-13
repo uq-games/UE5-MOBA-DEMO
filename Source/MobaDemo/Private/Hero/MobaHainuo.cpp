@@ -19,6 +19,9 @@
 #include "MobaGameplayTags.h"
 
 #include "Components/DecalComponent.h"
+#include "Presentation/MobaCuePalette.h"
+#include "Combat/MobaTeamAgentInterface.h"
+#include "Engine/GameInstance.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace MobaTags;
@@ -72,7 +75,42 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 			}
 		}
 	}
+	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
+	const auto* Style = Palette ? Palette->Styles.Find(Params.MatchedTagName) : nullptr;
+	if (Ribbon)
+	{
+		Ribbon->DestroyComponent();
+		Ribbon = nullptr;
+	}
+	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetRelativeScale3D(FVector::OneVector);
+	if (Style && Style->Ground)
+	{
+		// The range is fixed. The shader animates the countdown inside the footprint.
+		const auto* Pawn = Cast<ACharacter>(Target);
+		const float Z = Pawn ? -Pawn->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 0.f;
+		const auto* Game = GetWorld()->GetGameInstance();
+		const auto* Viewer = Game ? Game->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+		const AActor* Source = Params.GetEffectCauser();
+		if (!IsValid(Source) || !Source->Implements<UMobaTeamAgentInterface>())
+			Source = Target;
+		if (Params.MatchedTagName == GameplayCue_Milady_Drone && IsValid(Target->GetOwner()))
+			Source = Target->GetOwner();
+		const bool bEnemy = Viewer && IMobaTeamAgentInterface::AreHostile(Viewer->GetPawn(), Source);
+		const auto Tint = bEnemy ? FLinearColor::LerpUsingHSV(Style->Tint, FLinearColor(1.f,.065f,.02f), .76f) : Style->Tint;
+		Ribbon = Palette->AddRibbon(*this, *Style, Radius, Z, Tint, false);
+		OuterRing->SetVisibility(false);
+		Inner->DecalSize = FVector(240, Radius / .96f, Radius / .96f);
+		Inner->SetDecalMaterial(Style->Ground);
+		if (auto* Material = Inner->CreateDynamicMaterialInstance())
+		{
+			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Material->SetScalarParameterValue(TEXT("Born"), GetWorld()->GetTimeSeconds());
+			Material->SetScalarParameterValue(TEXT("Seconds"), CountdownSeconds > 0 ? CountdownSeconds : Style->Seconds);
+			Inner->SetVisibility(true);
+			return true;
+		}
+	}
 	if (CountdownSeconds > 0)
 	{
 		RingStart = GetWorld()->GetTimeSeconds();
@@ -111,16 +149,27 @@ void AMobaGCN_Sigil::RestoreMesh()
 }
 void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
 {
-	RestoreMesh();
-	GetWorldTimerManager().ClearTimer(RingTimer);
+	ClearSigil();
 	Super::EndPlay(Reason);
 }
-bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *, const FGameplayCueParameters &)
+bool AMobaGCN_Sigil::Recycle()
+{
+	ClearSigil();
+	return Super::Recycle();
+}
+void AMobaGCN_Sigil::ClearSigil()
 {
 	RestoreMesh();
+	if (IsValid(Ribbon))
+		Ribbon->DestroyComponent();
+	Ribbon = nullptr;
 	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetVisibility(false);
 	OuterRing->SetVisibility(false);
+}
+bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *, const FGameplayCueParameters &)
+{
+	ClearSigil();
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	return true;
 }
@@ -149,8 +198,12 @@ void AMobaHainuoAnchor::BeginPlay()
 {
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
-	if (HasAuthority() && BeaconEffect)
-		ASC->ApplyGameplayEffectToSelf(BeaconEffect.GetDefaultObject(), 1, ASC->MakeEffectContext());
+	UMobaCuePalette::DisplayActorCue(ASC, BeaconEffect.GetDefaultObject(), true);
+}
+void AMobaHainuoAnchor::EndPlay(const EEndPlayReason::Type Reason)
+{
+	UMobaCuePalette::DisplayActorCue(ASC, BeaconEffect.GetDefaultObject(), false);
+	Super::EndPlay(Reason);
 }
 bool AMobaHainuoAnchor::IsNetRelevantFor(const AActor *Viewer, const AActor *, const FVector &) const
 {
@@ -447,6 +500,8 @@ void UMobaGA_Hainuo::ResolveHit_Implementation(AActor *Source)
 	const float AP = Stats->GetAbilityPower();
 	if (Melee)
 	{
+		if (!Basic)
+			Impact(GameplayCue_Hainuo_Sweep, Hero->GetActorLocation(), 300.f);
 		int32 Marked = 0;
 		for (auto *Enemy : FindActorsInAimSphere(0, Basic ? 260 : 300))
 		{

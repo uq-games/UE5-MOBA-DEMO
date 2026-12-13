@@ -22,7 +22,7 @@ for f in sorted((root/'Source').rglob('*')):
             depth+=(code[i]=='{')-(code[i]=='}')
             i+=1
         calls.setdefault(fn[1],set()).update(re.findall(r'\b(\w+)\s*\(',code[fn.end():i]))
-if sys.argv[1]=='7':
+if sys.argv[1] in ('7','VFX'):
     # Match a reflected field to its declaring class, including headers with several UCLASS blocks.
     src=root/'Source'
     runtime='\n'.join(f.read_text(encoding='utf-8-sig') for f in src.rglob('*.cpp'))
@@ -49,7 +49,7 @@ def visit(name):
 for name in calls:
     if 'Tick' in name:visit(name)
 errors.extend('Tick -> '+name for name in visited&rpcs)
-report=(['Reflected UObject fields / DOREPLIFETIME registrations / replication includes'] if sys.argv[1]=='7' else [])+['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Project checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
+report=(['Reflected UObject fields / DOREPLIFETIME registrations / replication includes'] if sys.argv[1] in ('7','VFX') else [])+['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Project checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
 (out/'Audit.txt').write_text('\n'.join(report),encoding='utf8')
 print(*report,sep='\n')
 sys.exit(bool(errors))

@@ -5,6 +5,19 @@ root=Path(__file__).resolve().parents[1]
 phase=sys.argv[1]
 out=root/'Saved'/f'Phase{phase}_Verification'
 log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
+if phase=='VFX' and len(sys.argv)==2:
+    assembly=(out/'AssetAssembly.log').read_text(encoding='utf8',errors='replace')
+    assert 'FX READY 18 styles' in assembly
+    assert not re.search(r'Failed to compile Material .*CombatFX|LogBlueprint: Error|LogLinker: Warning:.*?/Game/Blueprints/',log)
+    assert not re.search(r'C4996|deprecated|error [A-Z]+\d+', (out/'EditorBuild.log').read_text(encoding='utf8',errors='replace'),re.I)
+    for name,minimum in dict(forms=24,vault=12,field=18,rush=33,tower7=12,home=10,planes=16,army=16).items():
+        case=log.rsplit('LogPython: CASE '+name+'\n',1)[-1].split('LogPython: CASE ')[0]
+        assert 'FX SEEN '+name in case and 'PASS FX no visuals on dedicated server' in case
+        assert 'PASS FX transient impacts retired' in case
+        sys.argv.append(name+'='+str(minimum+4))
+    photos=set(re.findall(r'Tracing Screenshot "(\w+)" taken',log))
+    assert {'Moba7Domain','Moba7Rewind','Moba7Clones','Moba7Signal'}<=photos
+    sys.argv.extend(name+'.png' for name in sorted(photos))
 if phase=='7' and len(sys.argv)==2:
     assembly=(out/'AssetAssembly.log').read_text(encoding='utf8',errors='replace')
     assert 'ASSEMBLY COMPLETE HeroCatalog=3' in assembly

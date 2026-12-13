@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
 #include "MobaSkillImpact.generated.h"
 
 class UDecalComponent;
@@ -16,7 +17,7 @@ class MOBADEMO_API AMobaSkillImpact : public AActor
 
 public:
 	AMobaSkillImpact();
-	void PlayImpact(float Radius, bool bHostile);
+	void PlayImpact(float Radius, bool bHostile, FGameplayTag Cue);
 
 protected:
 	virtual void Tick(float DeltaSeconds) override;

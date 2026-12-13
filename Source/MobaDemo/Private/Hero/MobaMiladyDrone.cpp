@@ -1,4 +1,5 @@
 #include "Hero/MobaMilady.h"
+#include "Presentation/MobaCuePalette.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -31,8 +32,7 @@ void AMobaMiladyDroneActor::BeginPlay()
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
 	SetActorTickEnabled(HasAuthority());
-	if (HasAuthority() && FlightEffect)
-		ASC->ApplyGameplayEffectToSelf(FlightEffect.GetDefaultObject(), 1, ASC->MakeEffectContext());
+	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), true);
 }
 void AMobaMiladyDroneActor::Launch(float Range, bool bChild, float Power)
 {
@@ -143,6 +143,7 @@ void AMobaMiladyDroneActor::Split()
 }
 void AMobaMiladyDroneActor::EndPlay(const EEndPlayReason::Type Reason)
 {
+	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), false);
 	GetWorldTimerManager().ClearTimer(PulseTimer);
 	if (HasAuthority() && !bFragment)
 		if (auto *Hero = Cast<AMobaMilady>(GetOwner()))

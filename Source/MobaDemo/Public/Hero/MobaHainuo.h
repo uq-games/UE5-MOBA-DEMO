@@ -22,6 +22,9 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	TWeakObjectPtr<class USkeletalMeshComponent> Lifted;
 	FVector OriginalLocation = FVector::ZeroVector;
 	void RestoreMesh();
+	void ClearSigil();
+	virtual bool Recycle() override;
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Ribbon;
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Phantoms;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
@@ -51,6 +54,7 @@ class MOBADEMO_API AMobaHainuoAnchor : public AActor, public IMobaTeamAgentInter
 
   protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UAbilitySystemComponent> ASC;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UMobaVisionComponent> Sight;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> BeaconEffect;

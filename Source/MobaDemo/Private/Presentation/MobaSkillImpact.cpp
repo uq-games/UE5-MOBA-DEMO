@@ -1,4 +1,6 @@
 #include "Presentation/MobaSkillImpact.h"
+#include "Presentation/MobaCuePalette.h"
+#include "MobaGameplayTags.h"
 #include "Components/DecalComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
@@ -26,7 +28,7 @@ AMobaSkillImpact::AMobaSkillImpact()
 	ImpactParticles->SetAutoActivate(false);
 }
 
-void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile)
+void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue)
 {
 	const UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer || !FMath::IsFinite(Radius) || Radius <= 0.0f)
@@ -36,16 +38,31 @@ void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile)
 	}
 
 	ImpactElapsed = 0.0f;
-	if (RingMaterial)
+	const auto* Palette = UMobaCuePalette::ForWorld(World);
+	const auto* Style = Palette ? Palette->Styles.Find(Cue) : nullptr;
+	const bool bStyled = Style && Style->Ground;
+	const auto Tint = bHostile ? HostileTint : (bStyled ? Style->Tint : FriendlyTint);
+	if (bStyled)
 	{
-		ImpactRing->SetDecalMaterial(RingMaterial);
+		RingDuration = FMath::Max(Style->Seconds, .05f);
+		ImpactLifeSpan = FMath::Max(ImpactLifeSpan, RingDuration + .05f);
+		ImpactRing->SetDecalMaterial(Style->Ground);
+		Palette->AddRibbon(*this, *Style, Radius, 0.f, Tint, true);
 	}
+	else if (RingMaterial)
+		ImpactRing->SetDecalMaterial(RingMaterial);
 	DynamicRingMaterial = ImpactRing->CreateDynamicMaterialInstance();
 	if (DynamicRingMaterial)
 	{
-		const double HalfExtent = Radius / FMath::Max(OuterRadiusFraction, 0.01f);
+		const double HalfExtent = Radius / (bStyled ? .96f : FMath::Max(OuterRadiusFraction, 0.01f));
 		ImpactRing->DecalSize = FVector(DecalDepth, HalfExtent, HalfExtent);
-		DynamicRingMaterial->SetVectorParameterValue(TintParameter, bHostile ? HostileTint : FriendlyTint);
+		if (bStyled && Cue == MobaTags::GameplayCue_LiuEr_Rush)
+		{
+			// Decal local Z projects along the dash. Include the 150 cm capsule end caps.
+			ImpactRing->DecalSize = FVector(DecalDepth, 150.f / .96f, (Radius + 150.f) / .96f);
+			DynamicRingMaterial->SetScalarParameterValue(TEXT("Aspect"), (Radius + 150.f) / 150.f);
+		}
+		DynamicRingMaterial->SetVectorParameterValue(TintParameter, Tint);
 		DynamicRingMaterial->SetScalarParameterValue(StrengthParameter, 1.0f);
 		ImpactRing->SetVisibility(true);
 		ImpactRing->MarkRenderStateDirty();

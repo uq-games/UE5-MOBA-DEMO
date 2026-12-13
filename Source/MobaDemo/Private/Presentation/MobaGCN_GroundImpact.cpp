@@ -1,5 +1,7 @@
 #include "Presentation/MobaGCN_GroundImpact.h"
 #include "Combat/MobaTeamAgentInterface.h"
+#include "Structure/MobaStructureBase.h"
+#include "Components/WidgetComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -29,12 +31,19 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	const AActor* Instigator = Parameters.GetInstigator();
 	const AActor* Source = IsValid(Instigator) && Instigator->Implements<UMobaTeamAgentInterface>() ? Instigator : Target;
 	const bool bHostile = LocalViewer && IMobaTeamAgentInterface::AreHostile(LocalViewer->GetPawn(), Source);
+	// Structures remain network relevant under fog. Don't disclose a hidden tower rewind.
+	if (bHostile && Target->IsA<AMobaStructureBase>())
+	{
+		const auto* Bar = Target->FindComponentByClass<UWidgetComponent>();
+		if (Bar && !Bar->IsVisible())
+			return false;
+	}
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
 	if (AMobaSkillImpact* Impact = World->SpawnActor<AMobaSkillImpact>(ImpactActorClass,
-		Ground.ImpactPoint + FVector(0.0, 0.0, GroundZOffset), FRotator::ZeroRotator, Spawn))
+		Ground.ImpactPoint + FVector(0.0, 0.0, GroundZOffset), FRotator(0, Parameters.Normal.Rotation().Yaw, 0), Spawn))
 	{
-		Impact->PlayImpact(Parameters.RawMagnitude, bHostile);
+		Impact->PlayImpact(Parameters.RawMagnitude, bHostile, Parameters.MatchedTagName);
 		return true;
 	}
 	return false;

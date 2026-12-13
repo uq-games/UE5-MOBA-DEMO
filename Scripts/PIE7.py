@@ -24,7 +24,7 @@ def dispatch(_):
     if stamp==env.get('pending',{}).get(case):return
     env.update(stamp=stamp,running=True)
     u.log('CASE '+case)
-    try:exec(compile(p.read_text(encoding='utf8'),str(p),'exec'),dict(phase7=True,stage='6',selection=True,fog=True,folder=folder,case=case,completion=complete))
+    try:exec(compile(p.read_text(encoding='utf8'),str(p),'exec'),dict(phase7=True,review_fx=globals().get('review_fx',False),stage='6',selection=True,fog=True,folder=folder,case=case,completion=complete))
     except Exception:
         u.log_error(traceback.format_exc())
         complete(True)

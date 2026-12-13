@@ -334,6 +334,13 @@ void UMobaGA_LiuEr::FinishRush(AMobaLiuErCharacter &Hero)
 	const auto Start = Hero.GetActorLocation();
 	SafeDash(Hero, Reach, Heading);
 	Hero.ConsumeEnergy(30 * Tier);
+	const FVector Path = Hero.GetActorLocation() + Heading * 100 - Start;
+	auto* ASC = Hero.GetAbilitySystemComponent();
+	FGameplayCueParameters Trail(ASC->MakeEffectContext());
+	Trail.Location = Start + Path * .5;
+	Trail.Normal = Path.GetSafeNormal2D();
+	Trail.RawMagnitude = FMath::Max(1.f, float(Path.Size2D() * .5));
+	ASC->ExecuteGameplayCue(GameplayCue_LiuEr_Rush, Trail);
 	for (auto *Target : Candidates)
 	{
 		if (!CanHit(&Hero, Target))

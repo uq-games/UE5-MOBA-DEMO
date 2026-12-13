@@ -57,7 +57,10 @@ bool AMobaTurretActor::RewindTower()
 	for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
 		if (It->GetMobaTeamTag_Implementation() == TeamTag)
 			It->RefreshProtectionState();
-	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Hainuo_TurretRewind);
+	FGameplayCueParameters Rewind(ASC->MakeEffectContext());
+	Rewind.Location = GetActorLocation();
+	Rewind.RawMagnitude = 255.f;
+	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Hainuo_TurretRewind, Rewind);
 	return true;
 }
 void AMobaTurretActor::EndPlay(const EEndPlayReason::Type Reason)
