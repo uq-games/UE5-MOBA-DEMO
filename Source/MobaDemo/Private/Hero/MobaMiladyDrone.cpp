@@ -19,6 +19,7 @@ void AMobaMiladyDroneActor::OnRep_Scan()
 	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5));
 }
 
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Vision/MobaVision.h"
 
@@ -50,6 +51,10 @@ void AMobaMiladyDroneActor::BeginPlay()
 }
 void AMobaMiladyDroneActor::Launch(float Range, bool bChild, float Power)
 {
+	FlightForward = GetActorForwardVector().GetSafeNormal2D();
+	if (FlightForward.IsNearlyZero())
+		FlightForward = FVector::ForwardVector;
+	FlightRight = FVector::CrossProduct(FVector::UpVector, FlightForward).GetSafeNormal2D();
 	Remaining = Range;
 	bFragment = bChild;
 	Speed = bChild ? 830 : 650;
@@ -69,10 +74,19 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 		Destroy();
 		return;
 	}
-	float Step = FMath::Min(Remaining, Speed * Delta);
-	SetActorLocation(GetActorLocation() + GetActorForwardVector() * Step);
+	const float Step = FMath::Min(Remaining, Speed * Delta);
+	FVector MoveDelta = FlightForward * Step;
+	if (bFragment && LateralSign != 0.f && LateralOffset < LateralTarget)
+	{
+		const float SideStep = FMath::Min(LateralTarget - LateralOffset, LateralSpeed * Delta);
+		LateralOffset += SideStep;
+		MoveDelta += FlightRight * (LateralSign * SideStep);
+	}
+	SetActorLocation(GetActorLocation() + MoveDelta);
+	if (!MoveDelta.IsNearlyZero())
+		SetActorRotation(MoveDelta.GetSafeNormal2D().Rotation());
 	Remaining -= Step;
-	if (Remaining <= 0)
+	if (Remaining <= 0.f)
 		Destroy();
 }
 void AMobaMiladyDroneActor::Pulse()
@@ -85,77 +99,98 @@ void AMobaMiladyDroneActor::Pulse()
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	const FVector Point = GetActorLocation() - FVector(0, 0, 130);
 	GetWorld()->OverlapMultiByObjectType(Hits, Point, FQuat::Identity, Objects, FCollisionShape::MakeSphere(160));
-	++PulseIndex;
-	TSet<AActor*> Once;
+	TArray<AActor*> Targets;
 	AActor* Best = nullptr;
 	for (const auto& Hit : Hits)
 	{
 		auto* Enemy = Hit.GetActor();
-		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Once.Contains(Enemy) ||
+		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Targets.Contains(Enemy) ||
 		    !UMobaVisionSubsystem::CanSee(Hero, Enemy))
 			continue;
-		Once.Add(Enemy);
-		if (!bFragment)
-		{
-			if (!Best || Enemy->IsA<AMobaHeroCharacter>() ||
-			    (!Best->IsA<AMobaHeroCharacter>() && FVector::DistSquared(Point, Enemy->GetActorLocation()) <
-			                                             FVector::DistSquared(Point, Best->GetActorLocation())))
-				Best = Enemy;
-			continue;
-		}
-		if (!Hero->DamageEnemy(Enemy, Damage) || !Contacts)
-			continue;
-		auto& Contact = Contacts->FindOrAdd(Enemy);
-		if (Contact.Pulse != PulseIndex)
-			Contact = {PulseIndex, 0};
-		Contact.Mask |= FragmentBit;
-		if (Contact.Mask == 3 && Slow && UMobaGameplayAbility::CanApplyCrowdControl(Enemy))
-		{
-			auto* Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
-			Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaTags::State_Debuff_MiladySlow));
-			Target->ApplyGameplayEffectToSelf(Slow.GetDefaultObject(), 1,
-			                                  Hero->GetAbilitySystemComponent()->MakeEffectContext());
-		}
+		Targets.Add(Enemy);
+		if (!Best || Enemy->IsA<AMobaHeroCharacter>() ||
+		    (!Best->IsA<AMobaHeroCharacter>() && FVector::DistSquared(Point, Enemy->GetActorLocation()) <
+		                                             FVector::DistSquared(Point, Best->GetActorLocation())))
+			Best = Enemy;
 	}
 	++Scan.Serial;
 	Scan.Point = Best ? Best->GetActorLocation() : Point - FVector(0, 0, 80);
 	if (GetNetMode() != NM_DedicatedServer)
 		OnRep_Scan();
 	ForceNetUpdate();
+	if (bFragment)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		for (AActor* Enemy : Targets)
+		{
+			if (!Hero->DamageEnemy(Enemy, Damage) || !Contacts)
+				continue;
+			auto& Contact = Contacts->FindOrAdd(Enemy);
+			if (Now - Contact.LastTime > 0.15)
+				Contact = {Now, 0};
+			Contact.LastTime = Now;
+			Contact.Mask |= FragmentBit;
+			if (Contact.Mask == 3 && Slow && UMobaGameplayAbility::CanApplyCrowdControl(Enemy))
+			{
+				auto* Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
+				Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaTags::State_Debuff_MiladySlow));
+				Target->ApplyGameplayEffectToSelf(Slow.GetDefaultObject(), 1,
+				                                  Hero->GetAbilitySystemComponent()->MakeEffectContext());
+			}
+		}
+		return;
+	}
 	if (!Best)
 		return;
 	if (StrafeHitCount == 2)
 	{
 		float Power = 140 + .14f * Hero->GetAttributeSet()->GetAbilityPower();
-		if (auto* Shot = AMobaProjectileBase::Launch(*Hero, Missile, GetActorLocation(), GetActorForwardVector(), Best,
+		if (auto* Shot = AMobaProjectileBase::Launch(*Hero, Missile, GetActorLocation(), FlightForward, Best,
 		                                             Hero->DamageEffect, Power))
 		{
 			Shot->SetMagic();
 			StrafeHitCount = 0;
 		}
 	}
-	else if (Hero->DamageEnemy(Best, Damage))
-		++StrafeHitCount;
+	else
+	{
+		bool bDamagedAny = false;
+		for (AActor* Enemy : Targets)
+		{
+			if (Hero->DamageEnemy(Enemy, Damage))
+				bDamagedAny = true;
+		}
+		if (bDamagedAny)
+			++StrafeHitCount;
+	}
 }
 void AMobaMiladyDroneActor::Split()
 {
 	if (!HasAuthority() || bFragment || Remaining < 10)
 		return;
 	auto SharedContacts = MakeShared<FContacts>();
-	for (float Yaw : {-18.f, 18.f})
+	const FVector BaseForward = FlightForward.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : FlightForward;
+	const FVector BaseRight = FVector::CrossProduct(FVector::UpVector, BaseForward).GetSafeNormal2D();
+	for (float Sign : {-1.f, 1.f})
 	{
 		FActorSpawnParameters Params;
 		Params.Owner = GetOwner();
 		Params.Instigator = GetInstigator();
-		auto* Part = GetWorld()->SpawnActor<AMobaMiladyDroneActor>(GetClass(), GetActorLocation(),
-		                                                           GetActorRotation() + FRotator(0, Yaw, 0), Params);
+		const FRotator InitialRot = (BaseForward + BaseRight * (Sign * 0.55f)).Rotation();
+		auto* Part = GetWorld()->SpawnActor<AMobaMiladyDroneActor>(GetClass(), GetActorLocation(), InitialRot, Params);
 		if (!Part)
 			continue;
 		auto* Hero = CastChecked<AMobaMilady>(GetOwner());
 		const int32 Rank = UMobaGameplayAbility::GetSkillRankForHeroLevel(
 		    UMobaGameplayAbility::HeroLevel(Hero->GetAbilitySystemComponent()), false);
-		Part->FragmentBit = Yaw < 0 ? 1 : 2;
+		Part->FragmentBit = Sign < 0.f ? 1 : 2;
 		Part->Launch(Remaining, true, 80 + 12 * (Rank - 1) + .06f * Hero->GetAttributeSet()->GetAbilityPower());
+		Part->FlightForward = BaseForward;
+		Part->FlightRight = BaseRight;
+		Part->LateralSign = Sign;
+		Part->LateralOffset = 0.f;
+		Part->LateralTarget = 92.f;
+		Part->LateralSpeed = 520.f;
 		Part->Contacts = SharedContacts;
 	}
 	Destroy();

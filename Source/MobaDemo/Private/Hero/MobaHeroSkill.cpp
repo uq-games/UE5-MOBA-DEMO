@@ -431,7 +431,7 @@ void UMobaGA_LiuEr::FinishRush(AMobaLiuErCharacter& Hero, FVector Start)
 					Unit->LaunchCharacter(Heading * 385 + FVector(0, 0, 320), true, true);
 				}
 				else
-					Unit->SetActorLocation(Unit->GetActorLocation() + Heading * 145, true);
+					Unit->LaunchCharacter(Heading * 420.f + FVector(0.f, 0.f, 80.f), true, true);
 			}
 	}
 }

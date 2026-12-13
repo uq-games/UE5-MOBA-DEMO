@@ -196,15 +196,11 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (Accent)
 	{
 		Accent->SetVisibility(bVisible);
-		auto* Mage = Cast<AMobaHainuo>(Target->GetOwner());
-		const bool Close = Mage && Mage->GetAbilitySystemComponent() &&
-		                   Mage->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Form_Ranged) &&
-		                   FVector::Dist2D(Mage->GetActorLocation(), Target->GetActorLocation()) < 120;
-		Accent->SetRelativeRotation(FRotator(Close ? 0 : 68, Age * 32, 0));
-		Accent->SetRelativeScale3D(AccentSize * (Close ? .45f : 1.f));
-		Accent->SetRelativeLocation(Close ? FVector(0, 0, -78) : AccentOffset);
+		Accent->SetRelativeRotation(FRotator(68, Age * 32, 0));
+		Accent->SetRelativeScale3D(AccentSize);
+		Accent->SetRelativeLocation(AccentOffset);
 		if (Star)
-			Star->SetScalarParameterValue("Opacity", Close ? .30f : 1.f);
+			Star->SetScalarParameterValue("Opacity", 1.f);
 	}
 	if (!bVisible || Style->RepeatInterval <= 0 || Age < NextPulse || Particles.IsEmpty())
 		return;
@@ -331,8 +327,6 @@ void AMobaHainuo::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 	ChangeForm(false);
-	Record();
-	GetWorldTimerManager().SetTimer(RecordTimer, this, &AMobaHainuo::Record, .5f, true);
 }
 void AMobaHainuo::ChangeForm(bool bClose, bool bDash, TSubclassOf<UGameplayEffect> Reduced,
                              TSubclassOf<UGameplayEffect> Full)
@@ -344,7 +338,21 @@ void AMobaHainuo::ChangeForm(bool bClose, bool bDash, TSubclassOf<UGameplayEffec
 	const bool Same = ASC->HasMatchingGameplayTag(bClose ? State_Form_Melee : State_Form_Ranged);
 	if (Same && !bDash)
 		return;
-	const auto* Effect = (bClose ? (Same ? Reduced : (Full ? Full : Melee)) : Ranged).GetDefaultObject();
+	if (Same && bDash)
+	{
+		if (bClose && Stats->GetHealth() > 0.f)
+		{
+			float HealAmount = 100.f;
+			if (const auto* ReducedGE = Reduced.GetDefaultObject(); ReducedGE && !ReducedGE->Modifiers.IsEmpty())
+			{
+				ReducedGE->Modifiers[0].ModifierMagnitude.GetStaticMagnitudeIfPossible(1.f, HealAmount);
+			}
+			UMobaRecoveryEffect::Restore(ASC, UMobaRecoveryEffect::StaticClass(), FMath::Max(0.f, HealAmount), 0.f);
+			ForceNetUpdate();
+		}
+		return;
+	}
+	const auto* Effect = (bClose ? (Full ? Full : Melee) : Ranged).GetDefaultObject();
 	if (!Effect)
 		return;
 	const float Before = Stats->GetHealth();
@@ -375,7 +383,6 @@ void AMobaHainuo::HandleDeath(AActor* Killer)
 }
 void AMobaHainuo::EndPlay(const EEndPlayReason::Type Reason)
 {
-	GetWorldTimerManager().ClearTimer(RecordTimer);
 	if (HasAuthority())
 	{
 		ClearAnchor();
@@ -393,18 +400,11 @@ void AMobaHainuo::Record()
 {
 	auto* ASC = GetAbilitySystemComponent();
 	if (!HasAuthority() || !ASC || !AnchorClass || !GetAttributeSet() || !IsTargetableForCombat() ||
-	    !ASC->HasMatchingGameplayTag(State_Form_Ranged) || GetCharacterMovement()->IsFalling())
+	    !ASC->HasMatchingGameplayTag(State_Form_Ranged))
 		return;
 	if (MovingBySkill() || ASC->HasMatchingGameplayTag(State_Ability_HainuoDomain))
 		return;
-	if (IsValid(Anchor))
-	{
-		Anchor->RecordedLocation = GetActorLocation();
-		Anchor->SetActorLocation(GetActorLocation());
-		Anchor->RecordedTimestamp = GetWorld()->GetTimeSeconds();
-		Anchor->ForceNetUpdate();
-		return;
-	}
+	ClearAnchor();
 	const FTransform Spot(FRotator::ZeroRotator, GetActorLocation());
 	Anchor = GetWorld()->SpawnActorDeferred<AMobaHainuoAnchor>(AnchorClass, Spot, this, this,
 	                                                           ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -548,19 +548,13 @@ void UMobaGA_Hainuo::ResolveDomain()
 	{
 		const FVector Origin = Hero->GetActorLocation();
 		Impact(GameplayCue_Hainuo_Shock, Origin, 420);
-		int32 Marked = 0;
 		for (auto* Target : FindActorsInAimSphere(0, 420))
 		{
 			if (!CanHit(Hero, Target))
 				continue;
-			auto* To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
-			if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo))
-				++Marked;
 			if (ApplyTaggedDamage(Target, CalculateSkillDamage() + 60 * (Rank() - 1), false, false, true))
 				MarkFate(Hero, Target, MarkEffect);
 		}
-		CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent())
-		    ->ModifyCooldownByTag(Cooldown_Skill_Q, -.2f * FMath::Min(5, Marked));
 		Stage(0);
 		Hero->Rewind();
 		for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
@@ -602,7 +596,6 @@ void UMobaGA_Hainuo::ResolveHit_Implementation(AActor* Source)
 		{
 			Consume(*ASC, State_Buff_HainuoHaste);
 			Status(Hero, Melee ? Haste : HalfHaste);
-			Hero->Record();
 		}
 		return;
 	}

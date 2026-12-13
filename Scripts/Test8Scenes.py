@@ -162,6 +162,8 @@ def tower8(server,clients,pcs):
     t=pos(tower)
     goto(x,t.x+235,t.y)
     zoom(b,1640)
+    yield from cast(b,'W',around(x,-450,0),.55)
+    goto(x,t.x+235,t.y)
     yield 5.7
     dmg(z,tower,99999)
     yield .45

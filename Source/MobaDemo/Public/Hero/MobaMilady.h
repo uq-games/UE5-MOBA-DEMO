@@ -92,17 +92,23 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 	void Pulse();
 	struct FContact
 	{
-		int32 Pulse = 0;
+		double LastTime = -10.0;
 		uint8 Mask = 0;
 	};
 	using FContacts = TMap<TWeakObjectPtr<AActor>, FContact>;
-	int32 PulseIndex = 0, StrafeHitCount = 0;
+	int32 StrafeHitCount = 0;
 	uint8 FragmentBit = 0;
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<AMobaProjectileBase> Missile;
 	TSharedPtr<FContacts> Contacts;
 	bool bFragment = false;
 	float Remaining = 1040, Speed = 650, Damage = 0;
+	FVector FlightForward = FVector::ForwardVector;
+	FVector FlightRight = FVector::RightVector;
+	float LateralSign = 0.f;
+	float LateralOffset = 0.f;
+	float LateralTarget = 92.f;
+	float LateralSpeed = 520.f;
 	FTimerHandle PulseTimer;
 };
 
@@ -141,6 +147,8 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	void MatchChanged();
 	void Cleanup();
 	TWeakObjectPtr<AMobaMiladyDroneActor> MainDrone;
+	bool bPendingSplit = false;
+	FTimerHandle PendingSplitTimer;
 	TWeakObjectPtr<AActor> Marked;
 	FActiveGameplayEffectHandle MarkHandle;
 	FTimerHandle MarkTimer;

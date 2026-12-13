@@ -202,6 +202,7 @@ def forms(server,clients,pcs):
  mark='State.Mark.Hainuo'
  slow='State.Debuff.HainuoSlow'
  yield .66
+ check('no initial anchor before ranged W',not x.get_editor_property('anchor'))
  origin=pos(x)
  qa(x,'Health',240)
  yield from cast(b,'W',z,.75)
@@ -209,7 +210,7 @@ def forms(server,clients,pcs):
  check('melee, persistent last ranged anchor',form(x,True) and (pos(x.get_editor_property('anchor'))-origin).length()<20,str(origin))
  yield from clear(x,'W')
  yield from cast(b,'W',z,.76)
- values('repeat melee W half HP',[attr(x,'MaxHealth'),hp(x)],[700,540])
+ values('repeat melee W half HP',[attr(x,'MaxHealth'),hp(x)],[800,540])
  goto(x,-90,1000)
  goto(z,-260,1000)
  yield .35
@@ -224,7 +225,7 @@ def forms(server,clients,pcs):
   yield from clear(x,'Q')
   qa(x,'Health',health)
   yield from cast(b,'Q',z,.9)
-  values('marked heal at health '+str(health),[hp(x)-health],[52*(2-health/700)])
+  values('marked heal at health '+str(health),[hp(x)-health],[52*(2-health/800)])
  check('anchor survives >8 seconds in melee',form(x,True) and x.get_editor_property('anchor') and (pos(x.get_editor_property('anchor'))-origin).length()<20)
  goto(x,120,1000)
  goto(z,-40,1000)
@@ -251,7 +252,10 @@ def forms(server,clients,pcs):
  goto(z,1400,480)
  goto(x,-350,510)
  yield from clear(x,'W')
+ ranged_start=pos(x)
  yield from cast(b,'W',around(x,400,0),.7)
+ anchor=x.get_editor_property('anchor')
+ check('ranged W fixes anchor at start point',anchor and (pos(anchor)-ranged_start).length()<30 and dist(x,anchor)>250,(str(pos(x)),str(ranged_start)))
  values('same ranged W half haste',[attr(x,'MoveSpeed')],[445*1.2])
  yield 1.75
  values('haste expired',[attr(x,'MoveSpeed')],[445])
@@ -261,13 +265,19 @@ def tower7(server,clients,pcs):
  tower,core=structs(server,T,'Blue'),structs(server,N,'Blue')
  t=pos(tower)
  goto(x,t.x+245,t.y)
+ yield from cast(b,'W',around(x,-450,0),.55)
+ goto(x,t.x+245,t.y)
  yield 5.65
  full=hp(tower)
  dmg(z,tower,700)
  check('first tower wounded',0<hp(tower)<full)
  yield from cast(b,'E',tower,1.97)
  check('tower restored 5s snapshot',all(hp(structs(w,T,'Blue'))==full for w in [server,b,r]),hp(tower))
- yield 5.6
+ goto(x,t.x+245,t.y)
+ yield from clear(x,'W')
+ yield from cast(b,'W',around(x,-450,0),.55)
+ goto(x,t.x+245,t.y)
+ yield 5.15
  yield from clear(x,'E')
  dmg(z,tower,99999)
  yield .38
@@ -281,6 +291,9 @@ def tower7(server,clients,pcs):
  goto(z,t.x+480,t.y+290)
  yield .62
  check('tower resumes scanning',tower.get_locked_target()==z,str(tower.get_locked_target()))
+ goto(x,pos(core).x+290,pos(core).y)
+ yield from clear(x,'W')
+ yield from cast(b,'W',around(x,-450,0),.55)
  goto(x,pos(core).x+290,pos(core).y)
  yield from clear(x,'E')
  yield from cast(b,'E',core,1.96)
@@ -312,6 +325,14 @@ def planes(server,clients,pcs):
   check('only both apply 50 percent slow '+str(both),tagged(z,'State.Debuff.MiladySlow')==both and near(attr(z,'MoveSpeed'),222.5 if both else 445),attr(z,'MoveSpeed'))
   yield 1.95
   check('slow expires '+str(both),not tagged(z,'State.Debuff.MiladySlow'))
+ goto(x,-410,505)
+ goto(z,160,505)
+ yield from clear(x,'Q')
+ events(z,True)
+ yield from cast(b,'Q',around(x,850,0),.06)
+ yield from cast(b,'Q',around(x,850,0),.30)
+ check('rapid Q-Q double-tap splits drone',len(drones(server))==2,len(drones(server)))
+ yield 1.4
 def army(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,310)
  yield .61

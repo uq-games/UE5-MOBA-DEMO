@@ -1,4 +1,5 @@
 #include "Hero/MobaMilady.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystem/MobaSummonManagerComponent.h"
@@ -51,6 +52,9 @@ void AMobaMilady::Cleanup()
 {
 	if (!HasAuthority())
 		return;
+	bPendingSplit = false;
+	if (auto* World = GetWorld())
+		World->GetTimerManager().ClearTimer(PendingSplitTimer);
 	ClearMark();
 	Charges->Stop();
 	if (MainDrone.IsValid())
@@ -67,8 +71,14 @@ void AMobaMilady::EndPlay(const EEndPlayReason::Type Reason)
 }
 void AMobaMilady::HandleDeath(AActor *Killer)
 {
-	if (HasAuthority() && MainDrone.IsValid())
-		MainDrone->Destroy();
+	if (HasAuthority())
+	{
+		bPendingSplit = false;
+		if (auto *World = GetWorld())
+			World->GetTimerManager().ClearTimer(PendingSplitTimer);
+		if (MainDrone.IsValid())
+			MainDrone->Destroy();
+	}
 	Super::HandleDeath(Killer);
 }
 void AMobaMilady::Fly(FVector Direction, float Power)
@@ -85,16 +95,39 @@ void AMobaMilady::Fly(FVector Direction, float Power)
 		MainDrone->Launch(1040, false, Power);
 		GetAbilitySystemComponent()->AddLooseGameplayTag(State_Ability_MiladyQActive, 1,
 														 EGameplayTagReplicationState::TagOnly);
+		if (bPendingSplit)
+		{
+			bPendingSplit = false;
+			TWeakObjectPtr<AMobaMilady> WeakHero(this);
+			GetWorldTimerManager().SetTimer(
+			    PendingSplitTimer,
+			    FTimerDelegate::CreateWeakLambda(this, [WeakHero]() {
+				    if (auto *Hero = WeakHero.Get();
+				        Hero && Hero->HasAuthority() && Hero->MainDrone.IsValid() && Hero->IsTargetableForCombat() &&
+				        !Hero->IsHardMovementBlocked())
+				    {
+					    Hero->MainDrone->Split();
+				    }
+			    }),
+			    0.08f, false);
+		}
 	}
 }
 void AMobaMilady::Server_SplitDrone_Implementation()
 {
 	auto *PS = GetPlayerState<AMobaPlayerState>();
-	auto *ASC = GetAbilitySystemComponent();
-	if (HasAuthority() && PS && PS->GetPawn() == this && ASC && IsTargetableForCombat() && !IsHardMovementBlocked() &&
-		MainDrone.IsValid() && MainDrone->GetOwner() == this &&
-		ASC->HasMatchingGameplayTag(State_Ability_MiladyQActive))
+	auto *ASC = Cast<UMobaAbilitySystemComponent>(GetAbilitySystemComponent());
+	if (!HasAuthority() || !PS || PS->GetPawn() != this || !ASC || !IsTargetableForCombat() || IsHardMovementBlocked())
+		return;
+	if (MainDrone.IsValid() && MainDrone->GetOwner() == this && ASC->HasMatchingGameplayTag(State_Ability_MiladyQActive))
+	{
+		bPendingSplit = false;
 		MainDrone->Split();
+	}
+	else if (!MainDrone.IsValid() && ASC->ActiveInput(Ability_Skill_Q) != nullptr)
+	{
+		bPendingSplit = true;
+	}
 }
 void AMobaMilady::DroneEnded(AMobaMiladyDroneActor *Drone)
 {

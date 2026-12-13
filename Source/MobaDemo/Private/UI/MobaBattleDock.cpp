@@ -52,13 +52,20 @@ void UMobaHUDWidget::DrawSkill(const FMobaSkillSlotViewState& View, const UMobaH
 	Picture(Id(TEXT("Icon")), Info->Icon);
 	bool Split = View.InputTag == MobaTags::Ability_Skill_Q &&
 	             ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive);
-	bool Dim = !Split && (View.bIsOnCooldown || (View.MaxCharges > 0 && View.CurrentCharges == 0));
+	bool Dim = !Split && (View.bIsOnCooldown || (View.MaxCharges > 0 && View.CurrentCharges == 0) || !View.bIsReady);
 	if (auto* Mask = GetWidgetFromName(Id(TEXT("Shade"))))
 		Mask->SetRenderOpacity(Dim ? .72f : 0);
 	if (auto* Frame = Cast<UBorder>(GetWidgetFromName(Id(TEXT("SkillFrame")))))
 		Frame->SetBrushColor(Split ? FLinearColor(1, .65f, .07f) : FLinearColor(.47f, .34f, .17f));
 	float Seconds = View.bIsOnCooldown ? View.CooldownRemaining : View.RechargeRemaining;
-	Label9(Id(TEXT("CD")), Split ? TEXT("分裂") : Dim ? FString::Printf(TEXT("%.1f"), Seconds) : FString());
+	const bool NoAnchor = View.InputTag == MobaTags::Ability_Skill_E && Def.HeroId == "Hainuo" &&
+	                      !View.bIsOnCooldown && !View.bIsReady;
+	Label9(Id(TEXT("CD")),
+	       Split ? TEXT("分裂")
+	             : (NoAnchor ? TEXT("无锚点")
+	                         : ((View.bIsOnCooldown || (View.MaxCharges > 0 && View.CurrentCharges == 0))
+	                                ? FString::Printf(TEXT("%.1f"), Seconds)
+	                                : FString())));
 	Label9(Id(TEXT("Stock")), View.MaxCharges ? FString::FromInt(View.CurrentCharges) : FString());
 	auto* Skill = ASC->GetAbilityByInputTag(View.InputTag);
 	float Cost = Skill ? Skill->ManaBase + Skill->ManaPerRank * (Skill->Rank(ASC) - 1) : 0;

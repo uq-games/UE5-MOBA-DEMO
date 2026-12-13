@@ -70,17 +70,17 @@ def sun9(server,clients,pcs):
 
 def sea9(server,clients,pcs):
     x,z,b,r=yield from show9(server,clients,pcs,640,1290)
-    yield .7  # The server refreshes the ranged anchor every .5 s.
-    anchors=active(b,'Hainuo_Anchor')
-    rings=[c for a in anchors for c in a.get_components_by_class(u.StaticMeshComponent)]
-    check('close anchor flattened',any(abs(prop(c,'relative_rotation').pitch)<1 and near(c.get_material(0).get_scalar_parameter_value('Opacity'),.3) for c in rings),[(str(prop(c,'relative_rotation')),str(prop(c,'relative_scale3d')),c.get_material(0).get_scalar_parameter_value('Opacity')) for c in rings])
+    yield .3
+    check('no anchor glued before W',not active(b,'Hainuo_Anchor'))
     yield from cast(b,'Q',z,.42)
     check('real spear in flight',any('HainuoSpear' in a.get_class().get_name() and prop(prop(a,'body'),'static_mesh').get_name()=='Hainuo_PrototypeStaff' for a in units(b,P)))
     capture(b,7)
     yield .63
+    w_start=pos(x)
     yield from cast(b,'W',z,.01)
     yield from trajectory(x,b,.4,'PhaseStep')
-    check('W reaches melee',form(x,True))
+    anchors=active(b,'Hainuo_Anchor')
+    check('W reaches melee with fixed anchor',form(x,True) and anchors and (pos(anchors[0])-w_start).length()<35 and dist(x,anchors[0])>200,(str(pos(x)),str(w_start)))
     yield from clear(x,'Q')
     zoom(b,960)
     yield from cast(b,'Q',z,.43)

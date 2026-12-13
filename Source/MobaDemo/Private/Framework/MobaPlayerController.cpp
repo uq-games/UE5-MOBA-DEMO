@@ -404,13 +404,32 @@ void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 {
 	if (const APawn* LivingPawn = GetLivingCameraTarget())
 	{
+		if (InputTag == MobaTags::Ability_Skill_Q)
+		{
+			if (auto* Milady = Cast<AMobaMilady>(GetPawn()))
+			{
+				const auto* ASC = Cast<UMobaAbilitySystemComponent>(Milady->GetAbilitySystemComponent());
+				if (ASC && (ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive) ||
+				            ASC->ActiveInput(MobaTags::Ability_Skill_Q) != nullptr))
+				{
+					CancelPreview(ActivePreviewInputTag);
+					Milady->Server_SplitDrone();
+					return;
+				}
+			}
+		}
 		ActivePreviewInputTag = InputTag;
 		PreviewPawn = LivingPawn;
 		if (InputTag == MobaTags::Ability_Skill_W && LivingPawn->IsA<AMobaLiuErCharacter>())
 		{
-			bHoldingVault = true;
-			VaultPreviewStart = GetWorld()->GetTimeSeconds();
-			ActivateAbilityInput(InputTag);
+			const auto* Hero = Cast<AMobaHeroCharacter>(LivingPawn);
+			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+			if (ASC && ASC->CanActivateAbilityByInputTag(InputTag))
+			{
+				bHoldingVault = true;
+				VaultPreviewStart = GetWorld()->GetTimeSeconds();
+				ActivateAbilityInput(InputTag);
+			}
 		}
 	}
 }

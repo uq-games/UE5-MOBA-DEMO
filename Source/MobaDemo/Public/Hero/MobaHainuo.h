@@ -95,7 +95,6 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 
   private:
 	void ClearAnchor();
-	FTimerHandle RecordTimer;
 	FActiveGameplayEffectHandle Form;
 };
 
