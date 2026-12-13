@@ -7,9 +7,13 @@
 #include "Framework/MobaPlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayEffect.h"
+#include "Net/UnrealNetwork.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
 
 AMobaHeroCharacter::AMobaHeroCharacter()
 {
+	SetReplicateMovement(true);
 	UnitTypeTag = MobaTags::Unit_Hero;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
@@ -30,13 +34,15 @@ void AMobaHeroCharacter::PossessedBy(AController* NewController)
 	AttachAbilitySystem(MobaPlayerState);
 	if (IsValid(MobaPlayerState))
 	{
-		const auto* Match=GetWorld()->GetGameState<AMobaGameState>();
-		const auto* Def=Match ? Match->Hero(MobaPlayerState->SelectedHeroId) : nullptr;
-		MobaPlayerState->InitializeDefaultAttributes(Def ? Def->DefaultAttributesEffect : DefaultAttributesEffect, this);
+		const auto* Match = GetWorld()->GetGameState<AMobaGameState>();
+		const auto* Def = Match ? Match->Hero(MobaPlayerState->SelectedHeroId) : nullptr;
+		MobaPlayerState->InitializeDefaultAttributes(Def ? Def->DefaultAttributesEffect : DefaultAttributesEffect,
+		                                             this);
 		MobaPlayerState->InitializeStartupAbilities(Def ? Def->StartupAbilities : StartupAbilities, this);
-  if (Match && Match->MatchResult.Phase==EMobaMatchPhase::Ended && AbilitySystemComponent.IsValid() &&
-   !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
-   AbilitySystemComponent->AddLooseGameplayTag(MobaTags::State_Match_Ended,1,EGameplayTagReplicationState::TagOnly);
+		if (Match && Match->MatchResult.Phase == EMobaMatchPhase::Ended && AbilitySystemComponent.IsValid() &&
+		    !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+			AbilitySystemComponent->AddLooseGameplayTag(MobaTags::State_Match_Ended, 1,
+			                                            EGameplayTagReplicationState::TagOnly);
 	}
 }
 
@@ -48,6 +54,7 @@ void AMobaHeroCharacter::OnRep_PlayerState()
 
 void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	StopKinetic();
 	DetachAbilitySystem();
 	Super::EndPlay(EndPlayReason);
 }
@@ -60,9 +67,9 @@ FGameplayTag AMobaHeroCharacter::GetTeamTag() const
 
 void AMobaHeroCharacter::AttachAbilitySystem(AMobaPlayerState* MobaPlayerState)
 {
-	UMobaAbilitySystemComponent* ASC = IsValid(MobaPlayerState)
-		? Cast<UMobaAbilitySystemComponent>(MobaPlayerState->GetAbilitySystemComponent())
-		: nullptr;
+	UMobaAbilitySystemComponent* ASC =
+	    IsValid(MobaPlayerState) ? Cast<UMobaAbilitySystemComponent>(MobaPlayerState->GetAbilitySystemComponent())
+		                         : nullptr;
 	if (!IsValid(ASC))
 	{
 		// Unpossessing can replicate a null PlayerState while the old avatar still needs its attributes.
@@ -88,7 +95,8 @@ void AMobaHeroCharacter::DetachAbilitySystem()
 	UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
 	if (ASC && MoveSpeedChangedDelegateHandle.IsValid())
 	{
-		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).Remove(MoveSpeedChangedDelegateHandle);
+		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
+		    .Remove(MoveSpeedChangedDelegateHandle);
 	}
 	MoveSpeedChangedDelegateHandle.Reset();
 	AbilitySystemComponent.Reset();
@@ -103,8 +111,9 @@ void AMobaHeroCharacter::BindAttributeCallbacks()
 		return;
 	}
 
-	MoveSpeedChangedDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
-		.AddUObject(this, &AMobaHeroCharacter::OnMoveSpeedChanged);
+	MoveSpeedChangedDelegateHandle =
+	    ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
+	        .AddUObject(this, &AMobaHeroCharacter::OnMoveSpeedChanged);
 }
 
 void AMobaHeroCharacter::OnMoveSpeedChanged(const FOnAttributeChangeData&)
@@ -126,4 +135,107 @@ void AMobaHeroCharacter::RefreshMovementSpeed()
 	{
 		MoveComp->MaxWalkSpeed = MoveSpeed;
 	}
+}
+
+void AMobaHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaHeroCharacter, StageClip);
+	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, ComboIndex, COND_OwnerOnly);
+}
+
+// Multi-stage actions can outlive the predicting client's first montage task.
+// Replicate their current section even to the owner and to newly relevant clients.
+void AMobaHeroCharacter::Stage(UAnimMontage* Clip)
+{
+	if (!HasAuthority())
+		return;
+	UAnimMontage* Previous = StageClip;
+	StageClip = Clip;
+	OnRep_Stage(Previous);
+	ForceNetUpdate();
+}
+void AMobaHeroCharacter::OnRep_Stage(UAnimMontage* Previous)
+{
+	if (auto* Anim = GetMesh()->GetAnimInstance())
+	{
+		if (StageClip && !IsDead())
+			Anim->Montage_Play(StageClip);
+		else if (Previous)
+			Anim->Montage_Stop(.055f, Previous);
+	}
+}
+void AMobaHeroCharacter::StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds,
+                                          TFunction<void()> OnComplete, TFunction<void()> OnInterrupted)
+{
+	StartKineticArcLeap(StartLoc, TargetLoc, DurationSeconds, 0, MoveTemp(OnComplete), MoveTemp(OnInterrupted));
+}
+void AMobaHeroCharacter::StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds,
+                                             float ApexHeight, TFunction<void()> OnLanded,
+                                             TFunction<void()> OnInterrupted)
+{
+	if (!HasAuthority())
+		return;
+	if (MovingBySkill() || TargetLoc.ContainsNaN() || DurationSeconds <= 0)
+	{
+		if (OnInterrupted)
+			OnInterrupted();
+		return;
+	}
+	MotionStart = StartLoc;
+	MotionTarget = TargetLoc;
+	MotionTime = GetWorld()->GetTimeSeconds();
+	MotionDuration = DurationSeconds;
+	MotionHeight = ApexHeight;
+	Arrived = MoveTemp(OnLanded);
+	Interrupted = MoveTemp(OnInterrupted);
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	MovementFrame = GetWorldTimerManager().SetTimerForNextTick(this, &AMobaHeroCharacter::AdvanceKinetic);
+}
+void AMobaHeroCharacter::AdvanceKinetic()
+{
+	if (!MovingBySkill())
+		return;
+	auto* ASC = GetAbilitySystemComponent();
+	if (!HasAuthority() || !ASC || ASC->GetAvatarActor() != this || IsDead() ||
+	    ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended) ||
+	    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun) ||
+	    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Root) ||
+	    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne))
+	{
+		FinishKinetic(false);
+		return;
+	}
+	const float Alpha = FMath::Clamp((GetWorld()->GetTimeSeconds() - MotionTime) / MotionDuration, 0.f, 1.f);
+	FVector Next = FMath::Lerp(MotionStart, MotionTarget, FMath::InterpEaseOut(0.f, 1.f, Alpha, 1.8f));
+	Next.Z += MotionHeight * FMath::Sin(Alpha * PI);
+	FHitResult Hit;
+	SetActorLocation(Next, true, &Hit);
+	ForceNetUpdate();
+	if (Hit.bBlockingHit || Alpha >= 1)
+	{
+		FinishKinetic(!Hit.bBlockingHit);
+		return;
+	}
+	MovementFrame = GetWorldTimerManager().SetTimerForNextTick(this, &AMobaHeroCharacter::AdvanceKinetic);
+}
+void AMobaHeroCharacter::StopKinetic()
+{
+	if (!MovingBySkill())
+		return;
+	GetWorldTimerManager().ClearTimer(MovementFrame);
+	MotionDuration = 0;
+	Arrived = nullptr;
+	Interrupted = nullptr;
+	auto* Move = GetCharacterMovement();
+	if (Move->MovementMode == MOVE_Flying && !IsDead())
+		Move->SetMovementMode(MOVE_Falling);
+}
+void AMobaHeroCharacter::FinishKinetic(bool Success)
+{
+	auto Callback = Success ? MoveTemp(Arrived) : MoveTemp(Interrupted);
+	StopKinetic();
+	if (Callback)
+		Callback();
 }

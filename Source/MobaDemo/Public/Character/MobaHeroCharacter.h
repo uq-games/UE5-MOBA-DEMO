@@ -18,8 +18,20 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaHeroCharacter();
+	void StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds, TFunction<void()> OnComplete,
+	                      TFunction<void()> OnInterrupted);
+	void StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight,
+	                         TFunction<void()> OnLanded, TFunction<void()> OnInterrupted);
+	void StopKinetic();
+	bool MovingBySkill() const
+	{
+		return MotionDuration > 0;
+	}
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	void Stage(UAnimMontage* Clip);
+	UPROPERTY(Replicated, Transient) int32 ComboIndex = 0;
 
 	//~ Begin APawn / ACharacter Interface
 	virtual void PossessedBy(AController* NewController) override;
@@ -29,7 +41,7 @@ public:
 
 	virtual FGameplayTag GetTeamTag() const override;
 
-protected:
+  protected:
 	//~ GAS Initial Attributes & Abilities
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|Attributes")
 	TSubclassOf<UGameplayEffect> DefaultAttributesEffect;
@@ -37,7 +49,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|Abilities")
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 
-private:
+  private:
+	UPROPERTY(ReplicatedUsing = OnRep_Stage) TObjectPtr<UAnimMontage> StageClip;
+	UFUNCTION() void OnRep_Stage(UAnimMontage* Previous);
+	FVector MotionStart, MotionTarget;
+	float MotionDuration = 0, MotionTime = 0, MotionHeight = 0;
+	FTimerHandle MovementFrame;
+	TFunction<void()> Arrived, Interrupted;
+	void AdvanceKinetic();
+	void FinishKinetic(bool Success);
+
 	void AttachAbilitySystem(AMobaPlayerState* PlayerState);
 	void DetachAbilitySystem();
 	void BindAttributeCallbacks();

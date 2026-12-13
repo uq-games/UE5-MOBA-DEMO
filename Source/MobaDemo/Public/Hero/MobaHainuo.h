@@ -9,9 +9,9 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 {
 	GENERATED_BODY()
   public:
-	AMobaGCN_Sigil(const FObjectInitializer &Init);
-	virtual bool WhileActive_Implementation(AActor *Target, const FGameplayCueParameters &Params) override;
-	virtual bool OnRemove_Implementation(AActor *Target, const FGameplayCueParameters &Params) override;
+	AMobaGCN_Sigil(const FObjectInitializer& Init);
+	virtual bool WhileActive_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
+	virtual bool OnRemove_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> RingMaterial;
 	UPROPERTY(EditDefaultsOnly) FLinearColor Color = FLinearColor(.05f, .68f, 1.f);
 	UPROPERTY(EditDefaultsOnly) float Radius = 110;
@@ -33,7 +33,7 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	int32 PulseIndex = 0;
 	void UpdateVisuals();
 	void StopLayers();
-	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Phantoms;
+	TWeakObjectPtr<USkeletalMeshComponent> HiddenBody;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
 	double RingStart = 0;
@@ -48,13 +48,13 @@ class MOBADEMO_API AMobaHainuoAnchor : public AActor, public IMobaTeamAgentInter
 	GENERATED_BODY()
   public:
 	AMobaHainuoAnchor();
-	virtual bool IsNetRelevantFor(const AActor *Viewer, const AActor *Target, const FVector &Location) const override;
+	virtual bool IsNetRelevantFor(const AActor* Viewer, const AActor* Target, const FVector& Location) const override;
 	virtual FGameplayTag GetMobaTeamTag_Implementation() const override
 	{
 		return Team;
 	}
-	virtual UAbilitySystemComponent *GetAbilitySystemComponent() const override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(Replicated) FGameplayTag Team;
 	UPROPERTY(BlueprintReadOnly) float RecordedHealth = 0;
 	UPROPERTY(BlueprintReadOnly) double RecordedTimestamp = 0;
@@ -74,10 +74,10 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 	GENERATED_BODY()
   public:
 	AMobaHainuo();
-	virtual void PossessedBy(AController *NewController) override;
-	virtual void HandleDeath(AActor *Killer) override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void HandleDeath(AActor* Killer) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	void ChangeForm(bool bClose, bool bDash = false, TSubclassOf<UGameplayEffect> Reduced = nullptr,
 	                TSubclassOf<UGameplayEffect> Full = nullptr);
 	void Record();
@@ -102,7 +102,7 @@ class MOBADEMO_API AMobaHainuoBolt : public AMobaProjectileBase
 {
 	GENERATED_BODY()
   protected:
-	virtual float ImpactDamage(AActor &Target, float Raw) override;
+	virtual float ImpactDamage(AActor& Target, float Raw) override;
 
   public:
 	struct FVolley
@@ -117,7 +117,7 @@ class MOBADEMO_API AMobaHainuoBolt : public AMobaProjectileBase
 		Volley = Context;
 		SetMagic();
 	}
-	virtual void OnServerHit(AActor &Target, float Damage) override;
+	virtual void OnServerHit(AActor& Target, float Damage) override;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> MarkEffect;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<AMobaProjectileBase> Echo;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> EchoDamage;
@@ -128,18 +128,18 @@ class MOBADEMO_API UMobaGA_Hainuo : public UMobaHeroSkill
 {
 	GENERATED_BODY()
   public:
-	virtual bool PreviewFor(const UAbilitySystemComponent &ASC, FMobaAbilityPreviewInfo &Out) const override;
-	virtual float GetCastRangeFor(const UAbilitySystemComponent &ASC) const override;
-	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *Info,
-									const FGameplayTagContainer *SourceTags = nullptr,
-									const FGameplayTagContainer *TargetTags = nullptr,
-									FGameplayTagContainer *OptionalRelevantTags = nullptr) const override;
+	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const override;
+	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+	                                const FGameplayTagContainer* SourceTags = nullptr,
+	                                const FGameplayTagContainer* TargetTags = nullptr,
+	                                FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
   protected:
-	virtual UAnimMontage *PrepareAttack(AActor *Source) override;
-	virtual void ResolveHit_Implementation(AActor *Source) override;
-	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *Info,
-							const FGameplayAbilityActivationInfo Activation, bool bReplicate, bool bCancelled) override;
+	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
+	virtual void ResolveHit_Implementation(AActor* Source) override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+	                        const FGameplayAbilityActivationInfo Activation, bool bReplicate, bool bCancelled) override;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<AMobaProjectileBase> Shot;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> MarkEffect;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> Haste;
@@ -147,7 +147,7 @@ class MOBADEMO_API UMobaGA_Hainuo : public UMobaHeroSkill
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UAnimMontage> Sweep;
 
   private:
-	virtual bool BeginSequence(AActor *Source) override;
+	virtual bool BeginSequence(AActor* Source) override;
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> Slow;
 	UPROPERTY(EditDefaultsOnly)

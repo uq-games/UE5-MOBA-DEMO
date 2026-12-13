@@ -17,28 +17,45 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	UMobaTargetedMontageAbility();
-	virtual bool StopsClickMove() const override { return bStopMovementOnActivate; }
+	virtual bool StopsClickMove() const override
+	{
+		return bStopMovementOnActivate;
+	}
 
-protected:
+  protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
 	bool bCanHitStructures = true;
 	TWeakObjectPtr<AActor> RequestedTarget;
- FVector CursorLocation=FVector::ZeroVector;
- virtual bool UsesCursorData() const {return false;}
- virtual bool ValidateCursor(AActor* Source) {return true;}
- virtual bool BeginSequence(AActor *Source)
- {
-	 return false;
- }
- virtual UAnimMontage *PrepareAttack(AActor *Source)
- {
-	 return AttackMontage;
- }
-	UPROPERTY(EditDefaultsOnly,Category="Ability|Montage") float StrikeTime=0.f;
+	FVector CursorLocation = FVector::ZeroVector;
+	virtual bool UsesCursorData() const
+	{
+		return false;
+	}
+	virtual bool ValidateCursor(AActor* Source)
+	{
+		return true;
+	}
+	virtual bool BeginSequence(AActor* Source)
+	{
+		return false;
+	}
+	virtual UAnimMontage* PrepareAttack(AActor* Source)
+	{
+		return NextAttack(Source);
+	}
+	UPROPERTY(EditDefaultsOnly, Category = "Ability|Montage") float StrikeTime = 0.f;
 	FTimerHandle StrikeTimer;
-	FVector GetAttackDirection() const { return AimDirection; }
+	UPROPERTY(EditDefaultsOnly) TArray<TObjectPtr<UAnimMontage>> Attacks;
+	UPROPERTY(EditDefaultsOnly) TArray<TObjectPtr<UAnimMontage>> Stages;
+	UAnimMontage* NextAttack(AActor* Source);
+	void Stage(int32 Index);
+
+	FVector GetAttackDirection() const
+	{
+		return AimDirection;
+	}
 	bool CanHit(const AActor* Source, const AActor* Candidate) const;
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -74,7 +91,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Montage")
 	FGameplayTag HitEventTag;
 
-private:
+  private:
 	void OnAimDataReceived(const FGameplayAbilityTargetDataHandle& TargetData, FGameplayTag ApplicationTag);
 	void OnAimDataTimeout();
 	void ClearAimWait(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActivationInfo& ActivationInfo);

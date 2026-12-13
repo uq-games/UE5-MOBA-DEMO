@@ -1,5 +1,6 @@
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
 #include "Vision/MobaVision.h"
+#include "Character/MobaHeroCharacter.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
@@ -38,7 +39,7 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 
 	bHitResolved = false;
 	RequestedTarget.Reset();
- CursorLocation=Source->GetActorLocation();
+	CursorLocation = Source->GetActorLocation();
 	if (auto* Character = Cast<ACharacter>(Source); bStopMovementOnActivate && Character)
 	{
 		Character->ConsumeMovementInputVector();
@@ -65,22 +66,22 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 	                                                              : Source->GetActorForwardVector().GetSafeNormal2D();
 
 	if (UsesCursorData())
- {
-  AActor* CursorActor=nullptr;
-  if (!Controller || !Controller->CursorPoint(*Pawn,CursorLocation,CursorActor))
-  {
-   FinishAttack(true);
-   return;
-  }
-  RequestedTarget=Cast<IMobaCombatUnitInterface>(CursorActor)?CursorActor:nullptr;
- }
- if (IsLocallyControlled() && !bAuthority)
+	{
+		AActor* CursorActor = nullptr;
+		if (!Controller || !Controller->CursorPoint(*Pawn, CursorLocation, CursorActor))
+		{
+			FinishAttack(true);
+			return;
+		}
+		RequestedTarget = Cast<IMobaCombatUnitInterface>(CursorActor) ? CursorActor : nullptr;
+	}
+	if (IsLocallyControlled() && !bAuthority)
 	{
 		// A clicked actor is a preference. The server independently checks range, hostility and the hit volume.
 		auto* AimData = new FGameplayAbilityTargetData_LocationInfo();
-		AimData->SourceLocation.LocationType=EGameplayAbilityTargetingLocationType::LiteralTransform;
-  AimData->SourceLocation.LiteralTransform.SetTranslation(CursorLocation);
-  AimData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		AimData->SourceLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		AimData->SourceLocation.LiteralTransform.SetTranslation(CursorLocation);
+		AimData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
 		AimData->TargetLocation.LiteralTransform.SetTranslation(Direction);
 		FGameplayAbilityTargetDataHandle TargetData(AimData);
 		if (RequestedTarget.IsValid())
@@ -122,9 +123,10 @@ void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTarget
 		const auto* AimData = static_cast<const FGameplayAbilityTargetData_LocationInfo*>(Data);
 		if (AimData->TargetLocation.LocationType == EGameplayAbilityTargetingLocationType::LiteralTransform)
 		{
-			if(UsesCursorData() && AimData->SourceLocation.LocationType==EGameplayAbilityTargetingLocationType::LiteralTransform)
-    CursorLocation=AimData->SourceLocation.LiteralTransform.GetTranslation();
-   Direction = AimData->TargetLocation.LiteralTransform.GetTranslation();
+			if (UsesCursorData() &&
+			    AimData->SourceLocation.LocationType == EGameplayAbilityTargetingLocationType::LiteralTransform)
+				CursorLocation = AimData->SourceLocation.LiteralTransform.GetTranslation();
+			Direction = AimData->TargetLocation.LiteralTransform.GetTranslation();
 		}
 	}
 
@@ -134,7 +136,8 @@ void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTarget
 		if (Selection && Selection->GetScriptStruct() == FGameplayAbilityTargetData_ActorArray::StaticStruct())
 		{
 			const auto& Actors = static_cast<const FGameplayAbilityTargetData_ActorArray*>(Selection)->TargetActorArray;
-			if (Actors.Num() == 1 && UMobaVisionSubsystem::CanSee(GetAvatarActorFromActorInfo(),Actors[0].Get()) && CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
+			if (Actors.Num() == 1 && UMobaVisionSubsystem::CanSee(GetAvatarActorFromActorInfo(), Actors[0].Get()) &&
+			    CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
 			{
 				RequestedTarget = Actors[0];
 			}
@@ -185,12 +188,13 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		return;
 	}
 
-	if(UsesCursorData() && (CursorLocation.ContainsNaN() || !ValidateCursor(Source) || !CommitAbility(CurrentSpecHandle,CurrentActorInfo,CurrentActivationInfo)))
- {
-  FinishAttack(true);
-  return;
- }
- AimDirection = Direction;
+	if (UsesCursorData() && (CursorLocation.ContainsNaN() || !ValidateCursor(Source) ||
+	                         !CommitAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo)))
+	{
+		FinishAttack(true);
+		return;
+	}
+	AimDirection = Direction;
 	if (bOrientToAimDirection)
 	{
 		FRotator Rotation = Source->GetActorRotation();
@@ -203,11 +207,11 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	{
 		Source->ForceNetUpdate();
 	}
-	UAnimMontage* Montage=PrepareAttack(Source);
+	UAnimMontage* Montage = PrepareAttack(Source);
 	if (bAuthority && BeginSequence(Source))
 	{
 		if (Montage && IsActive())
-			GetAbilitySystemComponentFromActorInfo()->PlayMontage(this, CurrentActivationInfo, Montage, 1.f);
+			CastChecked<AMobaHeroCharacter>(Source)->Stage(Montage);
 		return;
 	}
 	if (!Montage)
@@ -232,8 +236,9 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 
 	// A looping or stalled montage must release the ability without granting a fallback hit.
 	const float MontageTimeout = Montage->GetPlayLength() / FMath::Max(Montage->RateScale, 0.01f) + 1.0f;
-	if (bAuthority && StrikeTime>0)
-		Source->GetWorldTimerManager().SetTimer(StrikeTimer,this,&UMobaTargetedMontageAbility::ResolveHitOnce,StrikeTime,false);
+	if (bAuthority && StrikeTime > 0)
+		Source->GetWorldTimerManager().SetTimer(StrikeTimer, this, &UMobaTargetedMontageAbility::ResolveHitOnce,
+		                                        StrikeTime, false);
 	Source->GetWorldTimerManager().SetTimer(MontageTimeoutHandle, this,
 	                                        &UMobaTargetedMontageAbility::OnMontageInterrupted, MontageTimeout, false);
 	MontageTask->ReadyForActivation();
@@ -334,4 +339,20 @@ bool UMobaTargetedMontageAbility::CanHit(const AActor* Source, const AActor* Can
 	return IMobaCombatUnitInterface::CanAttack(Source, Candidate) &&
 	       (bCanHitStructures ||
 	        !CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure));
+}
+
+UAnimMontage* UMobaTargetedMontageAbility::NextAttack(AActor* Source)
+{
+	if (auto* Hero = Cast<AMobaHeroCharacter>(Source); Hero && !Attacks.IsEmpty())
+	{
+		auto* Clip = Attacks[Hero->ComboIndex % Attacks.Num()].Get();
+		Hero->ComboIndex = (Hero->ComboIndex + 1) % Attacks.Num();
+		return Clip;
+	}
+	return AttackMontage;
+}
+void UMobaTargetedMontageAbility::Stage(int32 Index)
+{
+	if (auto* Hero = Cast<AMobaHeroCharacter>(GetAvatarActorFromActorInfo()); Hero && Stages.IsValidIndex(Index))
+		Hero->Stage(Stages[Index]);
 }

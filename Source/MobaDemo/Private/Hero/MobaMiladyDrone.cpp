@@ -6,6 +6,19 @@
 #include "Engine/OverlapResult.h"
 #include "MobaGameplayTags.h"
 #include "TimerManager.h"
+#include "Presentation/MobaActionFX.h"
+#include "Net/UnrealNetwork.h"
+
+void AMobaMiladyDroneActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaMiladyDroneActor, Scan);
+}
+void AMobaMiladyDroneActor::OnRep_Scan()
+{
+	AMobaActionFX::Beam(this, Scan, FLinearColor(.57f, .24f, 5));
+}
+
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Vision/MobaVision.h"
 
@@ -23,7 +36,7 @@ AMobaMiladyDroneActor::AMobaMiladyDroneActor()
 	ASC->SetIsReplicated(true);
 	ASC->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 }
-UAbilitySystemComponent *AMobaMiladyDroneActor::GetAbilitySystemComponent() const
+UAbilitySystemComponent* AMobaMiladyDroneActor::GetAbilitySystemComponent() const
 {
 	return ASC;
 }
@@ -31,6 +44,7 @@ void AMobaMiladyDroneActor::BeginPlay()
 {
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
+	Model->SetWorldScale3D(FVector(1.45));
 	SetActorTickEnabled(HasAuthority());
 	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), true);
 }
@@ -48,9 +62,9 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 	Super::Tick(Delta);
 	if (!HasAuthority())
 		return;
-	auto *Hero = Cast<AMobaMilady>(GetOwner());
+	auto* Hero = Cast<AMobaMilady>(GetOwner());
 	if (!Hero || !Hero->GetAbilitySystemComponent() ||
-		Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
 	{
 		Destroy();
 		return;
@@ -63,7 +77,7 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 }
 void AMobaMiladyDroneActor::Pulse()
 {
-	auto *Hero = Cast<AMobaMilady>(GetOwner());
+	auto* Hero = Cast<AMobaMilady>(GetOwner());
 	if (!Hero || !HasAuthority())
 		return;
 	TArray<FOverlapResult> Hits;
@@ -72,11 +86,11 @@ void AMobaMiladyDroneActor::Pulse()
 	const FVector Point = GetActorLocation() - FVector(0, 0, 130);
 	GetWorld()->OverlapMultiByObjectType(Hits, Point, FQuat::Identity, Objects, FCollisionShape::MakeSphere(160));
 	++PulseIndex;
-	TSet<AActor *> Once;
-	AActor *Best = nullptr;
-	for (const auto &Hit : Hits)
+	TSet<AActor*> Once;
+	AActor* Best = nullptr;
+	for (const auto& Hit : Hits)
 	{
-		auto *Enemy = Hit.GetActor();
+		auto* Enemy = Hit.GetActor();
 		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Once.Contains(Enemy) ||
 		    !UMobaVisionSubsystem::CanSee(Hero, Enemy))
 			continue;
@@ -91,24 +105,28 @@ void AMobaMiladyDroneActor::Pulse()
 		}
 		if (!Hero->DamageEnemy(Enemy, Damage) || !Contacts)
 			continue;
-		auto &Contact = Contacts->FindOrAdd(Enemy);
+		auto& Contact = Contacts->FindOrAdd(Enemy);
 		if (Contact.Pulse != PulseIndex)
 			Contact = {PulseIndex, 0};
 		Contact.Mask |= FragmentBit;
 		if (Contact.Mask == 3 && Slow && UMobaGameplayAbility::CanApplyCrowdControl(Enemy))
 		{
-			auto *Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
+			auto* Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
 			Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaTags::State_Debuff_MiladySlow));
 			Target->ApplyGameplayEffectToSelf(Slow.GetDefaultObject(), 1,
 			                                  Hero->GetAbilitySystemComponent()->MakeEffectContext());
 		}
 	}
+	Scan = Best ? Best->GetActorLocation() : Point - FVector(0, 0, 80);
+	if (GetNetMode() != NM_DedicatedServer)
+		OnRep_Scan();
+	ForceNetUpdate();
 	if (!Best)
 		return;
 	if (StrafeHitCount == 2)
 	{
 		float Power = 140 + .14f * Hero->GetAttributeSet()->GetAbilityPower();
-		if (auto *Shot = AMobaProjectileBase::Launch(*Hero, Missile, GetActorLocation(), GetActorForwardVector(), Best,
+		if (auto* Shot = AMobaProjectileBase::Launch(*Hero, Missile, GetActorLocation(), GetActorForwardVector(), Best,
 		                                             Hero->DamageEffect, Power))
 		{
 			Shot->SetMagic();
@@ -128,11 +146,11 @@ void AMobaMiladyDroneActor::Split()
 		FActorSpawnParameters Params;
 		Params.Owner = GetOwner();
 		Params.Instigator = GetInstigator();
-		auto *Part = GetWorld()->SpawnActor<AMobaMiladyDroneActor>(GetClass(), GetActorLocation(),
-																   GetActorRotation() + FRotator(0, Yaw, 0), Params);
+		auto* Part = GetWorld()->SpawnActor<AMobaMiladyDroneActor>(GetClass(), GetActorLocation(),
+		                                                           GetActorRotation() + FRotator(0, Yaw, 0), Params);
 		if (!Part)
 			continue;
-		auto *Hero = CastChecked<AMobaMilady>(GetOwner());
+		auto* Hero = CastChecked<AMobaMilady>(GetOwner());
 		const int32 Rank = UMobaGameplayAbility::GetSkillRankForHeroLevel(
 		    UMobaGameplayAbility::HeroLevel(Hero->GetAbilitySystemComponent()), false);
 		Part->FragmentBit = Yaw < 0 ? 1 : 2;
@@ -146,7 +164,7 @@ void AMobaMiladyDroneActor::EndPlay(const EEndPlayReason::Type Reason)
 	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), false);
 	GetWorldTimerManager().ClearTimer(PulseTimer);
 	if (HasAuthority() && !bFragment)
-		if (auto *Hero = Cast<AMobaMilady>(GetOwner()))
+		if (auto* Hero = Cast<AMobaMilady>(GetOwner()))
 			Hero->DroneEnded(this);
 	Super::EndPlay(Reason);
 }

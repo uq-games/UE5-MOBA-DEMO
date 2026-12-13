@@ -23,15 +23,15 @@ AMobaProjectileBase::AMobaProjectileBase()
 	Body->SetupAttachment(RootComponent);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
-AMobaProjectileBase *AMobaProjectileBase::Launch(AActor &Source, TSubclassOf<AMobaProjectileBase> Class,
-												 const FVector &Origin, const FVector &Direction, AActor *Target,
-												 TSubclassOf<UGameplayEffect> DamageEffect, float Damage)
+AMobaProjectileBase* AMobaProjectileBase::Launch(AActor& Source, TSubclassOf<AMobaProjectileBase> Class,
+                                                 const FVector& Origin, const FVector& Direction, AActor* Target,
+                                                 TSubclassOf<UGameplayEffect> DamageEffect, float Damage)
 {
 	if (!Source.HasAuthority() || !Class || !DamageEffect || Damage <= 0.f || Direction.IsNearlyZero())
 		return nullptr;
 	FTransform Transform(Direction.Rotation(), Origin);
-	auto *Shot = Source.GetWorld()->SpawnActorDeferred<AMobaProjectileBase>(Class, Transform, &Source, Cast<APawn>(&Source),
-																			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	auto* Shot = Source.GetWorld()->SpawnActorDeferred<AMobaProjectileBase>(
+	    Class, Transform, &Source, Cast<APawn>(&Source), ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (Shot)
 	{
 		Shot->Destination = Target;
@@ -60,7 +60,7 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (!HasAuthority() || bImpacted)
 		return;
-	auto *ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+	auto* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
 	if (!ASC || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
 	{
 		Destroy();
@@ -69,7 +69,7 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 	const FVector Start = GetActorLocation();
 	const float Step = FMath::Min(MaxRange - Travel, Speed * DeltaSeconds);
 	FVector Direction = GetActorForwardVector();
-	AActor *Target = Destination.Get();
+	AActor* Target = Destination.Get();
 	if (Mode == EMobaProjectileMode::HomingTarget)
 	{
 		if (!IMobaCombatUnitInterface::CanAttack(GetOwner(), Target))
@@ -79,6 +79,7 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 		}
 		const FVector Delta = Target->GetActorLocation() - Start;
 		Direction = Delta.GetSafeNormal();
+		SetActorRotation(Direction.Rotation());
 		if (Delta.Size() <= Step + HitRadius)
 		{
 			SetActorLocation(Target->GetActorLocation());
@@ -93,9 +94,9 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 		FCollisionObjectQueryParams Objects(ECC_Pawn);
 		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 		GetWorld()->SweepMultiByObjectType(Hits, Start, Start + Direction * Step, FQuat::Identity, Objects,
-										   FCollisionShape::MakeSphere(HitRadius),
-										   FCollisionQueryParams(SCENE_QUERY_STAT(MobaProjectile), false, GetOwner()));
-		for (const FHitResult &Hit : Hits)
+		                                   FCollisionShape::MakeSphere(HitRadius),
+		                                   FCollisionQueryParams(SCENE_QUERY_STAT(MobaProjectile), false, GetOwner()));
+		for (const FHitResult& Hit : Hits)
 		{
 			if (IMobaCombatUnitInterface::CanAttack(GetOwner(), Hit.GetActor()))
 			{
@@ -110,10 +111,10 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 	if (Travel >= MaxRange)
 		Destroy();
 }
-void AMobaProjectileBase::Impact(AActor &Target)
+void AMobaProjectileBase::Impact(AActor& Target)
 {
-	auto *SourceASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
-	auto *TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
+	auto* SourceASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+	auto* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
 	if (SourceASC && TargetASC && IMobaCombatUnitInterface::CanAttack(GetOwner(), &Target))
 	{
 		auto Context = SourceASC->MakeEffectContext();
@@ -144,12 +145,13 @@ void AMobaProjectileBase::OnRep_Impact()
 		return;
 	Body->SetVisibility(false);
 	for (auto& FX : FlightFX)
-		if (IsValid(FX)) FX->DestroyComponent();
+		if (IsValid(FX))
+			FX->DestroyComponent();
 	FlightFX.Reset();
 	UMobaCuePalette::Emit(*this, ImpactParticles, FVector::ZeroVector, .68f);
 	OnProjectileImpacted(GetActorLocation());
 }
-void AMobaProjectileBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+void AMobaProjectileBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaProjectileBase, bImpacted);

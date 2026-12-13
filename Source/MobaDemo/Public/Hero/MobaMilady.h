@@ -28,7 +28,7 @@ class MOBADEMO_API AMobaMiladyMechCharacter : public AMobaSummonCharacter
 		bMatchEndingCleanup = true;
 	}
 	virtual void LifeSpanExpired() override;
-	virtual void HandleDeath(AActor *Killer) override;
+	virtual void HandleDeath(AActor* Killer) override;
 
   private:
 	void TriggerMechSelfDestruct();
@@ -48,13 +48,13 @@ class MOBADEMO_API AMobaSummonAIController : public AMobaMinionAIController
 	{
 		Think();
 	}
-	UFUNCTION(BlueprintPure) AActor *FocusEnemy() const
+	UFUNCTION(BlueprintPure) AActor* FocusEnemy() const
 	{
 		return GetCombatAimTarget();
 	}
 
   protected:
-	virtual AActor *SelectPriorityTarget() const override;
+	virtual AActor* SelectPriorityTarget() const override;
 };
 
 UCLASS()
@@ -63,7 +63,10 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 	GENERATED_BODY()
   public:
 	AMobaMiladyDroneActor();
-	virtual UAbilitySystemComponent *GetAbilitySystemComponent() const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	UPROPERTY(ReplicatedUsing = OnRep_Scan) FVector_NetQuantize Scan;
+	UFUNCTION() void OnRep_Scan();
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	virtual void Tick(float Delta) override;
 	void Split();
 	void Launch(float Range, bool bChild, float Power);
@@ -100,15 +103,15 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	GENERATED_BODY()
   public:
 	AMobaMilady();
-	virtual void HandleDeath(AActor *Killer) override;
+	virtual void HandleDeath(AActor* Killer) override;
 	UFUNCTION(Server, Reliable) void Server_SplitDrone();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UMobaAbilityCharges> Charges;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> DamageEffect;
 	void Deploy(FVector Point, int32 Count, TSubclassOf<UGameplayEffect> Activation = nullptr);
 	void Fly(FVector Direction, float Power);
-	void DroneEnded(AMobaMiladyDroneActor *Drone);
-	void Mark(AActor *Enemy, int32 UltRank, TSubclassOf<UGameplayEffect> Frenzy);
-	bool DamageEnemy(AActor *Target, float Amount);
+	void DroneEnded(AMobaMiladyDroneActor* Drone);
+	void Mark(AActor* Enemy, int32 UltRank, TSubclassOf<UGameplayEffect> Frenzy);
+	bool DamageEnemy(AActor* Target, float Amount);
 	UPROPERTY(BlueprintReadOnly)
 	float AccumulatedTotalDamage = 0;
 
@@ -121,9 +124,9 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> Rally;
 
   private:
-	bool Mine(AActor *Attacker) const;
-	void Reward(AActor &Victim, AActor *Killer, FGameplayTag Type);
-	void Track(AActor &Victim, AActor *Attacker, float Amount);
+	bool Mine(AActor* Attacker) const;
+	void Reward(AActor& Victim, AActor* Killer, FGameplayTag Type);
+	void Track(AActor& Victim, AActor* Attacker, float Amount);
 	void Detonate();
 	void ClearMark();
 	void MatchChanged();
@@ -142,16 +145,16 @@ class MOBADEMO_API UMobaGA_Milady : public UMobaHeroSkill
 {
 	GENERATED_BODY()
   public:
-	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *Info,
-									const FGameplayTagContainer *SourceTags = nullptr,
-									const FGameplayTagContainer *TargetTags = nullptr,
-									FGameplayTagContainer *OptionalRelevantTags = nullptr) const override;
+	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
+	                                const FGameplayTagContainer* SourceTags = nullptr,
+	                                const FGameplayTagContainer* TargetTags = nullptr,
+	                                FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 
   protected:
 	virtual bool UsesCursorData() const override;
-	virtual bool ValidateCursor(AActor *Source) override;
-	virtual UAnimMontage *PrepareAttack(AActor *Source) override;
-	virtual void ResolveHit_Implementation(AActor *Source) override;
+	virtual bool ValidateCursor(AActor* Source) override;
+	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
+	virtual void ResolveHit_Implementation(AActor* Source) override;
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> ActivationEffect;
 	UPROPERTY(EditDefaultsOnly)
@@ -167,7 +170,7 @@ class MOBADEMO_API AMobaSignalDevice : public AMobaProjectileBase
 	{
 		return true;
 	}
-	virtual void OnServerHit(AActor &Target, float Damage) override;
+	virtual void OnServerHit(AActor& Target, float Damage) override;
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> Slow;
 	UPROPERTY(EditDefaultsOnly)

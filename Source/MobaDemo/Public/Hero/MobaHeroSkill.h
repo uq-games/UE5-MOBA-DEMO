@@ -13,15 +13,19 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
 	{
 		return Preview.CastRange;
 	}
-	virtual bool GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo &Out) const override;
+	virtual bool GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo& Out) const override;
 
   protected:
 	UPROPERTY(EditDefaultsOnly) FMobaAbilityPreviewInfo Preview;
-	FActiveGameplayEffectHandle Status(AActor *Target, TSubclassOf<UGameplayEffect> Effect) const;
-	void SafeDash(AMobaHeroCharacter &Hero, float MaxTravel, FVector Direction = FVector::ZeroVector);
+	FActiveGameplayEffectHandle Status(AActor* Target, TSubclassOf<UGameplayEffect> Effect) const;
+	FVector SafeDash(AMobaHeroCharacter& Hero, float MaxTravel, FVector Direction = FVector::ZeroVector);
+	void Travel(AMobaHeroCharacter& Hero, FVector Target, float Duration, float Height, TFunction<void()> Finish);
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
+	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
+	bool bTravelling = false;
 	void Impact(FGameplayTag Cue, FVector Position, float Radius) const;
-	AActor *PickTarget(AActor *Source, float Reach) const;
-	static void Consume(UAbilitySystemComponent &ASC, FGameplayTag Tag);
+	AActor* PickTarget(AActor* Source, float Reach) const;
+	static void Consume(UAbilitySystemComponent& ASC, FGameplayTag Tag);
 };
 
 UCLASS()
@@ -40,17 +44,17 @@ class MOBADEMO_API UMobaGA_LiuEr : public UMobaHeroSkill
 	GENERATED_BODY()
   public:
 	UMobaGA_LiuEr();
-	virtual float GetCastRangeFor(const UAbilitySystemComponent &ASC) const override;
-	virtual bool PreviewFor(const UAbilitySystemComponent &ASC, FMobaAbilityPreviewInfo &Out) const override;
+	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
+	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const override;
 	void ReleaseW(FVector Point);
 	void Redirect(FVector Point);
 
   protected:
-	virtual UAnimMontage *PrepareAttack(AActor *Source) override;
-	virtual bool BeginSequence(AActor *Source) override;
+	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
+	virtual bool BeginSequence(AActor* Source) override;
 	virtual bool UsesCursorData() const override;
-	virtual void ResolveHit_Implementation(AActor *Source) override;
-	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	virtual void ResolveHit_Implementation(AActor* Source) override;
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
 	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
 	UPROPERTY(EditDefaultsOnly)
 	TObjectPtr<UAnimMontage> HeavyMontage;
@@ -73,6 +77,7 @@ class MOBADEMO_API UMobaGA_LiuEr : public UMobaHeroSkill
 		Idle,
 		Combo,
 		Charging,
+		Travelling,
 		Strikes,
 		Channel
 	};
@@ -84,8 +89,8 @@ class MOBADEMO_API UMobaGA_LiuEr : public UMobaHeroSkill
 	FVector Heading = FVector::ForwardVector;
 	TWeakObjectPtr<AActor> ComboTarget;
 	void Advance();
-	void Slash(AMobaLiuErCharacter &Hero, bool bVault);
-	void FinishRush(AMobaLiuErCharacter &Hero);
+	void Slash(AMobaLiuErCharacter& Hero, bool bVault);
+	void FinishRush(AMobaLiuErCharacter& Hero, FVector Start);
 	void Complete(bool Cancelled = false);
 };
 
@@ -98,9 +103,9 @@ class MOBADEMO_API UMobaGA_Recall : public UMobaGameplayAbility
 	void RideCloud();
 
   protected:
-	virtual void ActivateAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
-	                             FGameplayAbilityActivationInfo Activation, const FGameplayEventData *Data) override;
-	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	virtual void ActivateAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
+	                             FGameplayAbilityActivationInfo Activation, const FGameplayEventData* Data) override;
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
 	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> RecallEffect;
@@ -108,6 +113,8 @@ class MOBADEMO_API UMobaGA_Recall : public UMobaGameplayAbility
 	TSubclassOf<UGameplayEffect> CloudEffect;
 
   private:
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UAnimMontage> RecallClip;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UAnimMontage> CloudClip;
 	void ReturnHome();
 	void Fly();
 	bool SetState(TSubclassOf<UGameplayEffect> Effect);

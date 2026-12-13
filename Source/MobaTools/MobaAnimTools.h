@@ -5,18 +5,23 @@
 UCLASS()
 class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 {
- GENERATED_BODY()
-public:
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static void ConfigureProbe(AActor *Unit, FName Field, float Value);
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static FVector SkillProbe(AActor *Unit, FName Input);
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static TArray<float> DamageProbe(AActor *Unit, bool Reset);
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static bool ConfigureLocomotion(class UAnimBlueprint *Blueprint, class UAnimSequence *Idle, class UAnimSequence *Jog);
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static void ClickWidget(class UButton *Button);
-  UFUNCTION(BlueprintCallable, Category = "MobaEditor")
-  static bool ClickMap(class UUserWidget *MapWidget, FVector2D UV);
+	GENERATED_BODY()
+  public:
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool SequenceMontage(class UAnimMontage* Montage, const TArray<UAnimSequence*>& Clips,
+	                            const TArray<float>& Times, bool Loop);
+
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static void ConfigureProbe(AActor* Unit, FName Field, float Value);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static FVector SkillProbe(AActor* Unit, FName Input);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static TArray<float> DamageProbe(AActor* Unit, bool Reset);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool ConfigureLocomotion(class UAnimBlueprint* Blueprint, class UAnimSequence* Idle,
+	                                class UAnimSequence* Jog);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static void ClickWidget(class UButton* Button);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool ClickMap(class UUserWidget* MapWidget, FVector2D UV);
 };

@@ -14,9 +14,9 @@ struct MOBADEMO_API FMobaCueStyle
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> Ground;
-	UPROPERTY(EditAnywhere) FLinearColor DarkRimColor = FLinearColor(.02f,.07f,.16f);
-	UPROPERTY(EditAnywhere) FLinearColor PrimaryColor = FLinearColor(.06f,.62f,.94f);
-	UPROPERTY(EditAnywhere) FLinearColor CoreColor = FLinearColor(1,.82f,.38f);
+	UPROPERTY(EditAnywhere) FLinearColor DarkRimColor = FLinearColor(.02f, .07f, .16f);
+	UPROPERTY(EditAnywhere) FLinearColor PrimaryColor = FLinearColor(.06f, .62f, .94f);
+	UPROPERTY(EditAnywhere) FLinearColor CoreColor = FLinearColor(1, .82f, .38f);
 	UPROPERTY(EditAnywhere) TObjectPtr<class UParticleSystem> LoopParticle;
 	UPROPERTY(EditAnywhere) TObjectPtr<UParticleSystem> BurstParticle;
 	UPROPERTY(EditAnywhere) TArray<TObjectPtr<UParticleSystem>> Layers;
@@ -37,12 +37,17 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 {
 	GENERATED_BODY()
 
-public:
+  public:
+	UPROPERTY(EditAnywhere) TObjectPtr<UStaticMesh> BeamMesh;
+	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> ActionGlow;
+	UPROPERTY(EditAnywhere) TArray<TObjectPtr<class UAnimSequence>> CloneSwings;
+
 	UPROPERTY(EditAnywhere) TMap<FGameplayTag, FMobaCueStyle> Styles;
 
-	static void DisplayActorCue(class UAbilitySystemComponent* ASC, const class UGameplayEffect* Cosmetic, bool bActive);
+	static void DisplayActorCue(class UAbilitySystemComponent* ASC, const class UGameplayEffect* Cosmetic,
+	                            bool bActive);
 	static const UMobaCuePalette* ForWorld(const UWorld* World);
-	static class UParticleSystemComponent* Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset,
-		float Scale, USceneComponent* Parent = nullptr, FName Socket = NAME_None);
+	static class UParticleSystemComponent* Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset, float Scale,
+	                                            USceneComponent* Parent = nullptr, FName Socket = NAME_None);
 	static UStaticMeshComponent* AddAccent(AActor& Owner, const FMobaCueStyle& Style, float Radius, float Z);
 };
