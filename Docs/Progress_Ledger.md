@@ -174,3 +174,27 @@
 六耳 Q 起手到命中增加 0.15 秒，W 和 E 的位移改为分帧。旧采样过早时读不到 Q 或 E 的最后一次伤害，海诺领域也会漏读敌方 Q。更新 `Scripts/Test7.py` 的读取时刻，保留原有 343 项判定和数值，最终整轮无重试。专项测试还验证了米莱狄 W/E 施放时头部未异常偏离角色。程序化场景使用定位、属性、冷却及时间倍率控制，未验证完整自然对局、打包、弱网和整局性能。
 
 **日志边界**　编辑器仍有 Phase 8 记录的 13 条 AutomationTest Condition failed 及旧 Rig、KiteDemo 警告。最终 Gallery.log 中 1 次、PIE7.log 红塔密集受击时 5 次 `GameplayCue.Combat.Hit` 触发 UE 单次网络更新的 RPC 限流警告。可能漏播个别瞬时飘字或音效，未提高引擎 RPC 上限。服务端伤害、视野、持续特效和终爆断言通过。离屏验收使用 `-nosound`，不代表已完成听感、物理全屏焦点或人工美术验收。
+
+### Phase 10 头顶状态、印记与战场提示（2026-12-13）
+
+**已有修复**　用本地提交 `54867f4` 留档海诺远程 W 起跳点锚点、形态切换和米莱狄二段 Q 等改动及原测试。开局无锚点，锚点不跟随移动。米莱狄每次仅维持一个磁场目标，分别对英雄和建筑取证。
+
+**10A**　英雄 ASC 仍在 PlayerState，非玩家单位 ASC 仍在自身。角色和建筑的 `UMobaStatusTimeline` 在权威端监听标签、GE 增删，合并同一帧的刷新事件。用 `GetActiveEffectsTimeRemainingAndDuration` 计算公开状态的结束时间和总时长，随单位复制，补足 Mixed 旁观端与 Minimal 客户端缺少的效果时长。回城、筋斗云和六耳分身使用无限 GE，由技能解除，进度按对应计时或路径长度估算。仆从寿命取自服务端实际 8 秒生命周期，包含 1 秒激活。专服在组件 BeginPlay 前移除旧屏幕血条，客户端保留原三条槽位和中心点，绑定标签与心能，读条每 0.05 秒刷新，空闲停表。海诺领域的自身移动锁不遮盖霸体。
+
+**10B**　`DA_CombatEffects` 增加朝向镜头的世界材质和地面引导贴花。命运棱镜、磁场、眩晕三星、领域护环按客户端可见时钟创建和销毁。远程 Q 沿用本机预览的射程与前向判断。只有本地主控海诺且持有同一个 OwnerOnly 锚点、相距超过 220 cm 时显示指引。敌方角色离开视野时关闭相关性通道，常驻建筑在血条切换显隐时同步更新徽章、材质和持续 Cue。海诺半透明飞矛与回响使用原法杖的非 Nanite 回退网格。飘字横移，避开头顶读条。
+
+**复现**　UE 5.9 编辑器关闭时运行 `powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 10 Build`。已提交蓝图和材质，如需重建，可通过同一入口顺序运行 `10 AssembleUI Scripts/Assemble10UI.py`、`10 AssembleFX Scripts/Assemble10FX.py`。验收日志和实机截图在 `Saved/Phase10_Verification/`，Phase 9 原始回归日志在 `Saved/Phase9_Verification/Test9.log`。
+
+| 验收 | 结果 | 证据 |
+| --- | --- | --- |
+| UE 5.9 MobaDemoEditor Win64 Development | 编译成功，0 错误，0 弃用警告，PIE 使用 D3D12 SM6 | EditorBuild.log、Test10.log |
+| `python Scripts/AuditPhase.py 9` | Violations = 0 | Audit.txt |
+| `10 Test10 Scripts/Test10Marks.py` | 双客户端专服 62/62。海诺 29、米莱狄 19、六耳 14。PHASE10 MARKS PASS 5/5 | Test10.log，5 张 P10 主图、4 张 Detail 补图，全部 1920×1080 |
+| `9 Test9 Scripts/Test9.py` | 6 组 67/67，PHASE9 SHOWCASE PASS 12/12。读回 22 张图标、12 个技能蓝图、2 把法杖、96 个草丛组件和 192 个 HUD 控件 | Test9.log |
+| `10 Core Scripts/Test10Core.py` | 原 Test7 七组 124/124。forms 26、tower7 12、planes 17、rush 33、vault 12、fate 14、caps 10 | Core.log |
+
+**验收观察**　双客户端专服检查了远程 Q 命中英雄与小兵、回响高亮、续时、远离视野和 430 cm 近距离入草。专服抽查无头顶 WidgetComponent、材质面片或指引，敌方客户端无锚点方向组件。首轮检查发现同进程 PIE 会初始化旧血条，塔楼模型会挡住信标，第二轮发现血条离开 Slate 后仍保留子控件可见标记。修正后，塔上磁场未到期时移出视野，血条、徽章、悬浮信标和持续 Cue 均隐藏，返回后剩余进度为 49.6%。还验证了仆从激活与狂暴、眩晕切换至陷地或减速、心能 20→35→60、回城切换至筋斗云及受击中断。归档的 9 张 PNG 与引擎输出逐字节一致，本机 `index.html` 可查看大图，塔上信标见 `Detail_TowerBeacon.png`。
+
+**范围与日志**　本轮三套脚本均退出 0，合计 253 项通过。三份日志各有启动阶段既存的 13 条 `LogAutomationTest: Error: Condition failed`，和改动前 Test9 日志一致，无其他 Error 行。PIE 离屏且静音，使用定位、属性、冷却和时间倍率控制，未进行独立服务端打包、弱网、自然整局或性能验收。没有新增 GameplayTag、GE 或需手工填写的蓝图默认值。
+
+本地提交为 `0d8b57e`（10A）、`9cd7873`（10B 与可见性修正）、`6bd6589`（回归与截图脚本）。
