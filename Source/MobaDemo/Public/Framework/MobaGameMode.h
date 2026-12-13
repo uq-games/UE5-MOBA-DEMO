@@ -1,18 +1,23 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/MobaUnitDeathListener.h"
 #include "GameFramework/GameModeBase.h"
+#include "GameplayTagContainer.h"
+#include "TimerManager.h"
 #include "MobaGameMode.generated.h"
 
 class AController;
 class APlayerController;
 class AMobaHeroCharacter;
+class AMobaPlayerState;
+class APlayerStart;
 
 /**
  * 1v1 MOBA 权威游戏模式（仅存在于 Dedicated Server）
  */
 UCLASS()
-class MOBADEMO_API AMobaGameMode : public AGameModeBase
+class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathListener
 {
 	GENERATED_BODY()
 
@@ -21,10 +26,32 @@ public:
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
-	void ScheduleHeroRespawn(AMobaHeroCharacter& Hero) const;
-	bool TryRespawnHero(AMobaHeroCharacter& Hero) const;
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCombatEvent, AActor&, AActor*, float);
+	FOnCombatEvent OnUnitDamaged;
+	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCombatReward, AActor&, AActor*, FGameplayTag);
+	FOnCombatReward OnCombatReward;
+	virtual void HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType);
+	virtual void NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Damage) override
+	{
+		OnUnitDamaged.Broadcast(Victim, Attacker, Damage);
+	}
+	virtual void HandleUnitDied(AActor& Victim, AActor* KillerActor) override;
+	virtual void Logout(AController* Exiting) override;
 
 protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Match|Team")
+	TMap<FGameplayTag, FName> TeamPlayerStartTagAliases;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Respawn", meta = (ClampMin = "0.1"))
 	float RespawnDelay = 5.0f;
+
+private:
+	void EndMatch(const FGameplayTag& Winner);
+	APlayerStart* FindTeamPlayerStart(const FGameplayTag& TeamTag) const;
+	void ScheduleHeroRespawn(AMobaPlayerState& Player, AMobaHeroCharacter& Hero, float Delay);
+	void TryCompleteRespawn(TWeakObjectPtr<AMobaPlayerState> Player, TWeakObjectPtr<AMobaHeroCharacter> Hero);
+
+	TMap<TWeakObjectPtr<AMobaPlayerState>, FTimerHandle> RespawnTimers;
 };

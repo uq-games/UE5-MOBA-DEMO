@@ -1,12 +1,28 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/GameStateBase.h"
 #include "MobaGameState.generated.h"
 
 /**
  * 1v1 MOBA 同步游戏状态骨架
  */
+UENUM(BlueprintType)
+enum class EMobaMatchPhase : uint8
+{
+	InProgress,
+	Ended
+};
+
+USTRUCT(BlueprintType)
+struct FMobaMatchResult
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) EMobaMatchPhase Phase = EMobaMatchPhase::InProgress;
+	UPROPERTY(BlueprintReadOnly) FGameplayTag WinningTeamTag;
+};
+
 UCLASS()
 class MOBADEMO_API AMobaGameState : public AGameStateBase
 {
@@ -14,6 +30,12 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+	UPROPERTY(ReplicatedUsing = OnRep_MatchResult, BlueprintReadOnly, Category = "Match") FMobaMatchResult MatchResult;
+	DECLARE_MULTICAST_DELEGATE(FOnMatchResultChanged);
+	FOnMatchResultChanged OnMatchResultChanged;
+	void EndMatch(FGameplayTag Winner);
+	UFUNCTION() void OnRep_MatchResult();
 	virtual void AddPlayerState(APlayerState* PlayerState) override;
 	virtual void RemovePlayerState(APlayerState* PlayerState) override;
 

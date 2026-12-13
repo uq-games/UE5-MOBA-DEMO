@@ -1,0 +1,85 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "GameplayTagContainer.h"
+#include "TimerManager.h"
+#include "MobaTargetedMontageAbility.generated.h"
+
+class AActor;
+class AMobaCharacterBase;
+class UAnimMontage;
+class UGameplayEffect;
+struct FOverlapResult;
+
+UCLASS(Abstract, Blueprintable)
+class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UMobaTargetedMontageAbility();
+	virtual bool StopsClickMove() const override { return bStopMovementOnActivate; }
+
+protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
+	bool bCanHitStructures = true;
+	TWeakObjectPtr<AActor> RequestedTarget;
+	bool CanHit(const AActor* Source, const AActor* Candidate) const;
+
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	                             const FGameplayAbilityActivationInfo ActivationInfo,
+	                             const FGameplayEventData* TriggerEventData) override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	                        const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility,
+	                        bool bWasCancelled) override;
+
+	UFUNCTION(BlueprintNativeEvent, Category = "Ability|Targeting")
+	void ResolveHit(AActor* SourceCharacter);
+	virtual void ResolveHit_Implementation(AActor* SourceCharacter);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Montage")
+	bool bStopMovementOnActivate = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Montage")
+	bool bOrientToAimDirection = true;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting", meta = (ClampMin = "0.01"))
+	float AimDataTimeoutSeconds = 1.0f;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Ability|Targeting")
+	TArray<AActor*> FindActorsInAimSphere(float ForwardOffset, float Radius) const;
+
+	FVector GetAttackCenter(const AActor& SourceCharacter, float ForwardOffset) const;
+	void FindPawnOverlaps(const AActor& SourceCharacter, float ForwardOffset, float Radius,
+	                      TArray<FOverlapResult>& OutOverlaps) const;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Montage")
+	TObjectPtr<UAnimMontage> AttackMontage;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Montage")
+	FGameplayTag HitEventTag;
+
+private:
+	void OnAimDataReceived(const FGameplayAbilityTargetDataHandle& TargetData, FGameplayTag ApplicationTag);
+	void OnAimDataTimeout();
+	void ClearAimWait(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActivationInfo& ActivationInfo);
+	void StartAttack(const FVector& Direction);
+	void ResolveHitOnce();
+	void FinishAttack(bool bWasCancelled);
+
+	UFUNCTION()
+	void OnHitEvent(FGameplayEventData Payload);
+
+	UFUNCTION()
+	void OnMontageCompleted();
+
+	UFUNCTION()
+	void OnMontageInterrupted();
+
+	FDelegateHandle AimDataDelegateHandle;
+	FTimerHandle AimDataTimeoutHandle;
+	FTimerHandle MontageTimeoutHandle;
+	FVector AimDirection = FVector::ForwardVector;
+	bool bHitResolved = false;
+};

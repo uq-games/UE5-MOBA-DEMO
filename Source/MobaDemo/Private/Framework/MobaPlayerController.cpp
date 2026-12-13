@@ -1,35 +1,21 @@
 #include "Framework/MobaPlayerController.h"
-#include "AbilitySystem/Abilities/MobaGA_BasicAttack.h"
-#include "AbilitySystem/Abilities/MobaGA_SkillQ.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "Camera/MobaCameraRig.h"
+#include "Camera/MobaCameraControlComponent.h"
 #include "Character/MobaHeroCharacter.h"
 #include "CollisionQueryParams.h"
-#include "Engine/EngineTypes.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Framework/MobaClickMoveComponent.h"
+#include "Framework/MobaInputConfig.h"
 #include "Framework/MobaPlayerState.h"
-#include "GameplayTagContainer.h"
 #include "InputAction.h"
-#include "InputActionValue.h"
-#include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "MobaGameplayTags.h"
-#include "NavigationData.h"
-#include "NavigationPath.h"
-#include "NavigationSystem.h"
-#include "Presentation/MobaMoveFeedback.h"
+#include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
-
-namespace
-{
-	constexpr float ContinuousGoalChangeDistance = 80.0f;
-	constexpr double SteeringResponse = 10.0;
-	constexpr double MaxSteeringLagDegrees = 32.0;
-	constexpr float ChaseUpdateInterval = 0.15f;
-}
 
 AMobaPlayerController::AMobaPlayerController()
 {
@@ -37,36 +23,38 @@ AMobaPlayerController::AMobaPlayerController()
 	bShowMouseCursor = true;
 	bEnableClickEvents = true;
 	bEnableMouseOverEvents = true;
-	BattleHUDClass = UMobaHUDWidget::StaticClass();
+	CameraControl = CreateDefaultSubobject<UMobaCameraControlComponent>(TEXT("CameraControl"));
+	ClickMove = CreateDefaultSubobject<UMobaClickMoveComponent>(TEXT("ClickMove"));
 }
 
 void AMobaPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
-
 	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
-	FActorSpawnParameters LocalActorSpawnParameters;
-	LocalActorSpawnParameters.Owner = this;
-	LocalActorSpawnParameters.ObjectFlags |= RF_Transient;
-	CameraRig = GetWorld()->SpawnActor<AMobaCameraRig>(GetFocalLocation(), FRotator::ZeroRotator, LocalActorSpawnParameters);
-	if (CameraRig)
-	{
-		CameraRig->FollowPawn(GetLivingCameraTarget(), 0.0f);
-		SetViewTarget(CameraRig);
-	}
-	MoveFeedback = GetWorld()->SpawnActor<AMobaMoveFeedback>(FVector::ZeroVector, FRotator::ZeroRotator, LocalActorSpawnParameters);
 	if (BattleHUDClass)
 	{
 		BattleHUD = CreateWidget<UMobaHUDWidget>(this, BattleHUDClass);
 		if (BattleHUD)
 		{
 			BattleHUD->SetVisibility(ESlateVisibility::HitTestInvisible);
-			BattleHUD->AddToViewport();
+			BattleHUD->AddToPlayerScreen();
 		}
+	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("%s has no BattleHUDClass."), *GetName());
+	}
+
+	if (SkillIndicatorClass)
+	{
+		FActorSpawnParameters Spawn;
+		Spawn.Owner = this;
+		Spawn.ObjectFlags |= RF_Transient;
+		SkillIndicator = GetWorld()->SpawnActor<AMobaSkillIndicator>(SkillIndicatorClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
 	}
 
 	FInputModeGameAndUI InputMode;
@@ -84,28 +72,20 @@ void AMobaPlayerController::BeginPlay()
 
 void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	CancelChase();
 	if (BattleHUD)
 	{
 		BattleHUD->RemoveFromParent();
 		BattleHUD = nullptr;
 	}
-	if (CameraMappingContext)
+	if (IsValid(SkillIndicator))
 	{
-		if (UEnhancedInputLocalPlayerSubsystem* InputSubsystem =
-			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-		{
-			InputSubsystem->RemoveMappingContext(CameraMappingContext);
-		}
+		SkillIndicator->Destroy();
 	}
-	if (IsValid(CameraRig))
+	SkillIndicator = nullptr;
+	if (UEnhancedInputLocalPlayerSubsystem* Input = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+		Input && DefaultMappingContext && IsLocalController())
 	{
-		CameraRig->Destroy();
-		CameraRig = nullptr;
-	}
-	if (IsValid(MoveFeedback))
-	{
-		MoveFeedback->Destroy();
+		Input->RemoveMappingContext(DefaultMappingContext);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -113,7 +93,7 @@ void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 void AMobaPlayerController::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
-	if (IsLocalController() && BattleHUD)
+	if (BattleHUD)
 	{
 		BattleHUD->BindToPlayerState(GetPlayerState<AMobaPlayerState>());
 	}
@@ -122,234 +102,189 @@ void AMobaPlayerController::OnRep_PlayerState()
 void AMobaPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer)
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(InputComponent);
+	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer || !Input)
 	{
 		return;
 	}
 
-	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
-	if (!IsValid(EnhancedInput))
+	if (MoveAction)
 	{
-		return;
+		Input->BindAction(MoveAction, ETriggerEvent::Started, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveStarted);
+		Input->BindAction(MoveAction, ETriggerEvent::Triggered, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveTriggered);
+		Input->BindAction(MoveAction, ETriggerEvent::Completed, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveEnded);
+		Input->BindAction(MoveAction, ETriggerEvent::Canceled, ClickMove.Get(), &UMobaClickMoveComponent::OnMoveEnded);
 	}
-
-	if (IsValid(MoveAction))
+	if (StopMoveAction)
 	{
-		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Started, this, &AMobaPlayerController::OnMoveStarted);
-		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AMobaPlayerController::OnMoveTriggered);
-		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Completed, this, &AMobaPlayerController::OnMoveEnded);
-		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::OnMoveEnded);
+		Input->BindAction(StopMoveAction, ETriggerEvent::Started, ClickMove.Get(), &UMobaClickMoveComponent::CancelMoveCommand);
 	}
-	if (IsValid(ZoomAction))
+	CameraControl->BindInput(*Input, ZoomAction);
+	if (InputConfig)
 	{
-		EnhancedInput->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &AMobaPlayerController::OnZoomTriggered);
+		for (const FMobaAbilityInputBinding& Binding : InputConfig->AbilityBindings)
+		{
+			BindAbilityInput(*Input, Binding);
+		}
 	}
-	if (IsValid(StopMoveAction))
+	else
 	{
-		EnhancedInput->BindAction(StopMoveAction, ETriggerEvent::Started, this, &AMobaPlayerController::OnStopMoveStarted);
+		BindAbilityInput(*Input, {BasicAttackAction, MobaTags::Ability_Attack_Basic, false});
+		BindAbilityInput(*Input, {SkillQAction, MobaTags::Ability_Skill_Q, true});
 	}
-	if (IsValid(BasicAttackAction))
-	{
-		EnhancedInput->BindAction(BasicAttackAction, ETriggerEvent::Started, this, &AMobaPlayerController::OnBasicAttackStarted);
-	}
-	if (IsValid(SkillQAction))
-	{
-		EnhancedInput->BindAction(SkillQAction, ETriggerEvent::Started, this, &AMobaPlayerController::OnSkillQStarted);
-		EnhancedInput->BindAction(SkillQAction, ETriggerEvent::Completed, this, &AMobaPlayerController::OnSkillQCompleted);
-		EnhancedInput->BindAction(SkillQAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::OnSkillQCanceled);
-	}
-	BindCameraInput(*EnhancedInput);
 }
 
-void AMobaPlayerController::BindCameraInput(UEnhancedInputComponent& EnhancedInput)
+void AMobaPlayerController::BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding)
 {
-	if (!CameraMappingContext)
+	if (!Binding.InputAction || !Binding.InputTag.IsValid())
 	{
-		UEnhancedInputLocalPlayerSubsystem* InputSubsystem =
-			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
-		if (!InputSubsystem)
-		{
-			return;
-		}
-
-		CameraMappingContext = NewObject<UInputMappingContext>(this);
-		ToggleCameraAction = NewObject<UInputAction>(this);
-		RecenterCameraAction = NewObject<UInputAction>(this);
-		CameraMappingContext->MapKey(ToggleCameraAction, EKeys::Y);
-		CameraMappingContext->MapKey(RecenterCameraAction, EKeys::SpaceBar);
-		InputSubsystem->AddMappingContext(CameraMappingContext, 0);
+		return;
 	}
-
-	EnhancedInput.BindAction(ToggleCameraAction, ETriggerEvent::Started, this, &AMobaPlayerController::ToggleCameraLock);
-	EnhancedInput.BindAction(RecenterCameraAction, ETriggerEvent::Started, this, &AMobaPlayerController::RecenterCamera);
+	if (Binding.bPreviewOnHoldActivateOnRelease)
+	{
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this, &AMobaPlayerController::StartPreview, Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Completed, this, &AMobaPlayerController::CommitPreview, Binding.InputTag);
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::CancelPreview, Binding.InputTag);
+	}
+	else
+	{
+		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this, &AMobaPlayerController::ActivateAbilityInput, Binding.InputTag);
+	}
 }
 
 void AMobaPlayerController::PlayerTick(float DeltaTime)
 {
 	Super::PlayerTick(DeltaTime);
-
-	if (IsLocalController())
+	if (IsLocalController() && GetNetMode() != NM_DedicatedServer)
 	{
-		if (ChaseTimer.IsValid() && !IsChaseTargetValid())
-		{
-			CancelChase();
-		}
-		FollowCachedPath(DeltaTime);
+		ClickMove->UpdateMovement(DeltaTime);
 	}
 }
 
 void AMobaPlayerController::UpdateCameraManager(float DeltaSeconds)
 {
-	if (CameraRig)
+	const bool bLocalView = IsLocalController() && GetNetMode() != NM_DedicatedServer;
+	if (bLocalView)
 	{
-		const APawn* Target = bLockCameraToHero ? GetLivingCameraTarget() : nullptr;
-		CameraRig->FollowPawn(Target, DeltaSeconds);
-		if (!Target)
-		{
-			const FVector2D ScreenDirection(
-				static_cast<int32>(IsInputKeyDown(EKeys::Right)) - static_cast<int32>(IsInputKeyDown(EKeys::Left)),
-				static_cast<int32>(IsInputKeyDown(EKeys::Up)) - static_cast<int32>(IsInputKeyDown(EKeys::Down)));
-			CameraRig->Pan(ScreenDirection, DeltaSeconds);
-		}
-		if (GetViewTarget() != CameraRig)
-		{
-			SetViewTarget(CameraRig);
-		}
+		CameraControl->UpdateView(GetLivingCameraTarget(), DeltaSeconds);
 	}
 	Super::UpdateCameraManager(DeltaSeconds);
-	UpdateMoveCursorPreview();
-	UpdateSkillQPreview();
+	if (bLocalView)
+	{
+		ClickMove->UpdateMoveCursorPreview();
+		UpdateSkillPreview();
+	}
 }
 
 void AMobaPlayerController::StopAutoMove()
 {
-	if (APawn* ControlledPawn = PathPawn.Get(); ControlledPawn && ControlledPawn == GetPawn())
-	{
-		ControlledPawn->ConsumeMovementInputVector();
-	}
-	CachedPathPoints.Reset();
-	LastProjectedMoveGoal.Reset();
-	MoveDirection = FVector::ZeroVector;
-	PathPawn.Reset();
-	CurrentPathIndex = INDEX_NONE;
-	if (MoveFeedback)
-	{
-		MoveFeedback->ClearDestination();
-	}
+	ClickMove->StopAutoMove();
 }
 
-void AMobaPlayerController::OnMoveStarted()
+const APawn* AMobaPlayerController::GetLivingCameraTarget() const
 {
-	CancelChase();
+	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	return IsValid(Hero) && !Hero->IsDead() ? Hero : nullptr;
+}
+
+void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
+{
 	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
-	FHitResult Hit;
-	if (CanIssueMoveCommand() && Hero && TraceCombatCursor(*Hero, Hit))
+	if (!IsLocalController() || !IsValid(Hero))
 	{
-		AMobaCharacterBase* Enemy = Cast<AMobaCharacterBase>(Hit.GetActor());
-		if (Hero->IsHostileTo(Enemy) && !Enemy->IsDead())
+		return;
+	}
+	if (UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+		ASC && ASC->GetAvatarActor() == Hero)
+	{
+		const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
+		const bool bStopsClickMove = Ability && Ability->StopsClickMove();
+		if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
 		{
-			StopAutoMove();
-			OnMoveEnded();
-			bSuppressContinuousMove = true;
-			ChasePawn = Hero;
-			ChaseTarget = Enemy;
-			GetWorldTimerManager().SetTimer(ChaseTimer, this, &AMobaPlayerController::UpdateChase, ChaseUpdateInterval, true);
-			UpdateChase();
-			return;
+			ClickMove->CancelMoveCommand();
 		}
 	}
-
-	bMoveInputHeld = true;
-	bSuppressContinuousMove = false;
-	IssueMoveToCursor(true);
 }
 
-void AMobaPlayerController::OnMoveTriggered()
+void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 {
-	if (!bSuppressContinuousMove)
+	if (const APawn* LivingPawn = GetLivingCameraTarget())
 	{
-		IssueMoveToCursor(false);
+		ActivePreviewInputTag = InputTag;
+		PreviewPawn = LivingPawn;
 	}
 }
 
-void AMobaPlayerController::OnMoveEnded()
+void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 {
-	bMoveInputHeld = false;
-	if (MoveFeedback)
+	if (InputTag == ActivePreviewInputTag)
 	{
-		MoveFeedback->ClearCursorPreview();
+		const bool bSamePawn = PreviewPawn.IsValid() && PreviewPawn.Get() == GetLivingCameraTarget();
+		CancelPreview(InputTag);
+		if (bSamePawn)
+		{
+			ActivateAbilityInput(InputTag);
+		}
 	}
 }
 
-void AMobaPlayerController::OnStopMoveStarted()
+void AMobaPlayerController::CancelPreview(FGameplayTag InputTag)
 {
-	bSuppressContinuousMove = true;
-	CancelChase();
-	StopAutoMove();
-	OnMoveEnded();
-}
-
-void AMobaPlayerController::OnZoomTriggered(const FInputActionValue& Value)
-{
-	if (CameraRig)
+	if (InputTag == ActivePreviewInputTag)
 	{
-		CameraRig->AdjustZoom(Value.Get<float>());
+		ActivePreviewInputTag = FGameplayTag();
+		PreviewPawn.Reset();
+		if (SkillIndicator)
+		{
+			SkillIndicator->HidePreview();
+		}
 	}
 }
 
-void AMobaPlayerController::OnBasicAttackStarted()
+void AMobaPlayerController::UpdateSkillPreview()
 {
-	TryActivateHeroAbilityByTag(MobaTags::Ability_Attack_Basic);
-}
-
-void AMobaPlayerController::OnSkillQStarted()
-{
-	bSkillQPressed = IsLocalController() && GetLivingCameraTarget();
-}
-
-void AMobaPlayerController::OnSkillQCompleted()
-{
-	const bool bShouldCast = bSkillQPressed;
-	OnSkillQCanceled();
-	if (bShouldCast)
+	if (!ActivePreviewInputTag.IsValid())
 	{
-		TryActivateHeroAbilityByTag(MobaTags::Ability_Skill_Q);
-	}
-}
-
-void AMobaPlayerController::OnSkillQCanceled()
-{
-	bSkillQPressed = false;
-	if (MoveFeedback)
-	{
-		MoveFeedback->HideSkillRange();
-	}
-}
-
-bool AMobaPlayerController::TryActivateHeroAbilityByTag(const FGameplayTag& InputTag)
-{
-	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
-	if (!IsLocalController() || !IsValid(Hero) || Hero->IsMovementBlocked())
-	{
-		return false;
+		return;
 	}
 
-	if (UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-		ASC && ASC->TryActivateAbilityByInputTag(InputTag))
+	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetLivingCameraTarget());
+	if (!Hero || PreviewPawn.Get() != Hero)
 	{
-		bSuppressContinuousMove = true;
-		CancelChase();
-		StopAutoMove();
-		OnMoveEnded();
-		return true;
+		CancelPreview(ActivePreviewInputTag);
+		return;
 	}
-	return false;
+	if (!SkillIndicator)
+	{
+		return;
+	}
+
+	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(ActivePreviewInputTag) : nullptr;
+	FMobaAbilityPreviewInfo Preview;
+	if (!Ability || !Ability->GetPreviewInfo(Preview))
+	{
+		SkillIndicator->HidePreview();
+		return;
+	}
+
+	const FVector Direction = GetCombatAimDirection(*Hero);
+	const FVector Center = Hero->GetActorLocation() + Direction * Preview.ForwardOffset;
+	float Remaining, Duration;
+	const bool bOnCooldown = ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
+	const bool bReady = ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);
+	SkillIndicator->ShowPreview(Center, Direction, Preview, bReady, bOnCooldown, ASC->CanAffordAbilityByInputTag(ActivePreviewInputTag));
+}
+
+AActor* AMobaPlayerController::GetCombatAimTarget() const
+{
+	return ClickMove ? ClickMove->GetAimTarget() : nullptr;
 }
 
 FVector AMobaPlayerController::GetCombatAimDirection(const APawn& Hero) const
 {
 	FHitResult Hit;
-	if (const AMobaCharacterBase* Target = CombatAimTarget.Get())
+	if (const AActor* Target = ClickMove->GetAimTarget())
 	{
 		const FVector Direction = (Target->GetActorLocation() - Hero.GetActorLocation()).GetSafeNormal2D();
 		if (!Direction.IsNearlyZero())
@@ -359,7 +294,7 @@ FVector AMobaPlayerController::GetCombatAimDirection(const APawn& Hero) const
 	}
 	if (TraceCombatCursor(Hero, Hit))
 	{
-		const AMobaCharacterBase* CursorCharacter = Cast<AMobaCharacterBase>(Hit.GetActor());
+		const AActor* CursorCharacter = Cast<IMobaCombatUnitInterface>(Hit.GetActor()) ? Hit.GetActor() : nullptr;
 		const FVector AimPoint = IsValid(CursorCharacter) && CursorCharacter != &Hero
 			? CursorCharacter->GetActorLocation() : Hit.ImpactPoint;
 		const FVector ToCursor = AimPoint - Hero.GetActorLocation();
@@ -385,311 +320,25 @@ bool AMobaPlayerController::TraceCombatCursor(const APawn& Hero, FHitResult& Hit
 		return false;
 	}
 
-	const bool bHitVisibility = GetHitResultUnderCursorByChannel(
-		UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit) && Hit.bBlockingHit;
-	FVector Origin = Hit.TraceStart;
-	FVector End = Hit.ImpactPoint;
-	if (!bHitVisibility)
+	FVector Origin, Direction;
+	if (!DeprojectMousePositionToWorld(Origin, Direction))
 	{
-		FVector Direction;
-		if (!DeprojectMousePositionToWorld(Origin, Direction))
-		{
-			return false;
-		}
-		End = Origin + Direction * HitResultTraceDistance;
+		return false;
 	}
-
-	FHitResult PawnHit;
+	// Decorative level meshes can surround a building's clickable combat capsule.
+	const FVector End = Origin + Direction * HitResultTraceDistance;
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(MobaCombatCursor), false, &Hero);
-	if (World->LineTraceSingleByObjectType(PawnHit, Origin, End, FCollisionObjectQueryParams(ECC_Pawn), Query))
+	FCollisionObjectQueryParams Types(ECC_Pawn);
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+	TArray<FHitResult> Candidates;
+	World->LineTraceMultiByObjectType(Candidates, Origin, End, Types, Query);
+	for (const FHitResult& Candidate : Candidates)
 	{
-		if (const AMobaCharacterBase* Target = Cast<AMobaCharacterBase>(PawnHit.GetActor()); Target && !Target->IsDead())
+		if (IMobaCombatUnitInterface::CanAttack(&Hero, Candidate.GetActor()))
 		{
-			Hit = PawnHit;
+			Hit = Candidate;
 			return true;
 		}
 	}
-	return bHitVisibility;
-}
-
-bool AMobaPlayerController::IsChaseTargetValid() const
-{
-	const AMobaCharacterBase* Hero = Cast<AMobaCharacterBase>(ChasePawn.Get());
-	const AMobaCharacterBase* Enemy = ChaseTarget.Get();
-	return Hero && Hero == GetPawn() && !Hero->IsDead() && Hero->IsHostileTo(Enemy) && !Enemy->IsDead();
-}
-
-void AMobaPlayerController::CancelChase()
-{
-	if (ChaseTimer.IsValid())
-	{
-		GetWorldTimerManager().ClearTimer(ChaseTimer);
-		StopAutoMove();
-	}
-	ChaseTarget.Reset();
-	ChasePawn.Reset();
-}
-
-void AMobaPlayerController::UpdateChase()
-{
-	if (!IsChaseTargetValid())
-	{
-		CancelChase();
-		return;
-	}
-	if (!CanIssueMoveCommand())
-	{
-		StopAutoMove();
-		return;
-	}
-
-	AMobaHeroCharacter* Hero = CastChecked<AMobaHeroCharacter>(ChasePawn.Get());
-	const AMobaCharacterBase* Enemy = ChaseTarget.Get();
-	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	const UMobaGA_BasicAttack* BasicAttack = ASC
-		? Cast<UMobaGA_BasicAttack>(ASC->GetAbilityByInputTag(MobaTags::Ability_Attack_Basic)) : nullptr;
-	if (!BasicAttack)
-	{
-		CancelChase();
-		return;
-	}
-	if (FVector::DistSquared2D(Hero->GetActorLocation(), Enemy->GetActorLocation()) <= FMath::Square(BasicAttack->GetAttackRange()))
-	{
-		StopAutoMove();
-		// The click authorizes one attack. GAS reads this direction synchronously during local activation.
-		TGuardValue<TWeakObjectPtr<AMobaCharacterBase>> AimGuard(CombatAimTarget, ChaseTarget);
-		TryActivateHeroAbilityByTag(MobaTags::Ability_Attack_Basic);
-		return;
-	}
-
-	UpdatePathToLocation(*Hero, Enemy->GetNavAgentLocation(), false);
-}
-
-void AMobaPlayerController::UpdateSkillQPreview()
-{
-	if (!bSkillQPressed || !MoveFeedback)
-	{
-		return;
-	}
-	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetLivingCameraTarget());
-	if (!IsValid(Hero))
-	{
-		OnSkillQCanceled();
-		return;
-	}
-	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	if (const UMobaGA_SkillQ* Skill = ASC ? Cast<UMobaGA_SkillQ>(ASC->GetAbilityByInputTag(MobaTags::Ability_Skill_Q)) : nullptr)
-	{
-		const FVector Center = Hero->GetActorLocation() + GetCombatAimDirection(*Hero) * Skill->GetSkillForwardOffset();
-		const bool bReady = !Hero->IsMovementBlocked() && !ASC->HasMatchingGameplayTag(MobaTags::Cooldown_Skill_Q)
-			&& ASC->CanAffordAbilityByInputTag(MobaTags::Ability_Skill_Q);
-		MoveFeedback->ShowSkillRange(Center, Skill->GetSkillRadius(), bReady);
-	}
-}
-
-void AMobaPlayerController::ToggleCameraLock()
-{
-	if (CameraRig && GetLivingCameraTarget())
-	{
-		bLockCameraToHero = !bLockCameraToHero;
-	}
-}
-
-void AMobaPlayerController::RecenterCamera()
-{
-	const APawn* Target = GetLivingCameraTarget();
-	if (CameraRig && Target)
-	{
-		bLockCameraToHero = true;
-		CameraRig->FollowPawn(Target, 0.0f, true);
-	}
-}
-
-const APawn* AMobaPlayerController::GetLivingCameraTarget() const
-{
-	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
-	return IsValid(Hero) && !Hero->IsDead() ? Hero : nullptr;
-}
-
-void AMobaPlayerController::UpdateMoveCursorPreview()
-{
-	if (!MoveFeedback || !bMoveInputHeld || bSuppressContinuousMove)
-	{
-		return;
-	}
-
-	// Use the current camera even on frames where the move command keeps its cached path.
-	FHitResult Hit;
-	if (CanIssueMoveCommand()
-		&& GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit)
-		&& Hit.bBlockingHit && Hit.ImpactNormal.Z >= 0.55f)
-	{
-		MoveFeedback->ShowCursorPreview(Hit.ImpactPoint, Hit.ImpactNormal);
-	}
-	else
-	{
-		MoveFeedback->ClearCursorPreview();
-	}
-}
-
-void AMobaPlayerController::IssueMoveToCursor(bool bForceRepath)
-{
-	UWorld* World = GetWorld();
-	if (!IsLocalController() || !World)
-	{
-		return;
-	}
-	if (!CanIssueMoveCommand())
-	{
-		StopAutoMove();
-		return;
-	}
-
-	const float Now = World->GetTimeSeconds();
-	if (!bForceRepath && LastRepathTime >= 0.0f && Now - LastRepathTime < ContinuousMoveRepathInterval)
-	{
-		return;
-	}
-
-	FHitResult Hit;
-	if (!GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit) || !Hit.bBlockingHit)
-	{
-		return;
-	}
-
-	APawn* ControlledPawn = GetPawn();
-	if (!IsValid(ControlledPawn))
-	{
-		return;
-	}
-	LastRepathTime = Now;
-	if (bForceRepath && MoveFeedback && Hit.ImpactNormal.Z >= 0.55f)
-	{
-		MoveFeedback->PlayClick(Hit.ImpactPoint, Hit.ImpactNormal);
-	}
-
-	UpdatePathToLocation(*ControlledPawn, Hit.ImpactPoint, bForceRepath);
-}
-
-void AMobaPlayerController::UpdatePathToLocation(APawn& InPawn, const FVector& Location, bool bForceRepath)
-{
-	APawn* ControlledPawn = &InPawn;
-	UWorld* World = GetWorld();
-	const FVector Start = ControlledPawn->GetNavAgentLocation();
-	UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-	ANavigationData* NavData = NavSystem ? NavSystem->GetNavDataForProps(ControlledPawn->GetNavAgentPropertiesRef(), Start) : nullptr;
-	if (!IsValid(NavData))
-	{
-		if (!bLoggedMissingClientNavMesh)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("Click-to-move requires local navigation data. Check the map NavMesh and Allow Client Side Navigation."));
-			bLoggedMissingClientNavMesh = true;
-		}
-		return;
-	}
-
-	FNavLocation Goal;
-	const FVector ExtendedGoalSearchExtent(500.0f, 500.0f, 300.0f);
-	if (!NavSystem->ProjectPointToNavigation(Location, Goal, INVALID_NAVEXTENT, NavData)
-		&& !NavSystem->ProjectPointToNavigation(Location, Goal, ExtendedGoalSearchExtent, NavData))
-	{
-		return;
-	}
-	if (!bForceRepath && PathPawn.Get() == ControlledPawn && LastProjectedMoveGoal.IsSet()
-		&& FVector::DistSquared(LastProjectedMoveGoal.GetValue(), Goal.Location) < FMath::Square(ContinuousGoalChangeDistance))
-	{
-		return;
-	}
-	const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Start, Goal.Location, NavData);
-	if (!IsValid(Path) || !Path->IsValid())
-	{
-		return;
-	}
-	if (Path->PathPoints.Num() < 2)
-	{
-		StopAutoMove();
-		return;
-	}
-
-	CachedPathPoints = Path->PathPoints;
-	LastProjectedMoveGoal = Goal.Location;
-	if (PathPawn.Get() != ControlledPawn)
-	{
-		MoveDirection = FVector::ZeroVector;
-	}
-	PathPawn = ControlledPawn;
-	CurrentPathIndex = 1;
-	if (MoveFeedback)
-	{
-		const FVector& Destination = CachedPathPoints.Last();
-		const bool bRedirected = Path->IsPartial()
-			|| FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius);
-		MoveFeedback->ShowDestination(Destination, bRedirected);
-	}
-}
-
-void AMobaPlayerController::FollowCachedPath(float DeltaTime)
-{
-	if (!CachedPathPoints.IsValidIndex(CurrentPathIndex))
-	{
-		return;
-	}
-
-	APawn* ControlledPawn = GetPawn();
-	if (PathPawn.Get() != ControlledPawn || !CanIssueMoveCommand())
-	{
-		StopAutoMove();
-		return;
-	}
-
-	const FVector PawnLocation = ControlledPawn->GetActorLocation();
-	const float AcceptanceRadiusSquared = FMath::Square(PathAcceptanceRadius);
-	while (CachedPathPoints.IsValidIndex(CurrentPathIndex))
-	{
-		const FVector ToWaypoint = CachedPathPoints[CurrentPathIndex] - PawnLocation;
-		if (ToWaypoint.SizeSquared2D() > AcceptanceRadiusSquared)
-		{
-			const FVector DesiredDirection = ToWaypoint.GetSafeNormal2D();
-			const bool bOpenFinalSegment = CurrentPathIndex == CachedPathPoints.Num() - 1
-				&& ToWaypoint.SizeSquared2D() > 4.0f * AcceptanceRadiusSquared;
-			MoveDirection = bOpenFinalSegment
-				? SmoothMoveDirection(*ControlledPawn, DesiredDirection, DeltaTime)
-				: DesiredDirection;
-			ControlledPawn->AddMovementInput(MoveDirection);
-			return;
-		}
-		++CurrentPathIndex;
-	}
-
-	StopAutoMove();
-}
-
-FVector AMobaPlayerController::SmoothMoveDirection(const APawn& ControlledPawn, const FVector& DesiredDirection, float DeltaTime)
-{
-	if (MoveDirection.IsNearlyZero())
-	{
-		return DesiredDirection;
-	}
-
-	const double DesiredYaw = DesiredDirection.Rotation().Yaw;
-	const double YawError = FMath::FindDeltaAngleDegrees(DesiredYaw, MoveDirection.Rotation().Yaw);
-	const double Lag = FMath::Clamp(YawError * FMath::Exp(-SteeringResponse * DeltaTime), -MaxSteeringLagDegrees, MaxSteeringLagDegrees);
-	if (FMath::Abs(Lag) < 0.5)
-	{
-		return DesiredDirection;
-	}
-
-	const FVector SteeredDirection = FRotator(0.0f, DesiredYaw + Lag, 0.0f).Vector();
-	const FVector Start = ControlledPawn.GetNavAgentLocation();
-	const double LookAhead = FMath::Max(100.0, ControlledPawn.GetVelocity().Size2D() * 0.3);
-	FVector NavHit;
-	// Preserve the original route near walls or the edge of the navigation mesh.
-	const bool bBlocked = UNavigationSystemV1::NavigationRaycast(this, Start, Start + SteeredDirection * LookAhead, NavHit, nullptr, this);
-	return bBlocked ? DesiredDirection : SteeredDirection;
-}
-
-bool AMobaPlayerController::CanIssueMoveCommand() const
-{
-	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
-	return IsValid(Hero) && !Hero->IsMovementBlocked();
+	return GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit);
 }

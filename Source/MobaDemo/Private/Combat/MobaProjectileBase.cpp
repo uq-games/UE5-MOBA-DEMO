@@ -1,0 +1,150 @@
+#include "Combat/MobaProjectileBase.h"
+#include "GameFramework/Pawn.h"
+#include "Combat/MobaCombatUnitInterface.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
+#include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "CascadeFunctionLibrary.h"
+#include "MobaGameplayTags.h"
+#include "Net/UnrealNetwork.h"
+
+AMobaProjectileBase::AMobaProjectileBase()
+{
+	bReplicates = true;
+	SetReplicateMovement(true);
+	SetNetUpdateFrequency(30.f);
+	PrimaryActorTick.bCanEverTick = true;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	Body->SetupAttachment(RootComponent);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Trail = CreateDefaultSubobject<UParticleSystemComponent>(TEXT("Trail"));
+	Trail->SetupAttachment(RootComponent);
+	Trail->bAutoActivate = false;
+}
+AMobaProjectileBase *AMobaProjectileBase::Launch(AActor &Source, TSubclassOf<AMobaProjectileBase> Class,
+												 const FVector &Origin, const FVector &Direction, AActor *Target,
+												 TSubclassOf<UGameplayEffect> DamageEffect, float Damage)
+{
+	if (!Source.HasAuthority() || !Class || !DamageEffect || Damage <= 0.f || Direction.IsNearlyZero())
+		return nullptr;
+	FTransform Transform(Direction.Rotation(), Origin);
+	auto *Shot = Source.GetWorld()->SpawnActorDeferred<AMobaProjectileBase>(Class, Transform, &Source, Cast<APawn>(&Source),
+																			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Shot)
+	{
+		Shot->Destination = Target;
+		Shot->Effect = DamageEffect;
+		Shot->Amount = Damage;
+		Shot->FinishSpawning(Transform);
+	}
+	return Shot;
+}
+void AMobaProjectileBase::BeginPlay()
+{
+	Super::BeginPlay();
+	SetActorTickEnabled(HasAuthority());
+	if (HasAuthority())
+		SetLifeSpan(MaxRange / FMath::Max(1.f, Speed) + 1.f);
+	if (GetNetMode() != NM_DedicatedServer && !bImpacted)
+	{
+		Trail->Activate(true);
+		OnProjectileLaunched();
+	}
+}
+void AMobaProjectileBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!HasAuthority() || bImpacted)
+		return;
+	auto *ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+	if (!ASC || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	{
+		Destroy();
+		return;
+	}
+	const FVector Start = GetActorLocation();
+	const float Step = FMath::Min(MaxRange - Travel, Speed * DeltaSeconds);
+	FVector Direction = GetActorForwardVector();
+	AActor *Target = Destination.Get();
+	if (Mode == EMobaProjectileMode::HomingTarget)
+	{
+		if (!IMobaCombatUnitInterface::CanAttack(GetOwner(), Target))
+		{
+			Destroy();
+			return;
+		}
+		const FVector Delta = Target->GetActorLocation() - Start;
+		Direction = Delta.GetSafeNormal();
+		if (Delta.Size() <= Step + HitRadius)
+		{
+			SetActorLocation(Target->GetActorLocation());
+			Impact(*Target);
+			return;
+		}
+	}
+	else
+	{
+		Direction = Direction.GetSafeNormal2D();
+		TArray<FHitResult> Hits;
+		FCollisionObjectQueryParams Objects(ECC_Pawn);
+		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		GetWorld()->SweepMultiByObjectType(Hits, Start, Start + Direction * Step, FQuat::Identity, Objects,
+										   FCollisionShape::MakeSphere(HitRadius),
+										   FCollisionQueryParams(SCENE_QUERY_STAT(MobaProjectile), false, GetOwner()));
+		for (const FHitResult &Hit : Hits)
+		{
+			if (IMobaCombatUnitInterface::CanAttack(GetOwner(), Hit.GetActor()))
+			{
+				SetActorLocation(Hit.Location);
+				Impact(*Hit.GetActor());
+				return;
+			}
+		}
+	}
+	SetActorLocationAndRotation(Start + Direction * Step, Direction.Rotation());
+	Travel += Step;
+	if (Travel >= MaxRange)
+		Destroy();
+}
+void AMobaProjectileBase::Impact(AActor &Target)
+{
+	auto *SourceASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+	auto *TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
+	if (SourceASC && TargetASC && IMobaCombatUnitInterface::CanAttack(GetOwner(), &Target))
+	{
+		auto Context = SourceASC->MakeEffectContext();
+		Context.AddInstigator(SourceASC->GetOwnerActor(), GetOwner());
+		auto Spec = SourceASC->MakeOutgoingSpec(Effect, 1.f, Context);
+		if (Spec.IsValid())
+		{
+			Spec.Data->SetSetByCallerMagnitude(MobaTags::Data_Damage, Amount);
+			SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC);
+			if (ImpactCueTag.IsValid())
+				TargetASC->ExecuteGameplayCue(ImpactCueTag, FGameplayCueParameters(Context));
+		}
+	}
+	bImpacted = true;
+	OnRep_Impact();
+	ForceNetUpdate();
+	SetLifeSpan(0.35f);
+}
+void AMobaProjectileBase::OnRep_Impact()
+{
+	SetActorTickEnabled(false);
+	if (GetNetMode() == NM_DedicatedServer)
+		return;
+	Body->SetVisibility(false);
+	Trail->Deactivate();
+	if (ImpactParticles)
+		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), ImpactParticles, GetActorTransform());
+	OnProjectileImpacted(GetActorLocation());
+}
+void AMobaProjectileBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaProjectileBase, bImpacted);
+}

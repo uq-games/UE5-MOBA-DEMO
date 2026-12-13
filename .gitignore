@@ -49,6 +49,7 @@ __pycache__/
 *.pyc
 
 # Third-party / large marketplace asset packs (excluded from Git; keep project Blueprints & custom Maps)
+Content/ParagonGadget/
 Content/Assets/Heroes/
 Content/Assets/Minions/
 Content/Assets/Maps/KiteDemo/

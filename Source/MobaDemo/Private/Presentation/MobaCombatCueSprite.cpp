@@ -1,30 +1,9 @@
 #include "Presentation/MobaCombatCueSprite.h"
-#include "CascadeFunctionLibrary.h"
+#include "Blueprint/UserWidget.h"
+#include "Components/Image.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
-#include "MobaGameplayTags.h"
-#include "Particles/ParticleSystem.h"
-#include "Presentation/MobaDamageNumber.h"
-#include "TimerManager.h"
-#include "UObject/ConstructorHelpers.h"
-#include "UObject/StrongObjectPtr.h"
-#include "Widgets/Images/SImage.h"
-
-namespace
-{
-	struct FMobaCueBrush : FSlateBrush
-	{
-		FMobaCueBrush(UTexture2D* InTexture, FVector2D Size)
-			: Texture(InTexture)
-		{
-			SetResourceObject(InTexture);
-			SetImageSize(Size);
-		}
-
-		TStrongObjectPtr<UTexture2D> Texture;
-	};
-}
 
 AMobaCombatCueSprite::AMobaCombatCueSprite()
 {
@@ -35,45 +14,30 @@ AMobaCombatCueSprite::AMobaCombatCueSprite()
 	SpriteComponent->SetDrawAtDesiredSize(true);
 	SpriteComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SpriteComponent->SetVisibility(false);
-	static ConstructorHelpers::FObjectFinderOptional<UParticleSystem> SparkImpact(
-		TEXT("/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Abilities/Primary/FX/P_Wukong_Impact.P_Wukong_Impact"));
-	HitParticles = SparkImpact.Get();
 }
 
-bool AMobaCombatCueSprite::OnExecute_Implementation(AActor* Target, const FGameplayCueParameters& Parameters)
+bool AMobaCombatCueSprite::OnExecute_Implementation(AActor* Target, const FGameplayCueParameters&)
 {
-	UWorld* World = GetWorld();
-	if (World && World->GetNetMode() != NM_DedicatedServer && IsValid(Target)
-		&& Parameters.MatchedTagName == MobaTags::GameplayCue_Combat_Hit
-		&& FMath::IsFinite(Parameters.RawMagnitude) && Parameters.RawMagnitude > 0.0f)
+	if (!ShowSprite(Target))
 	{
-		FActorSpawnParameters Spawn;
-		Spawn.ObjectFlags |= RF_Transient;
-		const FVector Location = Target->GetActorLocation() + FVector(0.0, 0.0, 248.0);
-		if (AMobaDamageNumber* Number = World->SpawnActor<AMobaDamageNumber>(Location, FRotator::ZeroRotator, Spawn))
-		{
-			Number->ShowDamage(Parameters.RawMagnitude);
-		}
-		if (HitParticles)
-		{
-			UCascadeFunctionLibrary::SpawnEmitterAtLocation(this, HitParticles, Target->GetActorLocation() + FVector(0.0, 0.0, 36.0),
-				Target->GetActorRotation(), FVector(0.55), true, EPSCPoolMethod::AutoRelease);
-		}
-	}
-	if (!ShowSprite(Target, true))
-	{
-		K2_EndGameplayCue();
+		FinishBurst();
 		return false;
 	}
 
-	GetWorldTimerManager().SetTimer(FinishTimerHandle, this, &AMobaCombatCueSprite::K2_EndGameplayCue,
+	GetWorldTimerManager().SetTimer(FinishTimerHandle, this, &AMobaCombatCueSprite::FinishBurst,
 		FMath::Max(BurstDuration, 0.05f), false);
 	return true;
 }
 
+void AMobaCombatCueSprite::FinishBurst()
+{
+	ClearSprite();
+	K2_EndGameplayCue();
+}
+
 bool AMobaCombatCueSprite::WhileActive_Implementation(AActor* Target, const FGameplayCueParameters&)
 {
-	return ShowSprite(Target, false);
+	return ShowSprite(Target);
 }
 
 bool AMobaCombatCueSprite::OnRemove_Implementation(AActor*, const FGameplayCueParameters&)
@@ -94,44 +58,60 @@ void AMobaCombatCueSprite::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-bool AMobaCombatCueSprite::ShowSprite(AActor* Target, bool bBurst)
+bool AMobaCombatCueSprite::ShowSprite(AActor* Target)
 {
 	UWorld* World = GetWorld();
-	if (!IsValid(Target) || !Sprite || !World || World->GetNetMode() == NM_DedicatedServer)
+	if (!IsValid(Target) || !World || World->GetNetMode() == NM_DedicatedServer)
 	{
 		return false;
 	}
 
+	ClearSprite();
 	AttachToActor(Target, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	SetActorRelativeLocation(FVector(0.0, 0.0, Height));
-	const TSharedRef<FMobaCueBrush> Brush = MakeShared<FMobaCueBrush>(Sprite.Get(), SpriteSize);
-	const float Lifetime = FMath::Max(BurstDuration, 0.05f);
-	const double EndTime = World->GetTimeSeconds() + Lifetime;
-	const TWeakObjectPtr<UWorld> CueWorld(World);
-	SpriteComponent->SetSlateWidget(SNew(SImage)
-		.Image_Lambda([Brush]() -> const FSlateBrush* { return &Brush.Get(); })
-		.Visibility(EVisibility::HitTestInvisible)
-		.ColorAndOpacity_Lambda([CueWorld, EndTime, Lifetime, bBurst]()
+	if (SpriteWidgetClass)
+	{
+		SpriteComponent->SetWidgetClass(SpriteWidgetClass);
+		SpriteComponent->InitWidget();
+		if (UUserWidget* Widget = SpriteComponent->GetUserWidgetObject())
 		{
-			const UWorld* ActiveWorld = CueWorld.Get();
-			if (!ActiveWorld)
-			{
-				return FSlateColor(FLinearColor::Transparent);
-			}
-			const float Opacity = bBurst
-				? FMath::Clamp((EndTime - ActiveWorld->GetTimeSeconds()) / Lifetime, 0.0, 1.0)
-				: 0.84 + 0.16 * FMath::Square(FMath::Sin((ActiveWorld->GetTimeSeconds() - EndTime) * 5.0));
-			return FSlateColor(FLinearColor(1.0f, 1.0f, 1.0f, Opacity));
-		}));
+			Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			return false;
+		}
+	}
+	else if (Sprite)
+	{
+		// Existing cues can still display their texture before a widget is assigned.
+		SpriteImage = NewObject<UImage>(this);
+		SpriteImage->SetBrushFromTexture(Sprite);
+		SpriteImage->SetDesiredSizeOverride(SpriteSize);
+		SpriteImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+		SpriteComponent->SetSlateWidget(SpriteImage->TakeWidget());
+	}
+	else
+	{
+		return false;
+	}
+
 	SpriteComponent->SetVisibility(true);
 	return true;
 }
 
 void AMobaCombatCueSprite::ClearSprite()
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FinishTimerHandle);
+	}
 	if (IsValid(SpriteComponent))
 	{
 		SpriteComponent->SetVisibility(false);
+		SpriteComponent->SetWidgetClass(nullptr);
+		SpriteComponent->SetWidget(nullptr);
 		SpriteComponent->SetSlateWidget(nullptr);
 	}
+	SpriteImage = nullptr;
 }

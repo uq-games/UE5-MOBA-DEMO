@@ -1,25 +1,22 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include "Combat/MobaCombatAimInterface.h"
 #include "GameFramework/PlayerController.h"
-#include "TimerManager.h"
+#include "GameplayTagContainer.h"
 #include "MobaPlayerController.generated.h"
 
-class AMobaCameraRig;
-class AMobaMoveFeedback;
-class AMobaCharacterBase;
-class UMobaHUDWidget;
+class AMobaSkillIndicator;
 class UEnhancedInputComponent;
 class UInputAction;
 class UInputMappingContext;
-struct FGameplayTag;
-struct FInputActionValue;
+class UMobaCameraControlComponent;
+class UMobaClickMoveComponent;
+class UMobaHUDWidget;
+class UMobaInputConfig;
+struct FMobaAbilityInputBinding;
 
-/**
- * MOBA 俯视角玩家控制器：负责本地 EnhancedInput 绑定、镜头缩放与客户端预测式右键寻路
- */
 UCLASS()
-class MOBADEMO_API AMobaPlayerController : public APlayerController
+class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMobaCombatAimInterface
 {
 	GENERATED_BODY()
 
@@ -32,18 +29,28 @@ public:
 	virtual void PlayerTick(float DeltaTime) override;
 	virtual void UpdateCameraManager(float DeltaSeconds) override;
 
-	/** 立即中止当前自动寻路移动 */
 	UFUNCTION(BlueprintCallable, Category = "Movement")
 	void StopAutoMove();
-	FVector GetCombatAimDirection(const APawn& Hero) const;
+
+	virtual AActor* GetCombatAimTarget() const override;
+	virtual FVector GetCombatAimDirection(const APawn& Hero) const override;
+	bool TraceCombatCursor(const APawn& Hero, FHitResult& Hit) const;
 
 protected:
 	virtual void OnRep_PlayerState() override;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+	TObjectPtr<UMobaCameraControlComponent> CameraControl;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Movement")
+	TObjectPtr<UMobaClickMoveComponent> ClickMove;
+
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UMobaHUDWidget> BattleHUDClass;
 
-	//~ EnhancedInput Assets
+	UPROPERTY(EditDefaultsOnly, Category = "Presentation")
+	TSubclassOf<AMobaSkillIndicator> SkillIndicatorClass;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
@@ -57,76 +64,30 @@ protected:
 	TObjectPtr<UInputAction> StopMoveAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Combat")
-	TObjectPtr<UInputAction> BasicAttackAction;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input|Combat")
-	TObjectPtr<UInputAction> SkillQAction;
-
-	//~ Click-to-Move Tuning
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement")
-	float PathAcceptanceRadius = 60.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Movement")
-	float ContinuousMoveRepathInterval = 0.1f;
+	TObjectPtr<UMobaInputConfig> InputConfig;
 
 private:
-	void OnMoveStarted();
-	void OnMoveTriggered();
-	void OnMoveEnded();
-	void OnStopMoveStarted();
-	void OnZoomTriggered(const FInputActionValue& Value);
-	void OnBasicAttackStarted();
-	void OnSkillQStarted();
-	void OnSkillQCompleted();
-	void OnSkillQCanceled();
-	bool TryActivateHeroAbilityByTag(const FGameplayTag& InputTag);
-	void ToggleCameraLock();
-	void RecenterCamera();
+	void BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding);
+	void ActivateAbilityInput(FGameplayTag InputTag);
+	void StartPreview(FGameplayTag InputTag);
+	void CommitPreview(FGameplayTag InputTag);
+	void CancelPreview(FGameplayTag InputTag);
+	void UpdateSkillPreview();
 	const APawn* GetLivingCameraTarget() const;
-	void BindCameraInput(UEnhancedInputComponent& EnhancedInput);
 
-	void IssueMoveToCursor(bool bForceRepath);
-	void UpdatePathToLocation(APawn& ControlledPawn, const FVector& Location, bool bForceRepath);
-	bool TraceCombatCursor(const APawn& Hero, FHitResult& Hit) const;
-	bool IsChaseTargetValid() const;
-	void UpdateChase();
-	void CancelChase();
-	void UpdateSkillQPreview();
-	void UpdateMoveCursorPreview();
-	void FollowCachedPath(float DeltaTime);
-	FVector SmoothMoveDirection(const APawn& ControlledPawn, const FVector& DesiredDirection, float DeltaTime);
-	bool CanIssueMoveCommand() const;
+	// Legacy serialized slots used by the current controller Blueprint before input migration.
+	UPROPERTY()
+	TObjectPtr<UInputAction> BasicAttackAction;
 
-	UPROPERTY(Transient)
-	TObjectPtr<AMobaCameraRig> CameraRig;
-	UPROPERTY(Transient)
-	TObjectPtr<AMobaMoveFeedback> MoveFeedback;
+	UPROPERTY()
+	TObjectPtr<UInputAction> SkillQAction;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMobaHUDWidget> BattleHUD;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UInputMappingContext> CameraMappingContext;
+	TObjectPtr<AMobaSkillIndicator> SkillIndicator;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> ToggleCameraAction;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UInputAction> RecenterCameraAction;
-
-	bool bLockCameraToHero = true;
-
-	TArray<FVector> CachedPathPoints;
-	TOptional<FVector> LastProjectedMoveGoal;
-	FVector MoveDirection = FVector::ZeroVector;
-	TWeakObjectPtr<APawn> PathPawn;
-	TWeakObjectPtr<APawn> ChasePawn;
-	TWeakObjectPtr<AMobaCharacterBase> ChaseTarget;
-	TWeakObjectPtr<AMobaCharacterBase> CombatAimTarget;
-	FTimerHandle ChaseTimer;
-	int32 CurrentPathIndex = INDEX_NONE;
-	float LastRepathTime = -1.0f;
-	bool bMoveInputHeld = false;
-	bool bSuppressContinuousMove = false;
-	bool bLoggedMissingClientNavMesh = false;
-	bool bSkillQPressed = false;
+	FGameplayTag ActivePreviewInputTag;
+	TWeakObjectPtr<const APawn> PreviewPawn;
 };

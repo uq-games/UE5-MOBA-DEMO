@@ -1,10 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/MobaCombatUnitInterface.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "GameplayEffectTypes.h"
-#include "GameplayCueInterface.h"
+#include "Combat/MobaTeamAgentInterface.h"
 #include "GameFramework/Character.h"
 #include "MobaCharacterBase.generated.h"
 
@@ -19,7 +20,10 @@ class UWidgetComponent;
  * 英雄与小兵的公共角色基类，统一对外提供 IAbilitySystemInterface、阵营判断与头顶血条挂载入口
  */
 UCLASS()
-class MOBADEMO_API AMobaCharacterBase : public ACharacter, public IAbilitySystemInterface, public IGameplayCueInterface
+class MOBADEMO_API AMobaCharacterBase : public ACharacter,
+                                        public IAbilitySystemInterface,
+                                        public IMobaTeamAgentInterface,
+                                        public IMobaCombatUnitInterface
 {
 	GENERATED_BODY()
 
@@ -28,8 +32,6 @@ public:
 
 	//~ Begin IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
-	virtual void HandleGameplayCue(UObject* Self, FGameplayTag CueTag, EGameplayCueEvent::Type EventType,
-		const FGameplayCueParameters& Parameters) override;
 	//~ End IAbilitySystemInterface
 
 	UFUNCTION(BlueprintPure, Category = "AbilitySystem")
@@ -37,6 +39,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Team")
 	virtual FGameplayTag GetTeamTag() const;
+	virtual FGameplayTag GetMobaTeamTag_Implementation() const override { return GetTeamTag(); }
 
 	UFUNCTION(BlueprintPure, Category = "Team")
 	bool IsHostileTo(const AActor* OtherActor) const;
@@ -44,13 +47,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	virtual bool IsDead() const;
 
+	bool IsHardMovementBlocked() const;
+	bool IsMoveCommandBlocked() const;
+
+	virtual bool IsUnitDead() const override { return IsDead(); }
+	virtual void HandleUnitDeath(AActor* Killer) override { HandleDeath(Killer); }
+	virtual float GetCombatRadius() const override;
+	virtual FGameplayTag GetUnitTypeTag() const override { return UnitTypeTag; }
+	virtual bool IsTargetableForCombat() const override;
 	virtual void HandleDeath(AActor* KillerActor);
 	bool RespawnAt(const AActor& Start);
 
 protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat")
+	FGameplayTag UnitTypeTag;
+
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-	virtual void OnDeathConfirmed() {}
 	void BindCombatStateCallbacks();
 	void UnbindCombatStateCallbacks();
 	void BindHealthBarWidget();
@@ -60,6 +73,15 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|State")
 	TSubclassOf<UGameplayEffect> DeathEffectClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|State")
+	TSubclassOf<UGameplayEffect> RespawnRestoreEffectClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Movement")
+	FGameplayTagContainer HardMovementBlockedTags;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Movement")
+	FGameplayTagContainer AdditionalMoveCommandBlockedTags;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Presentation")
 	TObjectPtr<UAnimMontage> DeathMontage;
@@ -71,6 +93,7 @@ protected:
 	TWeakObjectPtr<UMobaAttributeSet> AttributeSet;
 
 private:
+	bool HasExternalDeathTag(const UMobaAbilitySystemComponent& ASC) const;
 	void OnDeadTagChanged(const FGameplayTag Tag, int32 Count);
 	void OnStunTagChanged(const FGameplayTag Tag, int32 Count);
 	void ApplyDeathPresentation();
@@ -84,6 +107,7 @@ private:
 	ECollisionResponse MeshPawnResponse = ECR_Ignore;
 	ECollisionResponse MeshVisibilityResponse = ECR_Ignore;
 	bool bHandlingDeath = false;
+	bool bRespawning = false;
 	bool bDeathPresentationApplied = false;
 	bool bAddedLooseDeadTag = false;
 };

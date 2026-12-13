@@ -3,17 +3,9 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
-#include "Presentation/MobaMoveFeedback.h"
-#include "UObject/ConstructorHelpers.h"
-
-namespace
-{
-	constexpr float RingDuration = 0.52f;
-	const FName TintParameter(TEXT("Tint"));
-	const FName StrengthParameter(TEXT("Strength"));
-}
 
 AMobaSkillImpact::AMobaSkillImpact()
 {
@@ -32,49 +24,51 @@ AMobaSkillImpact::AMobaSkillImpact()
 	ImpactParticles = CreateDefaultSubobject<UParticleSystemComponent>(TEXT("ImpactParticles"));
 	ImpactParticles->SetupAttachment(RootComponent);
 	ImpactParticles->SetAutoActivate(false);
-
-	static ConstructorHelpers::FObjectFinderOptional<UMaterialInterface> Ring(
-		TEXT("/Game/Blueprints/Player/M_MobaMoveFeedback.M_MobaMoveFeedback"));
-	static ConstructorHelpers::FObjectFinderOptional<UParticleSystem> Burst(
-		TEXT("/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Abilities/DoubleJump/FX/p_GroundSlam_StaffImpact.p_GroundSlam_StaffImpact"));
-	ImpactRing->SetDecalMaterial(Ring.Get());
-	ImpactParticles->SetTemplate(Burst.Get());
 }
 
 void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile)
 {
 	const UWorld* World = GetWorld();
-	if (!World || World->GetNetMode() == NM_DedicatedServer || Radius <= 0.0f)
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !FMath::IsFinite(Radius) || Radius <= 0.0f)
 	{
 		Destroy();
 		return;
 	}
 
-	RingMaterial = ImpactRing->CreateDynamicMaterialInstance();
+	ImpactElapsed = 0.0f;
 	if (RingMaterial)
 	{
-		ImpactRing->DecalSize = AMobaMoveFeedback::GetRingProjectionSize(Radius, 75.0f);
-		RingMaterial->SetVectorParameterValue(TintParameter,
-			bHostile ? FLinearColor(1.0f, 0.23f, 0.12f) : FLinearColor(0.16f, 0.78f, 1.0f));
-		RingMaterial->SetScalarParameterValue(StrengthParameter, 1.0f);
+		ImpactRing->SetDecalMaterial(RingMaterial);
+	}
+	DynamicRingMaterial = ImpactRing->CreateDynamicMaterialInstance();
+	if (DynamicRingMaterial)
+	{
+		const double HalfExtent = Radius / FMath::Max(OuterRadiusFraction, 0.01f);
+		ImpactRing->DecalSize = FVector(DecalDepth, HalfExtent, HalfExtent);
+		DynamicRingMaterial->SetVectorParameterValue(TintParameter, bHostile ? HostileTint : FriendlyTint);
+		DynamicRingMaterial->SetScalarParameterValue(StrengthParameter, 1.0f);
 		ImpactRing->SetVisibility(true);
 		ImpactRing->MarkRenderStateDirty();
 		SetActorTickEnabled(true);
 	}
+	if (ImpactParticleTemplate)
+	{
+		ImpactParticles->SetTemplate(ImpactParticleTemplate);
+	}
 	if (ImpactParticles->Template)
 	{
-		ImpactParticles->SetRelativeScale3D(FVector(FMath::Clamp(Radius / 360.0f, 0.3f, 2.0f)));
+		ImpactParticles->SetRelativeScale3D(FVector(FMath::Clamp(Radius / FMath::Max(ParticleReferenceRadius, 0.01f), 0.3f, 2.0f)));
 		ImpactParticles->Activate(true);
 	}
-	SetLifeSpan(0.95f);
+	SetLifeSpan(FMath::Max(ImpactLifeSpan, 0.01f));
 }
 
 void AMobaSkillImpact::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ImpactElapsed += DeltaSeconds;
-	const float Remaining = 1.0f - FMath::Clamp(ImpactElapsed / RingDuration, 0.0f, 1.0f);
-	RingMaterial->SetScalarParameterValue(StrengthParameter, FMath::Square(Remaining));
+	const float Remaining = 1.0f - FMath::Clamp(ImpactElapsed / FMath::Max(RingDuration, 0.01f), 0.0f, 1.0f);
+	DynamicRingMaterial->SetScalarParameterValue(StrengthParameter, FMath::Square(Remaining));
 	if (Remaining <= 0.0f)
 	{
 		ImpactRing->SetVisibility(false);

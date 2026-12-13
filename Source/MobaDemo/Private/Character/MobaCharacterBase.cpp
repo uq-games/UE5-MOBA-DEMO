@@ -8,17 +8,20 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Engine/World.h"
-#include "Framework/MobaPlayerState.h"
+#include "Combat/MobaUnitDeathListener.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerController.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameplayEffect.h"
 #include "MobaGameplayTags.h"
-#include "Presentation/MobaSkillImpact.h"
 #include "UI/MobaHealthBarWidget.h"
 
 AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UMobaCharacterMovementComponent>(CharacterMovementComponentName))
 {
+	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Dead);
+	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Stun);
+	AdditionalMoveCommandBlockedTags.AddTag(MobaTags::State_Combat_Casting);
 	OverheadHealthBarComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverheadHealthBarComponent"));
 	OverheadHealthBarComponent->SetupAttachment(RootComponent);
 	OverheadHealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
@@ -51,39 +54,6 @@ UAbilitySystemComponent* AMobaCharacterBase::GetAbilitySystemComponent() const
 	return AbilitySystemComponent.Get();
 }
 
-void AMobaCharacterBase::HandleGameplayCue(UObject* Self, FGameplayTag CueTag, EGameplayCueEvent::Type EventType,
-	const FGameplayCueParameters& Parameters)
-{
-	if (CueTag != MobaTags::GameplayCue_Combat_SkillQImpact)
-	{
-		IGameplayCueInterface::HandleGameplayCue(Self, CueTag, EventType, Parameters);
-		return;
-	}
-	UWorld* World = GetWorld();
-	if (!World || World->GetNetMode() == NM_DedicatedServer || EventType != EGameplayCueEvent::Executed)
-	{
-		return;
-	}
-
-	const FVector Center = Parameters.Location;
-	const FVector Up(0.0, 0.0, 240.0);
-	FHitResult Ground;
-	if (!World->LineTraceSingleByObjectType(Ground, Center + Up, Center - Up,
-		FCollisionObjectQueryParams(ECC_WorldStatic)))
-	{
-		return;
-	}
-	const APlayerController* LocalPlayer = World->GetFirstPlayerController();
-	const bool bHostile = LocalPlayer && IsHostileTo(LocalPlayer->GetPawn());
-	FActorSpawnParameters Spawn;
-	Spawn.ObjectFlags |= RF_Transient;
-	if (AMobaSkillImpact* Effect = World->SpawnActor<AMobaSkillImpact>(
-		Ground.ImpactPoint + FVector(0.0, 0.0, 3.0), FRotator::ZeroRotator, Spawn))
-	{
-		Effect->PlayImpact(Parameters.RawMagnitude, bHostile);
-	}
-}
-
 UMobaAttributeSet* AMobaCharacterBase::GetAttributeSet() const
 {
 	return AttributeSet.Get();
@@ -96,26 +66,26 @@ FGameplayTag AMobaCharacterBase::GetTeamTag() const
 
 bool AMobaCharacterBase::IsHostileTo(const AActor* OtherActor) const
 {
-	if (!IsValid(OtherActor) || OtherActor == this)
-	{
-		return false;
-	}
-
-	const AMobaCharacterBase* OtherCharacter = Cast<AMobaCharacterBase>(OtherActor);
-	if (!OtherCharacter)
-	{
-		return false;
-	}
-
-	const FGameplayTag Team = GetTeamTag();
-	const FGameplayTag OtherTeam = OtherCharacter->GetTeamTag();
-	return Team.IsValid() && OtherTeam.IsValid() && Team != OtherTeam;
+	return IMobaTeamAgentInterface::AreHostile(this, OtherActor);
 }
 
 bool AMobaCharacterBase::IsDead() const
 {
 	const UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
 	return ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Dead);
+}
+
+bool AMobaCharacterBase::IsHardMovementBlocked() const
+{
+	const UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+	return ASC && ASC->HasAnyMatchingGameplayTags(HardMovementBlockedTags);
+}
+
+bool AMobaCharacterBase::IsMoveCommandBlocked() const
+{
+	const UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+	return !ASC || ASC->GetAvatarActor() != this || !AttributeSet.IsValid() || IsHardMovementBlocked() ||
+	       ASC->HasAnyMatchingGameplayTags(AdditionalMoveCommandBlockedTags);
 }
 
 void AMobaCharacterBase::HandleDeath(AActor* KillerActor)
@@ -145,38 +115,58 @@ void AMobaCharacterBase::HandleDeath(AActor* KillerActor)
 	ASC->CancelAllAbilities();
 	ApplyDeathPresentation();
 
-	AMobaPlayerState* VictimState = GetPlayerState<AMobaPlayerState>();
-	if (IsValid(VictimState))
-	{
-		VictimState->AddDeath();
-	}
-
-	if (IsValid(KillerActor) && KillerActor != this)
-	{
-		AMobaPlayerState* KillerState = Cast<AMobaPlayerState>(KillerActor);
-		if (const APawn* KillerPawn = Cast<APawn>(KillerActor))
-		{
-			KillerState = KillerPawn->GetPlayerState<AMobaPlayerState>();
-		}
-		if (IsValid(KillerState) && KillerState != VictimState)
-		{
-			KillerState->AddKill();
-		}
-	}
 	ForceNetUpdate();
-	OnDeathConfirmed();
+	if (UWorld* World = GetWorld())
+	{
+		if (IMobaUnitDeathListener* Listener = Cast<IMobaUnitDeathListener>(World->GetAuthGameMode()))
+		{
+			Listener->HandleUnitDied(*this, KillerActor);
+		}
+	}
+}
+
+bool AMobaCharacterBase::HasExternalDeathTag(const UMobaAbilitySystemComponent& ASC) const
+{
+	int32 OwnedCount = bAddedLooseDeadTag ? 1 : 0;
+	if (const FActiveGameplayEffect* Effect = ASC.GetActiveGameplayEffect(ActiveDeathEffect);
+	    Effect && !Effect->bIsInhibited && Effect->Spec.Def)
+	{
+		// GAS updates the definition tags and dynamic tags separately, once per explicit tag.
+		for (const FGameplayTagContainer* GrantedTags :
+		     {&Effect->Spec.Def->GetGrantedTags(), &Effect->Spec.DynamicGrantedTags})
+		{
+			for (const FGameplayTag& Tag : *GrantedTags)
+			{
+				OwnedCount += Tag.MatchesTag(MobaTags::State_Dead) ? 1 : 0;
+			}
+		}
+	}
+	return ASC.GetTagCount(MobaTags::State_Dead) > OwnedCount;
 }
 
 bool AMobaCharacterBase::RespawnAt(const AActor& Start)
 {
 	UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
-	if (!HasAuthority() || !ASC || ASC->GetAvatarActor() != this || !IsDead())
+	if (!HasAuthority() || !ASC || ASC->GetAvatarActor() != this || !IsDead() || bRespawning ||
+	    HasExternalDeathTag(*ASC))
 	{
 		return false;
 	}
 
-	const FGameplayEffectSpecHandle Restore =
-		ASC->MakeOutgoingSpec(UMobaRespawnRestoreEffect::StaticClass(), 1.0f, ASC->MakeEffectContext());
+	TGuardValue<bool> RespawnGuard(bRespawning, true);
+	const TSubclassOf<UGameplayEffect> RestoreClass =
+	    RespawnRestoreEffectClass ? RespawnRestoreEffectClass
+	                              : TSubclassOf<UGameplayEffect>(UMobaRespawnRestoreEffect::StaticClass());
+	const UGameplayEffect* RestoreEffect = RestoreClass.GetDefaultObject();
+	if (!RestoreEffect || RestoreEffect->DurationPolicy != EGameplayEffectDurationType::Instant)
+	{
+		return false;
+	}
+	const FGameplayEffectSpecHandle Restore = ASC->MakeOutgoingSpec(RestoreClass, 1.0f, ASC->MakeEffectContext());
+	const FGameplayAttribute Health = UMobaAttributeSet::GetHealthAttribute();
+	const FGameplayAttribute Mana = UMobaAttributeSet::GetManaAttribute();
+	const float PreviousHealth = ASC->GetNumericAttributeBase(Health);
+	const float PreviousMana = ASC->GetNumericAttributeBase(Mana);
 	const FVector DeathLocation = GetActorLocation();
 	const FRotator DeathRotation = GetActorRotation();
 	const FRotator SpawnRotation(0.0, Start.GetActorRotation().Yaw, 0.0);
@@ -184,8 +174,17 @@ bool AMobaCharacterBase::RespawnAt(const AActor& Start)
 	{
 		return false;
 	}
-	if (!ASC->ApplyGameplayEffectSpecToSelf(*Restore.Data).WasSuccessfullyApplied())
+	// Teleport overlaps can apply state effects synchronously before restoration.
+	if (HasExternalDeathTag(*ASC) || !ASC->ApplyGameplayEffectSpecToSelf(*Restore.Data).WasSuccessfullyApplied())
 	{
+		TeleportTo(DeathLocation, DeathRotation, false, true);
+		return false;
+	}
+
+	if (HasExternalDeathTag(*ASC))
+	{
+		ASC->SetNumericAttributeBase(Health, PreviousHealth);
+		ASC->SetNumericAttributeBase(Mana, PreviousMana);
 		TeleportTo(DeathLocation, DeathRotation, false, true);
 		return false;
 	}
@@ -202,9 +201,16 @@ bool AMobaCharacterBase::RespawnAt(const AActor& Start)
 	}
 	if (IsDead())
 	{
+		// A synchronous effect-removal listener may add another death source during commit.
+		bAddedLooseDeadTag = true;
+		ASC->AddLooseGameplayTag(MobaTags::State_Dead, 1, EGameplayTagReplicationState::TagOnly);
+		ASC->SetNumericAttributeBase(Health, PreviousHealth);
+		ASC->SetNumericAttributeBase(Mana, PreviousMana);
+		TeleportTo(DeathLocation, DeathRotation, false, true);
 		return false;
 	}
 
+	ResetDeathPresentation();
 	GetCharacterMovement()->SetDefaultMovementMode();
 	ForceNetUpdate();
 	return true;
@@ -239,7 +245,8 @@ void AMobaCharacterBase::UnbindCombatStateCallbacks()
 
 void AMobaCharacterBase::OnDeadTagChanged(const FGameplayTag, int32 Count)
 {
-	if (bHandlingDeath || !AbilitySystemComponent.IsValid() || AbilitySystemComponent->GetAvatarActor() != this)
+	if (bHandlingDeath || bRespawning || !AbilitySystemComponent.IsValid() ||
+	    AbilitySystemComponent->GetAvatarActor() != this)
 	{
 		return;
 	}
@@ -340,4 +347,14 @@ void AMobaCharacterBase::BindHealthBarWidget()
 	{
 		HealthBar->BindToAbilitySystem(AbilitySystemComponent.Get(), AttributeSet.Get());
 	}
+}
+
+float AMobaCharacterBase::GetCombatRadius() const
+{
+	return GetCapsuleComponent()->GetScaledCapsuleRadius();
+}
+bool AMobaCharacterBase::IsTargetableForCombat() const
+{
+	return AbilitySystemComponent.IsValid() && AbilitySystemComponent->GetAvatarActor() == this && !IsDead() &&
+	       !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
 }

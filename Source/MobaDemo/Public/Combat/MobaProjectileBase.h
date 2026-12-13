@@ -1,0 +1,65 @@
+#pragma once
+
+#include "GameFramework/Actor.h"
+#include "GameplayTagContainer.h"
+#include "MobaProjectileBase.generated.h"
+
+class UGameplayEffect;
+class UParticleSystem;
+class UParticleSystemComponent;
+class UStaticMeshComponent;
+
+UENUM(BlueprintType)
+enum class EMobaProjectileMode : uint8
+{
+	HomingTarget,
+	LinearDirection
+};
+
+UCLASS(Blueprintable)
+class MOBADEMO_API AMobaProjectileBase : public AActor
+{
+	GENERATED_BODY()
+  public:
+	AMobaProjectileBase();
+	static AMobaProjectileBase *Launch(AActor &Source, TSubclassOf<AMobaProjectileBase> Class, const FVector &Origin,
+									   const FVector &Direction, AActor *Target, TSubclassOf<UGameplayEffect> DamageEffect,
+									   float Damage);
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
+
+  protected:
+	virtual void BeginPlay() override;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Flight")
+	EMobaProjectileMode Mode = EMobaProjectileMode::HomingTarget;
+	UPROPERTY(EditDefaultsOnly, Category = "Flight", meta = (ClampMin = "1"))
+	float Speed = 1600.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Flight", meta = (ClampMin = "1"))
+	float MaxRange = 2400.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Flight", meta = (ClampMin = "1"))
+	float HitRadius = 14.f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Visual")
+	TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Visual")
+	TObjectPtr<UParticleSystemComponent> Trail;
+	UPROPERTY(EditDefaultsOnly, Category = "Visual")
+	TObjectPtr<UParticleSystem> ImpactParticles;
+	UPROPERTY(EditDefaultsOnly, Category = "Visual")
+	FGameplayTag ImpactCueTag;
+	UFUNCTION(BlueprintImplementableEvent)
+	void OnProjectileLaunched();
+	UFUNCTION(BlueprintImplementableEvent)
+	void OnProjectileImpacted(FVector Location);
+
+  private:
+	UPROPERTY()
+	TSubclassOf<UGameplayEffect> Effect;
+	TWeakObjectPtr<AActor> Destination;
+	float Amount = 0.f;
+	float Travel = 0.f;
+	UPROPERTY(ReplicatedUsing = OnRep_Impact)
+	bool bImpacted = false;
+	UFUNCTION()
+	void OnRep_Impact();
+	void Impact(AActor &Target);
+};

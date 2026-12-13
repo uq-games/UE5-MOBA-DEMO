@@ -4,16 +4,6 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/SpringArmComponent.h"
 
-namespace
-{
-	constexpr float FollowResponse = 12.0f;
-	constexpr float FollowCutDistance = 1200.0f;
-	constexpr float PanSpeed = 1800.0f;
-	constexpr float MinZoomLength = 800.0f;
-	constexpr float MaxZoomLength = 2000.0f;
-	constexpr float ZoomStep = 120.0f;
-}
-
 AMobaCameraRig::AMobaCameraRig()
 {
 	SetReplicates(false);
@@ -22,7 +12,7 @@ AMobaCameraRig::AMobaCameraRig()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("CameraPivot")));
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->SetRelativeRotation(FRotator(-55.0f, -90.0f, 0.0f));
+	CameraBoom->SetRelativeRotation(FRotator(-55.0f, -45.0f, 0.0f));
 	CameraBoom->TargetArmLength = 1350.0f;
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bUsePawnControlRotation = false;
@@ -65,5 +55,12 @@ void AMobaCameraRig::Pan(FVector2D ScreenDirection, float DeltaSeconds)
 
 void AMobaCameraRig::AdjustZoom(float AxisValue)
 {
-	CameraBoom->TargetArmLength = FMath::Clamp(CameraBoom->TargetArmLength - AxisValue * ZoomStep, MinZoomLength, MaxZoomLength);
+	CameraBoom->TargetArmLength = FMath::Clamp(CameraBoom->TargetArmLength - AxisValue * ZoomStep, MinZoomLength, FMath::Max(MinZoomLength, MaxZoomLength));
+}
+
+void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
+{
+	FRotator Rotation = CameraBoom->GetRelativeRotation();
+	Rotation.Yaw = BlueViewYaw + (bRedTeam ? OppositeTeamYawOffset : 0.f);
+	CameraBoom->SetRelativeRotation(Rotation);
 }

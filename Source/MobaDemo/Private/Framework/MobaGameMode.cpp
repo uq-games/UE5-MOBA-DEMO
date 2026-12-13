@@ -1,46 +1,41 @@
 #include "Framework/MobaGameMode.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "Structure/MobaTurretActor.h"
+#include "Framework/MobaGameState.h"
+#include "Framework/MobaLaneSpawner.h"
 #include "Character/MobaHeroCharacter.h"
+#include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
 #include "Framework/MobaPlayerState.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerStart.h"
 #include "MobaGameplayTags.h"
 
-namespace
-{
-	APlayerStart* FindTeamPlayerStart(UWorld* World, const FGameplayTag& TeamTag)
-	{
-		if (!TeamTag.IsValid())
-		{
-			return nullptr;
-		}
-
-		const FName TagName = TeamTag.GetTagName();
-		FName MapStartTag = NAME_None;
-		if (TeamTag == MobaTags::Team_Blue)
-		{
-			MapStartTag = FName(TEXT("Team_Blue"));
-		}
-		else if (TeamTag == MobaTags::Team_Red)
-		{
-			MapStartTag = FName(TEXT("Team_Red"));
-		}
-
-		for (TActorIterator<APlayerStart> It(World); It; ++It)
-		{
-			APlayerStart* Start = *It;
-			if (IsValid(Start) && (Start->PlayerStartTag == TagName
-				|| (!MapStartTag.IsNone() && Start->PlayerStartTag == MapStartTag)))
-			{
-				return Start;
-			}
-		}
-		return nullptr;
-	}
-}
-
 AMobaGameMode::AMobaGameMode()
 {
+	TeamPlayerStartTagAliases.Add(MobaTags::Team_Blue, TEXT("Team_Blue"));
+	TeamPlayerStartTagAliases.Add(MobaTags::Team_Red, TEXT("Team_Red"));
+}
+
+APlayerStart* AMobaGameMode::FindTeamPlayerStart(const FGameplayTag& TeamTag) const
+{
+	if (!TeamTag.IsValid())
+	{
+		return nullptr;
+	}
+
+	const FName* Alias = TeamPlayerStartTagAliases.Find(TeamTag);
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		if (It->PlayerStartTag == TeamTag.GetTagName() || (Alias && !Alias->IsNone() && It->PlayerStartTag == *Alias))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
 }
 
 void AMobaGameMode::PostLogin(APlayerController* NewPlayer)
@@ -86,7 +81,7 @@ void AMobaGameMode::PostLogin(APlayerController* NewPlayer)
 		PS->SetTeamTag(TeamTag);
 
 		// InitNewPlayer caches a start before the team is assigned; RestartPlayer prefers that cache.
-		if (APlayerStart* TeamStart = FindTeamPlayerStart(GetWorld(), TeamTag))
+		if (APlayerStart* TeamStart = FindTeamPlayerStart(TeamTag))
 		{
 			NewPlayer->StartSpot = TeamStart;
 		}
@@ -108,7 +103,7 @@ AActor* AMobaGameMode::ChoosePlayerStart_Implementation(AController* Player)
 		return Super::ChoosePlayerStart_Implementation(Player);
 	}
 
-	if (APlayerStart* Start = FindTeamPlayerStart(GetWorld(), PS->GetTeamTag()))
+	if (APlayerStart* Start = FindTeamPlayerStart(PS->GetTeamTag()))
 	{
 		return Start;
 	}
@@ -116,20 +111,153 @@ AActor* AMobaGameMode::ChoosePlayerStart_Implementation(AController* Player)
 	return Super::ChoosePlayerStart_Implementation(Player);
 }
 
-void AMobaGameMode::ScheduleHeroRespawn(AMobaHeroCharacter& Hero) const
+void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType)
 {
-	if (AMobaPlayerState* Player = Hero.GetPlayerState<AMobaPlayerState>(); HasAuthority() && IsValid(Player))
-	{
-		Player->ScheduleRespawn(&Hero, RespawnDelay);
-	}
+	OnCombatReward.Broadcast(Victim, Killer, UnitType);
 }
 
-bool AMobaGameMode::TryRespawnHero(AMobaHeroCharacter& Hero) const
+void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
 {
-	if (!HasAuthority() || !IsValid(Hero.GetController()))
+	const AMobaGameState* Match = GetGameState<AMobaGameState>();
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(&Victim);
+	if (!HasAuthority() || !Match || Match->MatchResult.Phase == EMobaMatchPhase::Ended || !Unit || !Unit->IsUnitDead())
 	{
-		return false;
+		return;
 	}
-	const APlayerStart* Start = FindTeamPlayerStart(GetWorld(), Hero.GetTeamTag());
-	return Start && Hero.RespawnAt(*Start);
+	const FGameplayTag Type = Unit->GetUnitTypeTag();
+	HandleCombatReward(Victim, KillerActor, Type);
+	if (Type.MatchesTag(MobaTags::Unit_Structure_Tower))
+	{
+		if (auto* Tower = Cast<AMobaTurretActor>(&Victim))
+			Tower->StopAttacking();
+		for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
+			It->RefreshProtectionState();
+		return;
+	}
+	if (Type.MatchesTag(MobaTags::Unit_Structure_Nexus))
+	{
+		const FGameplayTag Team = IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim);
+		EndMatch(Team == MobaTags::Team_Blue ? MobaTags::Team_Red : MobaTags::Team_Blue);
+		return;
+	}
+	if (!Type.MatchesTag(MobaTags::Unit_Hero))
+	{
+		return;
+	}
+	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(&Victim);
+	AMobaPlayerState* VictimState = Hero ? Hero->GetPlayerState<AMobaPlayerState>() : nullptr;
+	if (!HasAuthority() || !IsValid(VictimState) || VictimState->GetPawn() != Hero || !Hero->IsDead())
+	{
+		return;
+	}
+
+	VictimState->AddDeath();
+	AMobaPlayerState* KillerState = Cast<AMobaPlayerState>(KillerActor);
+	if (const AMobaHeroCharacter* KillerHero = Cast<AMobaHeroCharacter>(KillerActor))
+	{
+		KillerState = KillerHero->GetPlayerState<AMobaPlayerState>();
+	}
+	if (IsValid(KillerState) && KillerState != VictimState && VictimState->GetTeamTag().IsValid() &&
+	    KillerState->GetTeamTag().IsValid() && KillerState->GetTeamTag() != VictimState->GetTeamTag())
+	{
+		KillerState->AddKill();
+	}
+	ScheduleHeroRespawn(*VictimState, *Hero, RespawnDelay);
+}
+
+void AMobaGameMode::EndMatch(const FGameplayTag& Winner)
+{
+	AMobaGameState* Match = GetGameState<AMobaGameState>();
+	if (!HasAuthority() || !Match || !Winner.IsValid() || Match->MatchResult.Phase == EMobaMatchPhase::Ended)
+	{
+		return;
+	}
+	Match->EndMatch(Winner);
+	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It)
+		It->StopSpawning();
+	for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
+		It->StopAttacking();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!Cast<IMobaCombatUnitInterface>(*It))
+			continue;
+		if (auto* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(*It))
+		{
+			ASC->AddLooseGameplayTag(MobaTags::State_Match_Ended, 1, EGameplayTagReplicationState::TagOnly);
+			ASC->CancelAllAbilities();
+		}
+		if (auto* Character = Cast<ACharacter>(*It))
+			Character->GetCharacterMovement()->StopMovementImmediately();
+	}
+	for (auto& Timer : RespawnTimers)
+	{
+		GetWorldTimerManager().ClearTimer(Timer.Value);
+		if (auto* Player = Timer.Key.Get())
+			Player->SetRespawnEndTime(0);
+	}
+	RespawnTimers.Reset();
+}
+
+void AMobaGameMode::ScheduleHeroRespawn(AMobaPlayerState& Player, AMobaHeroCharacter& Hero, float Delay)
+{
+	if (!GameState)
+	{
+		return;
+	}
+
+	Delay = FMath::Max(Delay, 0.1f);
+	const TWeakObjectPtr<AMobaPlayerState> WeakPlayer(&Player);
+	const TWeakObjectPtr<AMobaHeroCharacter> WeakHero(&Hero);
+	FTimerHandle& Timer = RespawnTimers.FindOrAdd(WeakPlayer);
+	GetWorldTimerManager().SetTimer(
+	    Timer, FTimerDelegate::CreateUObject(this, &AMobaGameMode::TryCompleteRespawn, WeakPlayer, WeakHero), Delay,
+	    false);
+	Player.SetRespawnEndTime(GameState->GetServerWorldTimeSeconds() + Delay);
+}
+
+void AMobaGameMode::TryCompleteRespawn(TWeakObjectPtr<AMobaPlayerState> WeakPlayer,
+                                       TWeakObjectPtr<AMobaHeroCharacter> WeakHero)
+{
+	RespawnTimers.Remove(WeakPlayer);
+	AMobaPlayerState* Player = WeakPlayer.Get();
+	if (!Player)
+	{
+		return;
+	}
+
+	AMobaHeroCharacter* Hero = WeakHero.Get();
+	if (Hero && Player->GetPawn() == Hero && IsValid(Hero->GetController()) && Hero->IsDead())
+	{
+		const APlayerStart* Start = FindTeamPlayerStart(Player->GetTeamTag());
+		if (!Start || !Hero->RespawnAt(*Start))
+		{
+			ScheduleHeroRespawn(*Player, *Hero, 1.0f);
+			return;
+		}
+	}
+	Player->SetRespawnEndTime(0.0);
+}
+
+void AMobaGameMode::Logout(AController* Exiting)
+{
+	if (AMobaPlayerState* Player = Exiting ? Exiting->GetPlayerState<AMobaPlayerState>() : nullptr)
+	{
+		FTimerHandle Timer;
+		if (RespawnTimers.RemoveAndCopyValue(TWeakObjectPtr<AMobaPlayerState>(Player), Timer))
+		{
+			GetWorldTimerManager().ClearTimer(Timer);
+			Player->SetRespawnEndTime(0.0);
+		}
+	}
+	Super::Logout(Exiting);
+}
+
+void AMobaGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	for (auto& Entry : RespawnTimers)
+	{
+		GetWorldTimerManager().ClearTimer(Entry.Value);
+	}
+	RespawnTimers.Reset();
+	Super::EndPlay(EndPlayReason);
 }

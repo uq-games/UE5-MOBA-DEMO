@@ -1,0 +1,143 @@
+#include "Structure/MobaStructureBase.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "Combat/MobaUnitDeathListener.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "UI/MobaHealthBarWidget.h"
+#include "CascadeFunctionLibrary.h"
+#include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameplayEffect.h"
+#include "MobaGameplayTags.h"
+#include "Net/UnrealNetwork.h"
+
+AMobaStructureBase::AMobaStructureBase()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	Collision = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Collision"));
+	SetRootComponent(Collision);
+	Collision->InitCapsuleSize(150.f, 250.f);
+	Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	Collision->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Collision->SetCanEverAffectNavigation(false);
+	StructureMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StructureMesh"));
+	StructureMesh->SetupAttachment(Collision);
+	StructureMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HealthBar = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBar"));
+	HealthBar->SetupAttachment(Collision);
+	HealthBar->SetRelativeLocation(FVector(0, 0, 480));
+	HealthBar->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBar->SetDrawAtDesiredSize(true);
+	HealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ASC = CreateDefaultSubobject<UMobaAbilitySystemComponent>(TEXT("AbilitySystem"));
+	ASC->SetIsReplicated(true);
+	ASC->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
+	Attributes = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("Attributes"));
+}
+void AMobaStructureBase::BeginPlay()
+{
+	Super::BeginPlay();
+	ASC->InitAbilityActorInfo(this, this);
+	if (HasAuthority())
+	{
+		if (DefaultAttributesEffect)
+			ASC->ApplyGameplayEffectToSelf(DefaultAttributesEffect.GetDefaultObject(), 1.f, ASC->MakeEffectContext());
+		RefreshProtectionState();
+	}
+	OnRep_TeamTag();
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		HealthBar->InitWidget();
+		if (auto *Widget = Cast<UMobaHealthBarWidget>(HealthBar->GetUserWidgetObject()))
+			Widget->BindToAbilitySystem(ASC, Attributes);
+	}
+}
+void AMobaStructureBase::OnRep_TeamTag()
+{
+	if (GetNetMode() != NM_DedicatedServer)
+		OnTeamTagUpdated(TeamTag);
+}
+UAbilitySystemComponent *AMobaStructureBase::GetAbilitySystemComponent() const
+{
+	return ASC;
+}
+float AMobaStructureBase::GetCombatRadius() const
+{
+	return Collision->GetScaledCapsuleRadius();
+}
+bool AMobaStructureBase::IsTargetableForCombat() const
+{
+	return !bDestroyed && !ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected) &&
+		   !ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
+}
+void AMobaStructureBase::RefreshProtectionState()
+{
+	if (!HasAuthority())
+		return;
+	const bool bLocked = PrerequisiteStructures.ContainsByPredicate(
+		[](const AMobaStructureBase *S) { return IsValid(S) && !S->IsUnitDead(); });
+	if (bLocked && !ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
+	{
+		if (ProtectedEffectClass)
+			Protection =
+				ASC->ApplyGameplayEffectToSelf(ProtectedEffectClass.GetDefaultObject(), 1.f, ASC->MakeEffectContext());
+		if (!ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
+		{
+			bLooseProtection = true;
+			ASC->AddLooseGameplayTag(MobaTags::State_Structure_Protected, 1, EGameplayTagReplicationState::TagOnly);
+		}
+	}
+	else if (!bLocked)
+	{
+		if (Protection.IsValid())
+		{
+			ASC->RemoveActiveGameplayEffect(Protection);
+			Protection.Invalidate();
+		}
+		if (bLooseProtection)
+		{
+			ASC->RemoveLooseGameplayTag(MobaTags::State_Structure_Protected, 1, EGameplayTagReplicationState::TagOnly);
+			bLooseProtection = false;
+		}
+	}
+}
+void AMobaStructureBase::HandleUnitDeath(AActor *Killer)
+{
+	if (!HasAuthority() || !IsTargetableForCombat())
+		return;
+	bDestroyed = true;
+	ASC->AddLooseGameplayTag(MobaTags::State_Dead, 1, EGameplayTagReplicationState::TagOnly);
+	ASC->CancelAllAbilities();
+	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Structure_Destroyed);
+	OnRep_Destroyed();
+	ForceNetUpdate();
+	if (auto *Listener = Cast<IMobaUnitDeathListener>(GetWorld()->GetAuthGameMode()))
+		Listener->HandleUnitDied(*this, Killer);
+}
+void AMobaStructureBase::OnRep_Destroyed()
+{
+	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (AActor *Visual : MapVisuals)
+	{
+		if (!IsValid(Visual))
+			continue;
+		Visual->SetActorEnableCollision(false);
+		Visual->SetActorHiddenInGame(true);
+	}
+	if (GetNetMode() == NM_DedicatedServer)
+		return;
+	HealthBar->SetVisibility(false);
+	StructureMesh->SetVisibility(false);
+	if (DestructionBurst)
+		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), DestructionBurst, GetActorTransform());
+	OnStructureDestroyed();
+}
+void AMobaStructureBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaStructureBase, TeamTag);
+	DOREPLIFETIME(AMobaStructureBase, bDestroyed);
+}

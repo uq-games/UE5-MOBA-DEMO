@@ -1,5 +1,10 @@
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "Character/MobaCharacterBase.h"
+#include "Combat/MobaCombatUnitInterface.h"
+#include "Combat/MobaUnitDeathListener.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/PlayerState.h"
+#include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 #include "GameplayEffectExtension.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
@@ -62,8 +67,9 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			return;
 		}
 
-		AMobaCharacterBase* Victim = Cast<AMobaCharacterBase>(Data.Target.GetAvatarActor());
-		if (IsValid(Victim) && Victim->IsDead())
+		AActor* Victim = Data.Target.GetAvatarActor();
+		auto* Unit = Cast<IMobaCombatUnitInterface>(Victim);
+		if (!IsValid(Victim) || !Unit || !Unit->IsTargetableForCombat())
 		{
 			return;
 		}
@@ -72,6 +78,13 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 		const float MitigatedDamage = FMath::Min(PreviousHealth,
 			LocalIncomingDamage * (100.0f / (100.0f + FMath::Max(GetArmor(), 0.0f))));
 		SetHealth(FMath::Clamp(PreviousHealth - MitigatedDamage, 0.0f, GetMaxHealth()));
+		AActor* Attacker = Data.EffectSpec.GetEffectContext().GetEffectCauser();
+		if (!Cast<IMobaCombatUnitInterface>(Attacker))
+		{
+			Attacker = Data.EffectSpec.GetEffectContext().GetInstigator();
+			if (const auto* State = Cast<APlayerState>(Attacker))
+				Attacker = State->GetPawn();
+		}
 		if (MitigatedDamage > 0.0f)
 		{
 			FGameplayCueParameters Cue(Data.EffectSpec.GetEffectContext());
@@ -81,12 +94,12 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 				Cue.Location = Victim->GetActorLocation();
 			}
 			Data.Target.ExecuteGameplayCue(MobaTags::GameplayCue_Combat_Hit, Cue);
+			if (auto* Listener = Cast<IMobaUnitDeathListener>(Victim->GetWorld()->GetAuthGameMode()))
+				Listener->NotifyUnitDamaged(*Victim, Attacker, MitigatedDamage);
 		}
 		if (GetHealth() <= 0.0f && IsValid(Victim))
 		{
-			const FGameplayEffectContextHandle& Context = Data.EffectSpec.GetEffectContext();
-			AActor* Killer = Context.GetInstigator();
-			Victim->HandleDeath(IsValid(Killer) ? Killer : Context.GetEffectCauser());
+			Unit->HandleUnitDeath(Attacker);
 		}
 	}
 	else if (Data.EvaluatedData.Attribute == GetHealthAttribute())

@@ -28,11 +28,8 @@ public:
 	//~ End APawn / ACharacter Interface
 
 	virtual FGameplayTag GetTeamTag() const override;
-	virtual bool IsDead() const override;
-	bool IsMovementBlocked() const;
 
 protected:
-	virtual void OnDeathConfirmed() override;
 	//~ GAS Initial Attributes & Abilities
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|Attributes")
 	TSubclassOf<UGameplayEffect> DefaultAttributesEffect;

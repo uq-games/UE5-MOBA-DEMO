@@ -37,7 +37,14 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> ManaProgressBar;
 
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Team")
+	FLinearColor AlliedHealthColor = FLinearColor(0.30f, 0.85f, 0.38f);
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Team")
+	FLinearColor EnemyHealthColor = FLinearColor(0.96f, 0.22f, 0.16f);
+
 private:
+	void RefreshTeamColor();
+	FTimerHandle TeamColorRetry;
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleManaAttributeChanged(const FOnAttributeChangeData& Data);
 	void RefreshHealth();

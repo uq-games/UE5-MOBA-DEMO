@@ -1,11 +1,13 @@
 #pragma once
 
 #include "GameplayCueNotify_Actor.h"
+#include "TimerManager.h"
 #include "MobaCombatCueSprite.generated.h"
 
 class UTexture2D;
 class UWidgetComponent;
-class UParticleSystem;
+class UImage;
+class UUserWidget;
 
 UCLASS(Abstract, Blueprintable)
 class MOBADEMO_API AMobaCombatCueSprite : public AGameplayCueNotify_Actor
@@ -26,7 +28,7 @@ protected:
 	TObjectPtr<UTexture2D> Sprite;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sprite")
-	TObjectPtr<UParticleSystem> HitParticles;
+	TSubclassOf<UUserWidget> SpriteWidgetClass;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Sprite", meta = (ClampMin = "1.0"))
 	FVector2D SpriteSize = FVector2D(48.0, 48.0);
@@ -38,10 +40,16 @@ protected:
 	float BurstDuration = 0.32f;
 
 private:
-	bool ShowSprite(AActor* Target, bool bBurst);
+	bool ShowSprite(AActor* Target);
 	void ClearSprite();
+	void FinishBurst();
 
 	UPROPERTY(VisibleAnywhere, Category = "Sprite")
 	TObjectPtr<UWidgetComponent> SpriteComponent;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> SpriteImage;
+
+	FTimerHandle FinishTimerHandle;
 
 };

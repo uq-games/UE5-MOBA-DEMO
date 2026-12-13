@@ -1,4 +1,8 @@
 #include "UI/MobaHealthBarWidget.h"
+#include "TimerManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Framework/MobaPlayerState.h"
+#include "Combat/MobaTeamAgentInterface.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Components/ProgressBar.h"
@@ -22,6 +26,7 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
+	RefreshTeamColor();
 
 	HealthChangedHandle = InASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
 		.AddUObject(this, &UMobaHealthBarWidget::HandleHealthAttributeChanged);
@@ -38,6 +43,7 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 {
+	if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);
 	if (UAbilitySystemComponent* ASC = BoundASC.Get())
 	{
 		if (HealthChangedHandle.IsValid())
@@ -131,4 +137,23 @@ void UMobaHealthBarWidget::RefreshMana()
 	}
 
 	OnManaChanged(CurrentMana, MaxMana);
+}
+
+void UMobaHealthBarWidget::RefreshTeamColor()
+{
+	const auto* ASC = BoundASC.Get();
+	auto* Unit = ASC ? ASC->GetAvatarActor() : nullptr;
+	if (!GetWorld() || !HealthProgressBar || !IsValid(Unit) || !Unit->Implements<UMobaTeamAgentInterface>())
+	{
+		return;
+	}
+	const APlayerController* Viewer = GetOwningPlayer();
+	const auto* Player = Viewer ? Viewer->GetPlayerState<AMobaPlayerState>() : nullptr;
+	const FGameplayTag Team = IMobaTeamAgentInterface::Execute_GetMobaTeamTag(Unit);
+	if (!Player || !Player->GetTeamTag().IsValid() || !Team.IsValid())
+	{
+		GetWorld()->GetTimerManager().SetTimer(TeamColorRetry, this, &UMobaHealthBarWidget::RefreshTeamColor, 0.25f, false);
+		return;
+	}
+	HealthProgressBar->SetFillColorAndOpacity(Player->GetTeamTag() == Team ? AlliedHealthColor : EnemyHealthColor);
 }

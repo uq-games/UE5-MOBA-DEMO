@@ -4,7 +4,6 @@
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "GameFramework/PlayerState.h"
-#include "TimerManager.h"
 #include "MobaPlayerState.generated.h"
 
 class UAbilitySystemComponent;
@@ -12,7 +11,6 @@ class UGameplayAbility;
 class UGameplayEffect;
 class UMobaAbilitySystemComponent;
 class UMobaAttributeSet;
-class AMobaHeroCharacter;
 
 DECLARE_MULTICAST_DELEGATE(FMobaPlayerStateChanged);
 
@@ -55,12 +53,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Respawn")
 	double GetRespawnEndTime() const { return RespawnEndTime; }
 
-	void ScheduleRespawn(AMobaHeroCharacter* Hero, float Delay);
+	void SetRespawnEndTime(double NewTime);
 	FMobaPlayerStateChanged OnScoreChanged;
 	FMobaPlayerStateChanged OnRespawnChanged;
 
 protected:
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AbilitySystem")
 	TObjectPtr<UMobaAbilitySystemComponent> AbilitySystemComponent;
 
@@ -85,14 +82,10 @@ private:
 	void OnRep_Deaths();
 	UFUNCTION()
 	void OnRep_RespawnEndTime();
-	void SetRespawnEndTime(double NewTime);
-	void TryCompleteRespawn();
 
 	UPROPERTY(ReplicatedUsing = OnRep_RespawnEndTime)
 	double RespawnEndTime = 0.0;
 
-	TWeakObjectPtr<AMobaHeroCharacter> PendingRespawnHero;
-	FTimerHandle RespawnTimer;
 	bool bDefaultAttributesInitialized = false;
 	bool bStartupAbilitiesGranted = false;
 };

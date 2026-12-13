@@ -4,22 +4,6 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
-#include "UObject/ConstructorHelpers.h"
-
-namespace
-{
-	const FName TintParameter(TEXT("Tint"));
-	const FName StrengthParameter(TEXT("Strength"));
-	const FLinearColor ClickTint(0.16f, 0.92f, 0.62f);
-	const FLinearColor DestinationTint(0.18f, 0.78f, 1.0f);
-	const FLinearColor RedirectedTint(1.0f, 0.6f, 0.2f);
-	constexpr float ClickDuration = 0.34f;
-	constexpr float ClickStartScale = 0.62f;
-	constexpr float ClickEndScale = 1.30f;
-	constexpr float ClickStrength = 0.92f;
-	constexpr float CursorPreviewStrength = 0.7f;
-	constexpr float DestinationStrength = 0.9f;
-}
 
 AMobaMoveFeedback::AMobaMoveFeedback()
 {
@@ -42,32 +26,18 @@ AMobaMoveFeedback::AMobaMoveFeedback()
 	DestinationDecal->SetFadeScreenSize(0.001f);
 	DestinationDecal->SetSortOrder(1);
 
-	SkillRangeDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("SkillRangeDecal"));
-	SkillRangeDecal->SetupAttachment(RootComponent);
-	SkillRangeDecal->SetVisibility(false);
-	SkillRangeDecal->SetFadeScreenSize(0.001f);
-	SkillRangeDecal->SetSortOrder(3);
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MarkerMaterial(
-		TEXT("/Game/Blueprints/Player/M_MobaMoveFeedback.M_MobaMoveFeedback"));
-	if (MarkerMaterial.Succeeded())
-	{
-		ClickDecal->SetDecalMaterial(MarkerMaterial.Object);
-		DestinationDecal->SetDecalMaterial(MarkerMaterial.Object);
-		SkillRangeDecal->SetDecalMaterial(MarkerMaterial.Object);
-	}
 }
 
 void AMobaMoveFeedback::BeginPlay()
 {
 	Super::BeginPlay();
+	if (MarkerMaterial)
+	{
+		ClickDecal->SetDecalMaterial(MarkerMaterial);
+		DestinationDecal->SetDecalMaterial(MarkerMaterial);
+	}
 	ClickMaterial = ClickDecal->CreateDynamicMaterialInstance();
 	DestinationMaterial = DestinationDecal->CreateDynamicMaterialInstance();
-	SkillRangeMaterial = SkillRangeDecal->CreateDynamicMaterialInstance();
-	if (SkillRangeMaterial)
-	{
-		SkillRangeMaterial->SetScalarParameterValue(StrengthParameter, 0.85f);
-	}
 	if (ClickMaterial)
 	{
 		ClickMaterial->SetVectorParameterValue(TintParameter, ClickTint);
@@ -136,7 +106,7 @@ void AMobaMoveFeedback::ClearCursorPreview()
 	}
 }
 
-void AMobaMoveFeedback::ShowDestination(const FVector& Location, bool bRedirected)
+void AMobaMoveFeedback::ShowDestination(const FVector& Location, bool bRedirected, float MinGroundNormalZ)
 {
 	if (!DestinationMaterial)
 	{
@@ -146,7 +116,7 @@ void AMobaMoveFeedback::ShowDestination(const FVector& Location, bool bRedirecte
 	FHitResult Hit;
 	const FCollisionObjectQueryParams GroundTypes(FCollisionObjectQueryParams::InitType::AllStaticObjects);
 	const bool bHitGround = GetWorld()->LineTraceSingleByObjectType(Hit, Location + FVector(0.0, 0.0, 42.0),
-		Location - FVector(0.0, 0.0, 75.0), GroundTypes) && Hit.ImpactNormal.Z >= 0.55f;
+		Location - FVector(0.0, 0.0, 75.0), GroundTypes) && Hit.ImpactNormal.Z >= MinGroundNormalZ;
 	const FVector Normal = bHitGround ? Hit.ImpactNormal : FVector::UpVector;
 	const FVector Surface = bHitGround ? Hit.ImpactPoint : Location;
 	DestinationTransform.Emplace((-Normal).Rotation(), Surface + Normal * 2.0);
@@ -158,48 +128,6 @@ void AMobaMoveFeedback::ClearDestination()
 {
 	DestinationTransform.Reset();
 	RefreshDestination();
-}
-
-void AMobaMoveFeedback::ShowSkillRange(const FVector& Center, float Radius, bool bReady)
-{
-	if (!SkillRangeMaterial || Radius <= 0.0f)
-	{
-		HideSkillRange();
-		return;
-	}
-
-	FHitResult Ground;
-	const FVector Up(0.0, 0.0, 240.0);
-	const FCollisionObjectQueryParams WorldStatic(ECC_WorldStatic);
-	if (!GetWorld()->LineTraceSingleByObjectType(Ground, Center + Up, Center - Up, WorldStatic)
-		|| Ground.ImpactNormal.Z < 0.55f)
-	{
-		HideSkillRange();
-		return;
-	}
-	SkillRangeDecal->SetWorldLocationAndRotation(Ground.ImpactPoint + FVector(0.0, 0.0, 2.0), FRotator(-90.0, 0.0, 0.0));
-	const FVector Size = GetRingProjectionSize(Radius, 80.0f);
-	if (SkillRangeDecal->DecalSize != Size)
-	{
-		SkillRangeDecal->DecalSize = Size;
-		SkillRangeDecal->MarkRenderStateDirty();
-	}
-	SkillRangeMaterial->SetVectorParameterValue(TintParameter,
-		bReady ? FLinearColor(0.25f, 0.74f, 1.0f) : FLinearColor(0.60f, 0.42f, 0.30f));
-	SkillRangeDecal->SetVisibility(true);
-}
-
-void AMobaMoveFeedback::HideSkillRange()
-{
-	SkillRangeDecal->SetVisibility(false);
-}
-
-FVector AMobaMoveFeedback::GetRingProjectionSize(float Radius, float Depth)
-{
-	// M_MobaMoveFeedback places the ring at 0.70 of the projection, with an opacity half-width of 0.105.
-	constexpr double OuterRadiusFraction = 0.805;
-	const double HalfExtent = Radius / OuterRadiusFraction;
-	return FVector(Depth, HalfExtent, HalfExtent);
 }
 
 void AMobaMoveFeedback::RefreshDestination()

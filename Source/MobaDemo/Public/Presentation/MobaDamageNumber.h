@@ -3,9 +3,10 @@
 #include "GameFramework/Actor.h"
 #include "MobaDamageNumber.generated.h"
 
+class UMobaDamageNumberWidget;
 class UWidgetComponent;
 
-UCLASS(NotPlaceable)
+UCLASS(Blueprintable, NotPlaceable)
 class MOBADEMO_API AMobaDamageNumber : public AActor
 {
 	GENERATED_BODY()
@@ -16,9 +17,16 @@ public:
 
 protected:
 	virtual void Tick(float DeltaSeconds) override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-private:
-	UPROPERTY(VisibleAnywhere, Category = "Damage Number")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Damage Number")
 	TObjectPtr<UWidgetComponent> NumberWidget;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage Number")
+	TSubclassOf<UMobaDamageNumberWidget> DamageWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage Number", meta = (ClampMin = "0.01"))
+	float DisplayDuration = 0.82f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage Number")
+	float RiseDistance = 0.0f;
 };

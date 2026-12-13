@@ -1,92 +1,15 @@
 #include "UI/MobaHUDWidget.h"
+#include "Components/TextBlock.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "Blueprint/WidgetTree.h"
-#include "Components/Border.h"
-#include "Components/CanvasPanel.h"
-#include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
-#include "Components/SizeBox.h"
-#include "Components/TextBlock.h"
-#include "Components/VerticalBox.h"
 #include "Engine/World.h"
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "MobaGameplayTags.h"
-#include "Styling/CoreStyle.h"
 
-#define LOCTEXT_NAMESPACE "MobaBattleHUD"
-
-namespace
-{
-	const FLinearColor ReadyColor(1.0f, 0.85f, 0.55f);
-	const FLinearColor UnavailableColor(0.48f, 0.50f, 0.56f);
-}
-
-TSharedRef<SWidget> UMobaHUDWidget::RebuildWidget()
-{
-	if (WidgetTree && !WidgetTree->RootWidget)
-	{
-		BuildNativeLayout();
-	}
-	return Super::RebuildWidget();
-}
-
-void UMobaHUDWidget::BuildNativeLayout()
-{
-	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
-	WidgetTree->RootWidget = Canvas;
-	Canvas->SetVisibility(ESlateVisibility::HitTestInvisible);
-
-	auto MakePanel = [this, Canvas](FVector2D Anchor, FVector2D Position)
-	{
-		UBorder* Panel = WidgetTree->ConstructWidget<UBorder>();
-		Panel->SetBrushColor(FLinearColor(0.018f, 0.025f, 0.040f, 0.94f));
-		Panel->SetPadding(FMargin(16.0f, 8.0f));
-		UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Panel);
-		Slot->SetAnchors(FAnchors(Anchor.X, Anchor.Y));
-		Slot->SetAlignment(Anchor);
-		Slot->SetPosition(Position);
-		Slot->SetAutoSize(true);
-		return Panel;
-	};
-
-	auto MakeText = [this](FName Name, int32 FontSize)
-	{
-		UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), Name);
-		Text->SetFont(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FontSize));
-		Text->SetJustification(ETextJustify::Center);
-		return Text;
-	};
-
-	ScoreText = MakeText(TEXT("ScoreText"), 19);
-	MakePanel(FVector2D(0.5, 0.0), FVector2D(0, 18))->SetContent(ScoreText);
-	RespawnText = MakeText(TEXT("RespawnText"), 25);
-	UCanvasPanelSlot* RespawnSlot = Canvas->AddChildToCanvas(RespawnText);
-	RespawnSlot->SetAnchors(FAnchors(0.5f, 0.35f));
-	RespawnSlot->SetAlignment(FVector2D(0.5, 0.5));
-	RespawnSlot->SetAutoSize(true);
-
-	USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>();
-	Width->SetWidthOverride(240.0f);
-	MakePanel(FVector2D(0.5, 1.0), FVector2D(0, -18))->SetContent(Width);
-	UVerticalBox* Status = WidgetTree->ConstructWidget<UVerticalBox>();
-	Width->SetContent(Status);
-
-	SkillQText = MakeText(TEXT("SkillQText"), 15);
-	Status->AddChildToVerticalBox(SkillQText);
-	HealthText = MakeText(TEXT("HealthText"), 12);
-	ManaText = MakeText(TEXT("ManaText"), 12);
-	HealthBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("HealthBar"));
-	ManaBar = WidgetTree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), TEXT("ManaBar"));
-	HealthBar->SetFillColorAndOpacity(FLinearColor(0.37f, 0.82f, 0.35f));
-	ManaBar->SetFillColorAndOpacity(FLinearColor(0.20f, 0.60f, 1.0f));
-	Status->AddChildToVerticalBox(HealthText);
-	Status->AddChildToVerticalBox(HealthBar);
-	Status->AddChildToVerticalBox(ManaText);
-	Status->AddChildToVerticalBox(ManaBar);
-}
 
 void UMobaHUDWidget::NativeConstruct()
 {
@@ -113,6 +36,7 @@ void UMobaHUDWidget::NativeDestruct()
 	if (AMobaGameState* GameState = Cast<AMobaGameState>(BoundGameState.Get()))
 	{
 		GameState->OnRosterChanged.RemoveAll(this);
+		GameState->OnMatchResultChanged.RemoveAll(this);
 	}
 	BoundGameState.Reset();
 	UnbindRoster();
@@ -139,8 +63,8 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 					AttributeBindings.Emplace(Attribute, ASC->GetGameplayAttributeValueChangeDelegate(Attribute)
 						.AddUObject(this, &UMobaHUDWidget::OnAttributeChanged));
 				}
-				CooldownBinding = ASC->RegisterGameplayTagEvent(MobaTags::Cooldown_Skill_Q, EGameplayTagEventType::NewOrRemoved)
-					.AddUObject(this, &UMobaHUDWidget::OnCooldownTagChanged);
+				AbilityTagBinding =
+				    ASC->RegisterGenericGameplayTagEvent().AddUObject(this, &UMobaHUDWidget::OnAbilityTagChanged);
 			}
 		}
 	}
@@ -159,13 +83,10 @@ void UMobaHUDWidget::UnbindPlayerState()
 		{
 			ASC->GetGameplayAttributeValueChangeDelegate(Binding.Key).Remove(Binding.Value);
 		}
-		if (CooldownBinding.IsValid())
-		{
-			ASC->UnregisterGameplayTagEvent(CooldownBinding, MobaTags::Cooldown_Skill_Q, EGameplayTagEventType::NewOrRemoved);
-		}
+		ASC->RegisterGenericGameplayTagEvent().Remove(AbilityTagBinding);
 	}
 	AttributeBindings.Reset();
-	CooldownBinding.Reset();
+	AbilityTagBinding.Reset();
 	OwnASC.Reset();
 	OwnState.Reset();
 }
@@ -175,10 +96,22 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 	if (AMobaGameState* Previous = Cast<AMobaGameState>(BoundGameState.Get()))
 	{
 		Previous->OnRosterChanged.RemoveAll(this);
+		Previous->OnMatchResultChanged.RemoveAll(this);
 	}
 	BoundGameState = GameState;
+	if (UWorld* World = GetWorld())
+		World->GetTimerManager().ClearTimer(ResultAnimationTimer);
+	ActiveResultPanel.Reset();
+	bDisplayedResult = false;
+	if (ResultBackdrop)
+		ResultBackdrop->SetVisibility(ESlateVisibility::Collapsed);
+	if (VictoryPanel)
+		VictoryPanel->SetVisibility(ESlateVisibility::Collapsed);
+	if (DefeatPanel)
+		DefeatPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (AMobaGameState* MobaGameState = Cast<AMobaGameState>(GameState))
 	{
+		MobaGameState->OnMatchResultChanged.AddUObject(this, &UMobaHUDWidget::RefreshMatchResult);
 		MobaGameState->OnRosterChanged.AddUObject(this, &UMobaHUDWidget::BindRoster);
 	}
 	BindRoster();
@@ -232,31 +165,30 @@ void UMobaHUDWidget::RefreshScore()
 			}
 		}
 	}
-	if (ScoreText)
-	{
-		ScoreText->SetText(FText::Format(LOCTEXT("Score", "蓝方  {0}   :   {1}  红方"), BlueKills, RedKills));
-	}
+	if (BlueScore)
+		BlueScore->SetText(FText::AsNumber(BlueKills));
+	if (RedScore)
+		RedScore->SetText(FText::AsNumber(RedKills));
+	OnScoreUpdated(BlueKills, RedKills);
 }
 
 void UMobaHUDWidget::RefreshAttributes()
 {
 	const AMobaPlayerState* Player = OwnState.Get();
 	const UMobaAttributeSet* Attributes = Player ? Player->GetAttributeSet() : nullptr;
-	const auto UpdateBar = [](UProgressBar* Bar, UTextBlock* Label, const FText& Format, float Value, float Max)
+	const float Health = Attributes ? Attributes->GetHealth() : 0.0f;
+	const float MaxHealth = Attributes ? Attributes->GetMaxHealth() : 0.0f;
+	const float Mana = Attributes ? Attributes->GetMana() : 0.0f;
+	const float MaxMana = Attributes ? Attributes->GetMaxMana() : 0.0f;
+	if (HealthBar)
 	{
-		if (Bar)
-		{
-			Bar->SetPercent(Max > 0.0f ? FMath::Clamp(Value / Max, 0.0f, 1.0f) : 0.0f);
-		}
-		if (Label)
-		{
-			Label->SetText(FText::Format(Format, FMath::RoundToInt(Value), FMath::RoundToInt(Max)));
-		}
-	};
-	UpdateBar(HealthBar, HealthText, LOCTEXT("Health", "生命  {0} / {1}"),
-		Attributes ? Attributes->GetHealth() : 0.0f, Attributes ? Attributes->GetMaxHealth() : 0.0f);
-	UpdateBar(ManaBar, ManaText, LOCTEXT("Mana", "法力  {0} / {1}"),
-		Attributes ? Attributes->GetMana() : 0.0f, Attributes ? Attributes->GetMaxMana() : 0.0f);
+		HealthBar->SetPercent(MaxHealth > 0.0f ? FMath::Clamp(Health / MaxHealth, 0.0f, 1.0f) : 0.0f);
+	}
+	if (ManaBar)
+	{
+		ManaBar->SetPercent(MaxMana > 0.0f ? FMath::Clamp(Mana / MaxMana, 0.0f, 1.0f) : 0.0f);
+	}
+	OnAttributesUpdated(Health, MaxHealth, Mana, MaxMana);
 	RefreshTimers();
 }
 
@@ -265,13 +197,14 @@ void UMobaHUDWidget::OnAttributeChanged(const FOnAttributeChangeData&)
 	RefreshAttributes();
 }
 
-void UMobaHUDWidget::OnCooldownTagChanged(FGameplayTag, int32)
+void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag, int32)
 {
 	RefreshTimers();
 }
 
 void UMobaHUDWidget::RefreshTimers()
 {
+	RefreshMatchResult();
 	const AGameStateBase* GameState = BoundGameState.Get();
 	if (GameState && !GameState->IsA<AMobaGameState>() && ScorePlayers.Num() != GameState->PlayerArray.Num())
 	{
@@ -280,51 +213,79 @@ void UMobaHUDWidget::RefreshTimers()
 
 	const AMobaPlayerState* Player = OwnState.Get();
 	const bool bRespawning = Player && GameState && Player->GetRespawnEndTime() > 0.0;
-	if (RespawnText)
-	{
-		RespawnText->SetVisibility(bRespawning ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-		if (bRespawning)
-		{
-			const int32 Seconds = FMath::CeilToInt(FMath::Max(0.0,
-				Player->GetRespawnEndTime() - GameState->GetServerWorldTimeSeconds()));
-			RespawnText->SetText(Seconds > 0 ? FText::Format(LOCTEXT("RespawnTime", "{0} 秒后复活"), Seconds)
-				: LOCTEXT("Respawning", "复活中"));
-		}
-	}
+	const float Remaining =
+	    bRespawning
+	        ? static_cast<float>(FMath::Max(0.0, Player->GetRespawnEndTime() - GameState->GetServerWorldTimeSeconds()))
+	        : 0.0f;
+	if (RespawnCountdown)
+		RespawnCountdown->SetText(bRespawning ? FText::AsNumber(FMath::CeilToInt(Remaining)) : FText::GetEmpty());
+	OnRespawnStateUpdated(bRespawning, Remaining);
 
-	if (!SkillQText)
-	{
-		return;
-	}
 	const UMobaAbilitySystemComponent* ASC = OwnASC.Get();
-	FText SkillLabel = LOCTEXT("Q", "Q");
-	bool bReady = false;
-	if (ASC && !bRespawning && ASC->GetAbilityByInputTag(MobaTags::Ability_Skill_Q))
+	for (const FGameplayTag& InputTag : TrackedSkillInputTags)
 	{
-		if (ASC->HasMatchingGameplayTag(MobaTags::Cooldown_Skill_Q))
+		FMobaSkillSlotViewState SlotState;
+		SlotState.InputTag = InputTag;
+		if (const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr)
 		{
-			const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(
-				FGameplayTagContainer(MobaTags::Cooldown_Skill_Q));
-			float Remaining = 0.0f;
-			for (float Time : ASC->GetActiveEffectsTimeRemaining(Query))
-			{
-				Remaining = FMath::Max(Remaining, Time);
-			}
-			SkillLabel = Remaining > 0.0f ? FText::FromString(FString::Printf(TEXT("Q   %.1fs"), Remaining))
-				: LOCTEXT("QCooldown", "Q   冷却中");
+			SlotState.bGranted = true;
+			SlotState.bCanAffordCost = ASC->CanAffordAbilityByInputTag(InputTag);
+			SlotState.bBlockedByOwnerState = !Ability->DoesAbilitySatisfyTagRequirements(*ASC);
+			SlotState.bIsOnCooldown =
+			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
+			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
 		}
-		else if (!ASC->CanAffordAbilityByInputTag(MobaTags::Ability_Skill_Q))
+		if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
 		{
-			SkillLabel = LOCTEXT("QNoMana", "Q   法力不足");
+			const FText Label = SlotState.bIsOnCooldown ? FText::AsNumber(FMath::CeilToInt(SlotState.CooldownRemaining))
+			                                            : (SlotState.bIsReady ? ReadySkillLabel : BlockedSkillLabel);
+			SkillCooldown->SetText(Label);
 		}
-		else
-		{
-			bReady = !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun)
-				&& !ASC->HasMatchingGameplayTag(MobaTags::State_Dead);
-		}
+		OnSkillSlotUpdated(SlotState);
 	}
-	SkillQText->SetText(SkillLabel);
-	SkillQText->SetColorAndOpacity(FSlateColor(bReady ? ReadyColor : UnavailableColor));
 }
 
-#undef LOCTEXT_NAMESPACE
+void UMobaHUDWidget::RefreshMatchResult()
+{
+	const auto* Match = Cast<AMobaGameState>(BoundGameState.Get());
+	const auto* Player = OwnState.Get();
+	if (bDisplayedResult || !Match || Match->MatchResult.Phase != EMobaMatchPhase::Ended || !Player ||
+	    !Player->GetTeamTag().IsValid() || !Match->MatchResult.WinningTeamTag.IsValid())
+		return;
+	bDisplayedResult = true;
+	const bool bWon = Player->GetTeamTag() == Match->MatchResult.WinningTeamTag;
+	UWidget* Panel = bWon ? VictoryPanel.Get() : DefeatPanel.Get();
+	if (ResultBackdrop)
+		ResultBackdrop->SetVisibility(ESlateVisibility::HitTestInvisible);
+	if (Panel)
+	{
+		ActiveResultPanel = Panel;
+		Panel->SetVisibility(ESlateVisibility::HitTestInvisible);
+		ResultStartTime = GetWorld()->GetTimeSeconds();
+		if (ResultIntroDuration > 0.f)
+		{
+			GetWorld()->GetTimerManager().SetTimer(ResultAnimationTimer, this, &UMobaHUDWidget::AnimateMatchResult,
+			                                       1.f / 60.f, true);
+		}
+		AnimateMatchResult();
+	}
+	OnMatchEnded(bWon, Match->MatchResult.WinningTeamTag);
+}
+
+void UMobaHUDWidget::AnimateMatchResult()
+{
+	const float Alpha =
+	    ResultIntroDuration > 0.f
+	        ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - ResultStartTime) / ResultIntroDuration,
+	                       0.f, 1.f)
+	        : 1.f;
+	if (UWidget* Panel = ActiveResultPanel.Get())
+	{
+		Panel->SetRenderOpacity(Alpha);
+		Panel->SetRenderScale(FVector2D(FMath::InterpEaseOut(0.86f, 1.f, Alpha, 3.f)));
+	}
+	if (ResultBackdrop)
+		ResultBackdrop->SetRenderOpacity(Alpha);
+	if (Alpha >= 1.f || !ActiveResultPanel.IsValid())
+		GetWorld()->GetTimerManager().ClearTimer(ResultAnimationTimer);
+}

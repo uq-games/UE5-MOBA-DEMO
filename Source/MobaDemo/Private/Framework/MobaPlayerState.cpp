@@ -2,9 +2,6 @@
 #include "Abilities/GameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "Character/MobaHeroCharacter.h"
-#include "Framework/MobaGameMode.h"
-#include "GameFramework/GameStateBase.h"
 #include "GameplayEffect.h"
 #include "Net/UnrealNetwork.h"
 
@@ -121,43 +118,11 @@ void AMobaPlayerState::OnRep_RespawnEndTime()
 
 void AMobaPlayerState::SetRespawnEndTime(double NewTime)
 {
+	if (!HasAuthority() || RespawnEndTime == NewTime)
+	{
+		return;
+	}
 	RespawnEndTime = NewTime;
 	OnRep_RespawnEndTime();
 	ForceNetUpdate();
-}
-
-void AMobaPlayerState::ScheduleRespawn(AMobaHeroCharacter* Hero, float Delay)
-{
-	const AGameStateBase* GameState = GetWorld()->GetGameState();
-	if (!HasAuthority() || !GameState || !IsValid(Hero) || GetPawn() != Hero || !Hero->IsDead())
-	{
-		return;
-	}
-
-	Delay = FMath::Max(Delay, 0.1f);
-	PendingRespawnHero = Hero;
-	GetWorldTimerManager().SetTimer(RespawnTimer, this, &AMobaPlayerState::TryCompleteRespawn, Delay, false);
-	SetRespawnEndTime(GameState->GetServerWorldTimeSeconds() + Delay);
-}
-
-void AMobaPlayerState::TryCompleteRespawn()
-{
-	AMobaHeroCharacter* Hero = PendingRespawnHero.Get();
-	AMobaGameMode* GameMode = GetWorld()->GetAuthGameMode<AMobaGameMode>();
-	if (GameMode && Hero && GetPawn() == Hero && Hero->IsDead() && !GameMode->TryRespawnHero(*Hero))
-	{
-		ScheduleRespawn(Hero, 1.0f);
-		return;
-	}
-	PendingRespawnHero.Reset();
-	SetRespawnEndTime(0.0);
-}
-
-void AMobaPlayerState::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(RespawnTimer);
-	}
-	Super::EndPlay(EndPlayReason);
 }

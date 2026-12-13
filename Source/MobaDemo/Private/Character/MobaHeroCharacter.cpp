@@ -1,14 +1,15 @@
 #include "Character/MobaHeroCharacter.h"
+#include "Framework/MobaGameState.h"
+#include "MobaGameplayTags.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "Framework/MobaGameMode.h"
 #include "Framework/MobaPlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayEffect.h"
-#include "MobaGameplayTags.h"
 
 AMobaHeroCharacter::AMobaHeroCharacter()
 {
+	UnitTypeTag = MobaTags::Unit_Hero;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
@@ -30,6 +31,10 @@ void AMobaHeroCharacter::PossessedBy(AController* NewController)
 	{
 		MobaPlayerState->InitializeDefaultAttributes(DefaultAttributesEffect, this);
 		MobaPlayerState->InitializeStartupAbilities(StartupAbilities, this);
+  const auto* Match=GetWorld()->GetGameState<AMobaGameState>();
+  if (Match && Match->MatchResult.Phase==EMobaMatchPhase::Ended && AbilitySystemComponent.IsValid() &&
+   !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+   AbilitySystemComponent->AddLooseGameplayTag(MobaTags::State_Match_Ended,1,EGameplayTagReplicationState::TagOnly);
 	}
 }
 
@@ -37,14 +42,6 @@ void AMobaHeroCharacter::OnRep_PlayerState()
 {
 	Super::OnRep_PlayerState();
 	AttachAbilitySystem(GetPlayerState<AMobaPlayerState>());
-}
-
-void AMobaHeroCharacter::OnDeathConfirmed()
-{
-	if (const AMobaGameMode* GameMode = GetWorld()->GetAuthGameMode<AMobaGameMode>())
-	{
-		GameMode->ScheduleHeroRespawn(*this);
-	}
 }
 
 void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -57,21 +54,6 @@ FGameplayTag AMobaHeroCharacter::GetTeamTag() const
 {
 	const AMobaPlayerState* MobaPlayerState = GetPlayerState<AMobaPlayerState>();
 	return IsValid(MobaPlayerState) ? MobaPlayerState->GetTeamTag() : FGameplayTag();
-}
-
-bool AMobaHeroCharacter::IsDead() const
-{
-	const UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
-	return ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Dead);
-}
-
-bool AMobaHeroCharacter::IsMovementBlocked() const
-{
-	const UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
-	return !ASC || ASC->GetAvatarActor() != this || !AttributeSet.IsValid()
-		|| IsDead()
-		|| ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun)
-		|| ASC->HasMatchingGameplayTag(MobaTags::State_Combat_Casting);
 }
 
 void AMobaHeroCharacter::AttachAbilitySystem(AMobaPlayerState* MobaPlayerState)

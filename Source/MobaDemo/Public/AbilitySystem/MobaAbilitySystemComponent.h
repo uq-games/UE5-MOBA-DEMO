@@ -4,7 +4,7 @@
 #include "AbilitySystemComponent.h"
 #include "MobaAbilitySystemComponent.generated.h"
 
-class UGameplayAbility;
+class UMobaGameplayAbility;
 struct FGameplayTag;
 
 /**
@@ -20,8 +20,10 @@ public:
 
 	void GrantStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& StartupAbilities);
 	bool TryActivateAbilityByInputTag(const FGameplayTag& InputTag);
-	const UGameplayAbility* GetAbilityByInputTag(const FGameplayTag& InputTag) const;
+	const UMobaGameplayAbility* GetAbilityByInputTag(const FGameplayTag& InputTag) const;
 	bool CanAffordAbilityByInputTag(const FGameplayTag& InputTag) const;
+	bool CanActivateAbilityByInputTag(const FGameplayTag& InputTag) const;
+	bool GetAbilityCooldown(const FGameplayTag& InputTag, float& OutRemaining, float& OutDuration) const;
 
 private:
 	const FGameplayAbilitySpec* FindAbilityByInputTag(const FGameplayTag& InputTag) const;

@@ -1,0 +1,375 @@
+#include "Framework/MobaClickMoveComponent.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Engine/EngineTypes.h"
+#include "Engine/World.h"
+#include "Framework/MobaPlayerController.h"
+#include "MobaGameplayTags.h"
+#include "NavigationData.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
+#include "Presentation/MobaMoveFeedback.h"
+
+UMobaClickMoveComponent::UMobaClickMoveComponent()
+{
+	BasicAttackInputTag = MobaTags::Ability_Attack_Basic;
+}
+
+void UMobaClickMoveComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!GetController().IsLocalController() || GetNetMode() == NM_DedicatedServer || !MoveFeedbackClass)
+	{
+		return;
+	}
+
+	FActorSpawnParameters Spawn;
+	Spawn.Owner = GetOwner();
+	Spawn.ObjectFlags |= RF_Transient;
+	MoveFeedback = GetWorld()->SpawnActor<AMobaMoveFeedback>(MoveFeedbackClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+}
+
+void UMobaClickMoveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ChaseTimer);
+	}
+	if (IsValid(MoveFeedback))
+	{
+		MoveFeedback->Destroy();
+	}
+	MoveFeedback = nullptr;
+	Super::EndPlay(EndPlayReason);
+}
+
+AMobaPlayerController& UMobaClickMoveComponent::GetController() const
+{
+	return *CastChecked<AMobaPlayerController>(GetOwner());
+}
+
+AActor* UMobaClickMoveComponent::GetAimTarget() const
+{
+	return CombatAimTarget.Get();
+}
+
+void UMobaClickMoveComponent::UpdateMovement(float DeltaTime)
+{
+	if (ChaseTimer.IsValid() && !IsChaseTargetValid())
+	{
+		CancelChase();
+	}
+	FollowCachedPath(DeltaTime);
+}
+
+void UMobaClickMoveComponent::StopAutoMove()
+{
+	if (APawn* ControlledPawn = PathPawn.Get(); ControlledPawn && ControlledPawn == GetController().GetPawn())
+	{
+		ControlledPawn->ConsumeMovementInputVector();
+	}
+	CachedPathPoints.Reset();
+	LastProjectedMoveGoal.Reset();
+	MoveDirection = FVector::ZeroVector;
+	PathPawn.Reset();
+	CurrentPathIndex = INDEX_NONE;
+	if (MoveFeedback)
+	{
+		MoveFeedback->ClearDestination();
+	}
+}
+
+void UMobaClickMoveComponent::OnMoveStarted()
+{
+	CancelChase();
+	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
+	FHitResult Hit;
+	if (CanIssueMoveCommand() && Hero && GetController().TraceCombatCursor(*Hero, Hit))
+	{
+		AActor* Enemy = Hit.GetActor();
+		if (IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
+		{
+			StopAutoMove();
+			OnMoveEnded();
+			bSuppressContinuousMove = true;
+			ChasePawn = Hero;
+			ChaseTarget = Enemy;
+			GetWorld()->GetTimerManager().SetTimer(ChaseTimer, this, &UMobaClickMoveComponent::UpdateChase, ChaseUpdateInterval, true);
+			UpdateChase();
+			return;
+		}
+	}
+
+	bMoveInputHeld = true;
+	bSuppressContinuousMove = false;
+	IssueMoveToCursor(true);
+}
+
+void UMobaClickMoveComponent::OnMoveTriggered()
+{
+	if (!bSuppressContinuousMove)
+	{
+		IssueMoveToCursor(false);
+	}
+}
+
+void UMobaClickMoveComponent::OnMoveEnded()
+{
+	bMoveInputHeld = false;
+	if (MoveFeedback)
+	{
+		MoveFeedback->ClearCursorPreview();
+	}
+}
+
+void UMobaClickMoveComponent::CancelMoveCommand()
+{
+	bSuppressContinuousMove = true;
+	CancelChase();
+	StopAutoMove();
+	OnMoveEnded();
+}
+
+bool UMobaClickMoveComponent::IsChaseTargetValid() const
+{
+	const AMobaCharacterBase* Hero = Cast<AMobaCharacterBase>(ChasePawn.Get());
+	const AActor* Enemy = ChaseTarget.Get();
+	return Hero && Hero == GetController().GetPawn() && !Hero->IsDead() && IMobaCombatUnitInterface::CanAttack(Hero, Enemy);
+}
+
+void UMobaClickMoveComponent::CancelChase()
+{
+	if (ChaseTimer.IsValid())
+	{
+		GetWorld()->GetTimerManager().ClearTimer(ChaseTimer);
+		StopAutoMove();
+	}
+	ChaseTarget.Reset();
+	ChasePawn.Reset();
+}
+
+void UMobaClickMoveComponent::UpdateChase()
+{
+	if (!IsChaseTargetValid())
+	{
+		CancelChase();
+		return;
+	}
+	if (!CanIssueMoveCommand())
+	{
+		StopAutoMove();
+		return;
+	}
+
+	AMobaHeroCharacter* Hero = CastChecked<AMobaHeroCharacter>(ChasePawn.Get());
+	const AActor* Enemy = ChaseTarget.Get();
+	UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	const UMobaGameplayAbility* BasicAttack = ASC ? ASC->GetAbilityByInputTag(BasicAttackInputTag) : nullptr;
+	if (!BasicAttack || BasicAttack->GetCastRange() <= 0.0f)
+	{
+		CancelChase();
+		return;
+	}
+	if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy) <= BasicAttack->GetCastRange())
+	{
+		StopAutoMove();
+		// The click authorizes one attack. GAS reads this direction synchronously during local activation.
+		TGuardValue<TWeakObjectPtr<AActor>> AimGuard(CombatAimTarget, ChaseTarget);
+		if (ASC->TryActivateAbilityByInputTag(BasicAttackInputTag))
+		{
+			CancelMoveCommand();
+		}
+		return;
+	}
+
+	const float Radius = CastChecked<IMobaCombatUnitInterface>(Enemy)->GetCombatRadius();
+	const float StandOff = FMath::Max(0.f, BasicAttack->GetCastRange() - PathAcceptanceRadius - 20.f);
+	const FVector Approach = (Hero->GetActorLocation() - Enemy->GetActorLocation()).GetSafeNormal2D();
+	FVector Goal = Enemy->GetActorLocation() + Approach * (Radius + StandOff);
+	Goal.Z = Hero->GetNavAgentLocation().Z;
+	UpdatePathToLocation(*Hero, Goal, false);
+}
+
+void UMobaClickMoveComponent::UpdateMoveCursorPreview()
+{
+	if (!MoveFeedback || !bMoveInputHeld || bSuppressContinuousMove)
+	{
+		return;
+	}
+
+	// Use the current camera even on frames where the move command keeps its cached path.
+	FHitResult Hit;
+	if (CanIssueMoveCommand()
+		&& GetController().GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit)
+		&& Hit.bBlockingHit && Hit.ImpactNormal.Z >= MinGroundNormalZ)
+	{
+		MoveFeedback->ShowCursorPreview(Hit.ImpactPoint, Hit.ImpactNormal);
+	}
+	else
+	{
+		MoveFeedback->ClearCursorPreview();
+	}
+}
+
+void UMobaClickMoveComponent::IssueMoveToCursor(bool bForceRepath)
+{
+	UWorld* World = GetWorld();
+	if (!GetController().IsLocalController() || !World)
+	{
+		return;
+	}
+	if (!CanIssueMoveCommand())
+	{
+		StopAutoMove();
+		return;
+	}
+
+	const float Now = World->GetTimeSeconds();
+	if (!bForceRepath && LastRepathTime >= 0.0f && Now - LastRepathTime < ContinuousMoveRepathInterval)
+	{
+		return;
+	}
+
+	FHitResult Hit;
+	if (!GetController().GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit) || !Hit.bBlockingHit)
+	{
+		return;
+	}
+
+	APawn* ControlledPawn = GetController().GetPawn();
+	if (!IsValid(ControlledPawn))
+	{
+		return;
+	}
+	LastRepathTime = Now;
+	if (bForceRepath && MoveFeedback && Hit.ImpactNormal.Z >= MinGroundNormalZ)
+	{
+		MoveFeedback->PlayClick(Hit.ImpactPoint, Hit.ImpactNormal);
+	}
+
+	UpdatePathToLocation(*ControlledPawn, Hit.ImpactPoint, bForceRepath);
+}
+
+void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector& Location, bool bForceRepath)
+{
+	APawn* ControlledPawn = &InPawn;
+	UWorld* World = GetWorld();
+	const FVector Start = ControlledPawn->GetNavAgentLocation();
+	UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	ANavigationData* NavData = NavSystem ? NavSystem->GetNavDataForProps(ControlledPawn->GetNavAgentPropertiesRef(), Start) : nullptr;
+	if (!IsValid(NavData))
+	{
+		if (!bLoggedMissingClientNavMesh)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Click-to-move requires local navigation data. Check the map NavMesh and Allow Client Side Navigation."));
+			bLoggedMissingClientNavMesh = true;
+		}
+		return;
+	}
+
+	FNavLocation Goal;
+	const FVector ExtendedGoalSearchExtent(500.0f, 500.0f, 300.0f);
+	if (!NavSystem->ProjectPointToNavigation(Location, Goal, INVALID_NAVEXTENT, NavData)
+		&& !NavSystem->ProjectPointToNavigation(Location, Goal, ExtendedGoalSearchExtent, NavData))
+	{
+		return;
+	}
+	if (!bForceRepath && PathPawn.Get() == ControlledPawn && LastProjectedMoveGoal.IsSet()
+		&& FVector::DistSquared(LastProjectedMoveGoal.GetValue(), Goal.Location) < FMath::Square(ContinuousGoalChangeDistance))
+	{
+		return;
+	}
+	const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Start, Goal.Location, NavData);
+	if (!IsValid(Path) || !Path->IsValid())
+	{
+		return;
+	}
+	if (Path->PathPoints.Num() < 2)
+	{
+		StopAutoMove();
+		return;
+	}
+
+	CachedPathPoints = Path->PathPoints;
+	LastProjectedMoveGoal = Goal.Location;
+	if (PathPawn.Get() != ControlledPawn)
+	{
+		MoveDirection = FVector::ZeroVector;
+	}
+	PathPawn = ControlledPawn;
+	CurrentPathIndex = 1;
+	if (MoveFeedback)
+	{
+		const FVector& Destination = CachedPathPoints.Last();
+		const bool bRedirected = Path->IsPartial()
+			|| FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius);
+		MoveFeedback->ShowDestination(Destination, bRedirected, MinGroundNormalZ);
+	}
+}
+
+void UMobaClickMoveComponent::FollowCachedPath(float DeltaTime)
+{
+	if (!CachedPathPoints.IsValidIndex(CurrentPathIndex))
+	{
+		return;
+	}
+
+	APawn* ControlledPawn = GetController().GetPawn();
+	if (PathPawn.Get() != ControlledPawn || !CanIssueMoveCommand())
+	{
+		StopAutoMove();
+		return;
+	}
+
+	const FVector PawnLocation = ControlledPawn->GetActorLocation();
+	const float AcceptanceRadiusSquared = FMath::Square(PathAcceptanceRadius);
+	while (CachedPathPoints.IsValidIndex(CurrentPathIndex))
+	{
+		const FVector ToWaypoint = CachedPathPoints[CurrentPathIndex] - PawnLocation;
+		if (ToWaypoint.SizeSquared2D() > AcceptanceRadiusSquared)
+		{
+			const FVector DesiredDirection = ToWaypoint.GetSafeNormal2D();
+			const bool bOpenFinalSegment = CurrentPathIndex == CachedPathPoints.Num() - 1
+				&& ToWaypoint.SizeSquared2D() > 4.0f * AcceptanceRadiusSquared;
+			MoveDirection = bOpenFinalSegment
+				? SmoothMoveDirection(*ControlledPawn, DesiredDirection, DeltaTime)
+				: DesiredDirection;
+			ControlledPawn->AddMovementInput(MoveDirection);
+			return;
+		}
+		++CurrentPathIndex;
+	}
+
+	StopAutoMove();
+}
+
+FVector UMobaClickMoveComponent::SmoothMoveDirection(const APawn& ControlledPawn, const FVector& DesiredDirection, float DeltaTime)
+{
+	if (MoveDirection.IsNearlyZero())
+	{
+		return DesiredDirection;
+	}
+
+	const double DesiredYaw = DesiredDirection.Rotation().Yaw;
+	const double YawError = FMath::FindDeltaAngleDegrees(DesiredYaw, MoveDirection.Rotation().Yaw);
+	const double Lag = FMath::Clamp(YawError * FMath::Exp(-SteeringResponse * DeltaTime), -MaxSteeringLagDegrees, MaxSteeringLagDegrees);
+	if (FMath::Abs(Lag) < 0.5)
+	{
+		return DesiredDirection;
+	}
+
+	const FVector SteeredDirection = FRotator(0.0f, DesiredYaw + Lag, 0.0f).Vector();
+	const FVector Start = ControlledPawn.GetNavAgentLocation();
+	const double LookAhead = FMath::Max(100.0, ControlledPawn.GetVelocity().Size2D() * 0.3);
+	FVector NavHit;
+	// Preserve the original route near walls or the edge of the navigation mesh.
+	const bool bBlocked = UNavigationSystemV1::NavigationRaycast(this, Start, Start + SteeredDirection * LookAhead, NavHit, nullptr, &GetController());
+	return bBlocked ? DesiredDirection : SteeredDirection;
+}
+
+bool UMobaClickMoveComponent::CanIssueMoveCommand() const
+{
+	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
+	return IsValid(Hero) && !Hero->IsMoveCommandBlocked();
+}

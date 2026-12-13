@@ -8,7 +8,7 @@ class APawn;
 class UCameraComponent;
 class USpringArmComponent;
 
-UCLASS()
+UCLASS(Blueprintable)
 class MOBADEMO_API AMobaCameraRig : public AActor
 {
 	GENERATED_BODY()
@@ -16,16 +16,40 @@ class MOBADEMO_API AMobaCameraRig : public AActor
 public:
 	AMobaCameraRig();
 
-	void FollowPawn(const APawn* Target, float DeltaSeconds, bool bSnap = false);
+	void ApplyTeamView(bool bRedTeam);
+ void FollowPawn(const APawn* Target, float DeltaSeconds, bool bSnap = false);
 	void Pan(FVector2D ScreenDirection, float DeltaSeconds);
 	void AdjustZoom(float AxisValue);
 
-private:
-	UPROPERTY(VisibleAnywhere, Category = "Camera")
+protected:
+ UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Team View")
+ float BlueViewYaw = -45.f;
+ UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Team View")
+ float OppositeTeamYawOffset = 180.f;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 
-	UPROPERTY(VisibleAnywhere, Category = "Camera")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> TopDownCamera;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float FollowResponse = 12.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float FollowCutDistance = 1200.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float PanSpeed = 1800.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float MinZoomLength = 800.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float MaxZoomLength = 2000.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
+	float ZoomStep = 120.0f;
+
+private:
 	TWeakObjectPtr<const APawn> FollowedPawn;
 };

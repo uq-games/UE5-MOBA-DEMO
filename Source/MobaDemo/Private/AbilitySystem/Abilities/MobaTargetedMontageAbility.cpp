@@ -1,0 +1,305 @@
+#include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
+#include "Abilities/GameplayAbilityTargetTypes.h"
+#include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
+#include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "AbilitySystemComponent.h"
+#include "Animation/AnimMontage.h"
+#include "Character/MobaCharacterBase.h"
+#include "CollisionQueryParams.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
+#include "Combat/MobaCombatAimInterface.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "MobaGameplayTags.h"
+
+UMobaTargetedMontageAbility::UMobaTargetedMontageAbility()
+{
+	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::LocalPredicted;
+}
+
+void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle,
+                                                  const FGameplayAbilityActorInfo* ActorInfo,
+                                                  const FGameplayAbilityActivationInfo ActivationInfo,
+                                                  const FGameplayEventData* TriggerEventData)
+{
+	AActor* Source = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
+	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
+	if (!IsValid(Source) || !IsValid(ASC) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	{
+		FinishAttack(true);
+		return;
+	}
+	if (!IsActive())
+	{
+		return;
+	}
+
+	bHitResolved = false;
+	RequestedTarget.Reset();
+	if (auto* Character = Cast<ACharacter>(Source); bStopMovementOnActivate && Character)
+	{
+		Character->ConsumeMovementInputVector();
+		Character->GetCharacterMovement()->StopMovementImmediately();
+	}
+
+	const bool bAuthority = HasAuthority(&ActivationInfo);
+	if (bAuthority && ActorInfo->PlayerController.IsValid() && !IsLocallyControlled())
+	{
+		const FPredictionKey PredictionKey = ActivationInfo.GetActivationPredictionKey();
+		AimDataDelegateHandle = ASC->AbilityTargetDataSetDelegate(Handle, PredictionKey)
+		                            .AddUObject(this, &UMobaTargetedMontageAbility::OnAimDataReceived);
+		Source->GetWorldTimerManager().SetTimer(
+		    AimDataTimeoutHandle, this, &UMobaTargetedMontageAbility::OnAimDataTimeout, AimDataTimeoutSeconds, false);
+		ASC->CallReplicatedTargetDataDelegatesIfSet(Handle, PredictionKey);
+		return;
+	}
+
+	const APawn* Pawn = Cast<APawn>(Source);
+	const auto* Controller = Pawn ? Cast<IMobaCombatAimInterface>(Pawn->GetController()) : nullptr;
+	if (Controller)
+		RequestedTarget = Controller->GetCombatAimTarget();
+	const FVector Direction = IsLocallyControlled() && Controller ? Controller->GetCombatAimDirection(*Pawn)
+	                                                              : Source->GetActorForwardVector().GetSafeNormal2D();
+
+	if (IsLocallyControlled() && !bAuthority)
+	{
+		// A clicked actor is a preference. The server independently checks range, hostility and the hit volume.
+		auto* AimData = new FGameplayAbilityTargetData_LocationInfo();
+		AimData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		AimData->TargetLocation.LiteralTransform.SetTranslation(Direction);
+		FGameplayAbilityTargetDataHandle TargetData(AimData);
+		if (RequestedTarget.IsValid())
+		{
+			auto* Selection = new FGameplayAbilityTargetData_ActorArray();
+			Selection->TargetActorArray.Add(RequestedTarget);
+			TargetData.Add(Selection);
+		}
+		FScopedPredictionWindow PredictionWindow(ASC, true);
+		ASC->CallServerSetReplicatedTargetData(Handle, ActivationInfo.GetActivationPredictionKey(), TargetData,
+		                                       FGameplayTag(), ASC->ScopedPredictionKey);
+	}
+
+	StartAttack(Direction);
+}
+
+void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Handle,
+                                             const FGameplayAbilityActorInfo* ActorInfo,
+                                             const FGameplayAbilityActivationInfo ActivationInfo,
+                                             bool bReplicateEndAbility, bool bWasCancelled)
+{
+	ClearAimWait(Handle, ActivationInfo);
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(MontageTimeoutHandle);
+	}
+
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTargetDataHandle& TargetData, FGameplayTag)
+{
+	const FGameplayAbilityTargetData* Data =
+	    (TargetData.Num() == 1 || TargetData.Num() == 2) ? TargetData.Get(0) : nullptr;
+	FVector Direction = FVector::ZeroVector;
+	if (Data && Data->GetScriptStruct() == FGameplayAbilityTargetData_LocationInfo::StaticStruct())
+	{
+		const auto* AimData = static_cast<const FGameplayAbilityTargetData_LocationInfo*>(Data);
+		if (AimData->TargetLocation.LocationType == EGameplayAbilityTargetingLocationType::LiteralTransform)
+		{
+			Direction = AimData->TargetLocation.LiteralTransform.GetTranslation();
+		}
+	}
+
+	if (TargetData.Num() == 2)
+	{
+		const auto* Selection = TargetData.Get(1);
+		if (Selection && Selection->GetScriptStruct() == FGameplayAbilityTargetData_ActorArray::StaticStruct())
+		{
+			const auto& Actors = static_cast<const FGameplayAbilityTargetData_ActorArray*>(Selection)->TargetActorArray;
+			if (Actors.Num() == 1 && CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
+			{
+				RequestedTarget = Actors[0];
+			}
+		}
+	}
+	ClearAimWait(CurrentSpecHandle, CurrentActivationInfo);
+	if (Direction.ContainsNaN() || !FMath::IsNearlyZero(Direction.Z) || !Direction.IsNormalized())
+	{
+		FinishAttack(true);
+		return;
+	}
+
+	StartAttack(Direction.GetSafeNormal2D());
+}
+
+void UMobaTargetedMontageAbility::OnAimDataTimeout()
+{
+	FinishAttack(true);
+}
+
+void UMobaTargetedMontageAbility::ClearAimWait(const FGameplayAbilitySpecHandle Handle,
+                                               const FGameplayAbilityActivationInfo& ActivationInfo)
+{
+	if (AimDataDelegateHandle.IsValid())
+	{
+		if (UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo())
+		{
+			const FPredictionKey PredictionKey = ActivationInfo.GetActivationPredictionKey();
+			ASC->AbilityTargetDataSetDelegate(Handle, PredictionKey).Remove(AimDataDelegateHandle);
+			ASC->ConsumeClientReplicatedTargetData(Handle, PredictionKey);
+		}
+		AimDataDelegateHandle.Reset();
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AimDataTimeoutHandle);
+	}
+}
+
+void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
+{
+	AActor* Source = GetAvatarActorFromActorInfo();
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(Source);
+	if (!IsActive() || !Unit || Unit->IsUnitDead())
+	{
+		FinishAttack(true);
+		return;
+	}
+
+	AimDirection = Direction;
+	if (bOrientToAimDirection)
+	{
+		FRotator Rotation = Source->GetActorRotation();
+		Rotation.Yaw = AimDirection.Rotation().Yaw;
+		Source->SetActorRotation(Rotation);
+	}
+
+	const bool bAuthority = HasAuthority(&CurrentActivationInfo);
+	if (bAuthority)
+	{
+		Source->ForceNetUpdate();
+	}
+	if (!AttackMontage)
+	{
+		OnMontageCompleted();
+		return;
+	}
+
+	if (bAuthority && HitEventTag.IsValid())
+	{
+		UAbilityTask_WaitGameplayEvent* HitTask =
+		    UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, HitEventTag, nullptr, true, true);
+		HitTask->EventReceived.AddDynamic(this, &UMobaTargetedMontageAbility::OnHitEvent);
+		HitTask->ReadyForActivation();
+	}
+
+	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
+	    this, NAME_None, AttackMontage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);
+	MontageTask->OnCompleted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageCompleted);
+	MontageTask->OnInterrupted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
+	MontageTask->OnCancelled.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
+
+	// A looping or stalled montage must release the ability without granting a fallback hit.
+	const float MontageTimeout = AttackMontage->GetPlayLength() / FMath::Max(AttackMontage->RateScale, 0.01f) + 1.0f;
+	Source->GetWorldTimerManager().SetTimer(MontageTimeoutHandle, this,
+	                                        &UMobaTargetedMontageAbility::OnMontageInterrupted, MontageTimeout, false);
+	MontageTask->ReadyForActivation();
+}
+
+void UMobaTargetedMontageAbility::OnHitEvent(FGameplayEventData)
+{
+	ResolveHitOnce();
+}
+
+void UMobaTargetedMontageAbility::OnMontageCompleted()
+{
+	// Wait for completion so an interruption during blend-out cannot grant a fallback hit.
+	ResolveHitOnce();
+	FinishAttack(false);
+}
+
+void UMobaTargetedMontageAbility::OnMontageInterrupted()
+{
+	FinishAttack(true);
+}
+
+void UMobaTargetedMontageAbility::ResolveHitOnce()
+{
+	if (!IsActive() || bHitResolved || !HasAuthority(&CurrentActivationInfo))
+	{
+		return;
+	}
+
+	AActor* Source = GetAvatarActorFromActorInfo();
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(Source);
+	if (IsValid(Source) && Unit && !Unit->IsUnitDead() && IsValid(ASC) && ASC->GetAvatarActor() == Source &&
+	    !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))
+	{
+		bHitResolved = true;
+		ResolveHit(Source);
+	}
+}
+
+void UMobaTargetedMontageAbility::FinishAttack(bool bWasCancelled)
+{
+	if (IsActive())
+	{
+		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, HasAuthority(&CurrentActivationInfo),
+		           bWasCancelled);
+	}
+}
+
+void UMobaTargetedMontageAbility::ResolveHit_Implementation(AActor*)
+{
+}
+
+FVector UMobaTargetedMontageAbility::GetAttackCenter(const AActor& SourceCharacter, float ForwardOffset) const
+{
+	return SourceCharacter.GetActorLocation() + AimDirection * ForwardOffset;
+}
+
+void UMobaTargetedMontageAbility::FindPawnOverlaps(const AActor& SourceCharacter, float ForwardOffset, float Radius,
+                                                   TArray<FOverlapResult>& OutOverlaps) const
+{
+	const FVector Center = GetAttackCenter(SourceCharacter, ForwardOffset);
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MobaCombatOverlap), false, &SourceCharacter);
+	if (const UWorld* World = SourceCharacter.GetWorld(); World && Radius > 0.0f)
+	{
+		FCollisionObjectQueryParams Objects(ECC_Pawn);
+		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		World->OverlapMultiByObjectType(OutOverlaps, Center, FQuat::Identity, Objects,
+		                                FCollisionShape::MakeSphere(Radius), QueryParams);
+	}
+}
+
+TArray<AActor*> UMobaTargetedMontageAbility::FindActorsInAimSphere(float ForwardOffset, float Radius) const
+{
+	TArray<AActor*> Actors;
+	const AActor* Source = GetAvatarActorFromActorInfo();
+	if (!IsActive() || !HasAuthority(&CurrentActivationInfo) || !IsValid(Source) || !FMath::IsFinite(ForwardOffset) ||
+	    !FMath::IsFinite(Radius))
+	{
+		return Actors;
+	}
+
+	TArray<FOverlapResult> Overlaps;
+	FindPawnOverlaps(*Source, ForwardOffset, Radius, Overlaps);
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		if (AActor* Actor = Overlap.GetActor(); IsValid(Actor))
+		{
+			Actors.AddUnique(Actor);
+		}
+	}
+	return Actors;
+}
+
+bool UMobaTargetedMontageAbility::CanHit(const AActor* Source, const AActor* Candidate) const
+{
+	return IMobaCombatUnitInterface::CanAttack(Source, Candidate) &&
+	       (bCanHitStructures ||
+	        !CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure));
+}

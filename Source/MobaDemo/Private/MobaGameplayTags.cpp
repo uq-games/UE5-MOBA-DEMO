@@ -27,4 +27,14 @@ namespace MobaTags
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Combat_Hit, "GameplayCue.Combat.Hit");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Combat_SkillQImpact, "GameplayCue.Combat.SkillQImpact");
 	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Status_Stun, "GameplayCue.Status.Stun");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Hero, "Unit.Hero");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Minion, "Unit.Minion");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Minion_Melee, "Unit.Minion.Melee");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Minion_Ranged, "Unit.Minion.Ranged");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Structure, "Unit.Structure");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Structure_Tower, "Unit.Structure.Tower");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Structure_Nexus, "Unit.Structure.Nexus");
+	UE_DEFINE_GAMEPLAY_TAG(State_Structure_Protected, "State.Structure.Protected");
+	UE_DEFINE_GAMEPLAY_TAG(State_Match_Ended, "State.Match.Ended");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Structure_Destroyed, "GameplayCue.Structure.Destroyed");
 }
