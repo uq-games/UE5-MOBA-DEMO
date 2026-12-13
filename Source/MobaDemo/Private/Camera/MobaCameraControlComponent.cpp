@@ -94,6 +94,17 @@ const APawn* UMobaCameraControlComponent::GetLivingTarget() const
 	return IsValid(Pawn) && !Pawn->IsDead() ? Pawn : nullptr;
 }
 
+void UMobaCameraControlComponent::FocusGround(FVector Point)
+{
+	if (IsValid(CameraRig) && !Point.ContainsNaN())
+	{
+		bLockCameraToHero = false;
+		ClearPan();
+		CameraRig->FollowPawn(nullptr, 0);
+		CameraRig->SetActorLocation(Point);
+	}
+}
+
 void UMobaCameraControlComponent::ToggleCameraLock()
 {
 	if (CameraRig && GetLivingTarget())

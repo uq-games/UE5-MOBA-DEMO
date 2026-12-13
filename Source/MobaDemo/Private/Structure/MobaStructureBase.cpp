@@ -1,4 +1,6 @@
 #include "Structure/MobaStructureBase.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "Vision/MobaVision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -134,6 +136,7 @@ void AMobaStructureBase::OnRep_Destroyed()
 		return;
 	HealthBar->SetVisibility(false);
 	StructureMesh->SetVisibility(false);
+	if (DestructionSound) UGameplayStatics::PlaySoundAtLocation(this, DestructionSound, GetActorLocation());
 	if (DestructionBurst)
 		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), DestructionBurst, GetActorTransform());
 	OnStructureDestroyed();

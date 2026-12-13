@@ -20,6 +20,27 @@
 #include "Economy/MobaInventoryComponent.h"
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaGameState.h"
+#include "Framework/MobaCheatManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+
+void AMobaPlayerController::Server_RequestRematch_Implementation()
+{
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	if (HasAuthority() && PS && PS->GetOwner() == this && !PS->IsOnlyASpectator())
+		if (auto* Mode = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+			Mode->RequestRematch();
+}
+
+void AMobaPlayerController::Client_Announce_Implementation(FGameplayTag Event, FGameplayTag Team)
+{
+	if (IsLocalController() && BattleHUD) BattleHUD->Announce(Event, Team);
+}
+
+void AMobaPlayerController::Client_PlayFeedback_Implementation(USoundBase* Sound)
+{
+	if (IsLocalController() && Sound) UGameplayStatics::PlaySound2D(this, Sound);
+}
 
 void AMobaPlayerController::Server_SelectHero_Implementation(FName HeroId)
 {
@@ -44,6 +65,9 @@ void AMobaPlayerController::Server_LockInHero_Implementation()
 
 AMobaPlayerController::AMobaPlayerController()
 {
+	#if !UE_BUILD_SHIPPING
+	CheatClass = UMobaCheatManager::StaticClass();
+#endif
 	bAutoManageActiveCameraTarget = false;
 	bShowMouseCursor = true;
 	bEnableClickEvents = true;
@@ -60,6 +84,9 @@ void AMobaPlayerController::BeginPlay()
 		return;
 	}
 
+	#if !UE_BUILD_SHIPPING
+	AddCheats(true);
+#endif
 	if (BattleHUDClass)
 	{
 		BattleHUD = CreateWidget<UMobaHUDWidget>(this, BattleHUDClass);
@@ -128,7 +155,12 @@ void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
 {
 	auto* PS = GetPlayerState<AMobaPlayerState>();
 	if (HasAuthority() && PS && PS->GetOwner() == this && PS->Inventory)
+		{
+		const int32 Before = PS->Inventory->EquippedItems.Num();
 		PS->Inventory->Purchase(ItemId);
+		if (PS->PurchaseSound && PS->Inventory->EquippedItems.Num() > Before)
+			Client_PlayFeedback(PS->PurchaseSound);
+	}
 }
 
 void AMobaPlayerController::Server_SellItem_Implementation(int32 SlotIndex)

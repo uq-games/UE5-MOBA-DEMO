@@ -13,6 +13,8 @@ if ($Action -eq 'Build'){
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
- $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -Wait -PassThru
+ $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
+ # Wait for this editor alone. Trace services may be shared across projects.
+ $editor.WaitForExit()
  if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}
 }

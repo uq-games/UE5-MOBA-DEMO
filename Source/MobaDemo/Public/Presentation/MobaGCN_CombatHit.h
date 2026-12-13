@@ -12,6 +12,7 @@ class MOBADEMO_API AMobaGCN_CombatHit : public AMobaCombatCueSprite
 	GENERATED_BODY()
 
 protected:
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> HitSound;
 	virtual bool OnExecute_Implementation(AActor* Target, const FGameplayCueParameters& Parameters) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat Hit")

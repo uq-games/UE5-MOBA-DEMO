@@ -4,6 +4,17 @@
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "MobaGameplayTags.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+
+void UMobaGameplayAbility::CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+	FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::CommitExecute(Handle, ActorInfo, ActivationInfo);
+	if (ActivationSound && ActorInfo && ActorInfo->IsLocallyControlled() && ActorInfo->AvatarActor.IsValid() &&
+		ActorInfo->AvatarActor->GetNetMode() != NM_DedicatedServer)
+		UGameplayStatics::PlaySound2D(ActorInfo->AvatarActor.Get(), ActivationSound);
+}
 
 UMobaGameplayAbility::UMobaGameplayAbility()
 {

@@ -77,6 +77,9 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			return;
 		}
 
+		#if !UE_BUILD_SHIPPING
+		if (Data.Target.HasMatchingGameplayTag(MobaTags::State_Debug_God)) return;
+#endif
 		const float PreviousHealth = GetHealth();
 		const float MitigatedDamage = FMath::Min(PreviousHealth + GetShield(),
 			LocalIncomingDamage * (100.0f / (100.0f + FMath::Max(GetArmor(), 0.0f))));

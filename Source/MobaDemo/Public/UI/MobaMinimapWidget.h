@@ -1,0 +1,45 @@
+#pragma once
+#include "Blueprint/UserWidget.h"
+#include "GameplayTagContainer.h"
+#include "MobaMinimapWidget.generated.h"
+
+USTRUCT(BlueprintType)
+struct MOBADEMO_API FMobaMinimapMarker
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly) FGameplayTag UnitType;
+	UPROPERTY(BlueprintReadOnly) FGameplayTag Team;
+	UPROPERTY(BlueprintReadOnly) FVector2D UV = FVector2D::ZeroVector;
+	UPROPERTY(BlueprintReadOnly) bool bFriendly = false;
+	UPROPERTY(BlueprintReadOnly) bool bAlive = true;
+};
+
+UCLASS(Abstract, Blueprintable)
+class MOBADEMO_API UMobaMinimapWidget : public UUserWidget
+{
+	GENERATED_BODY()
+  public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-6500, -2600);
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMax = FVector2D(6500, 2600);
+	UPROPERTY(BlueprintReadOnly, Transient) TArray<FMobaMinimapMarker> Markers;
+	UFUNCTION(BlueprintPure) FVector2D WorldToMinimapUV(const FVector &WorldPos, FGameplayTag LocalTeamTag) const;
+	UFUNCTION(BlueprintCallable) void PanCameraToMinimapUV(const FVector2D &NormalizedUV);
+	UFUNCTION(BlueprintImplementableEvent) void OnMinimapMarkersUpdated(const TArray<FMobaMinimapMarker> &Snapshot);
+
+  protected:
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual int32 NativePaint(const FPaintArgs &Args, const FGeometry &Geo, const FSlateRect &Clip,
+							  FSlateWindowElementList &Elements, int32 Layer, const FWidgetStyle &Style,
+							  bool bEnabled) const override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry &Geometry, const FPointerEvent &Event) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry &Geometry, const FPointerEvent &Event) override;
+	virtual FReply NativeOnMouseMove(const FGeometry &Geometry, const FPointerEvent &Event) override;
+
+  private:
+	void UpdateMarkers();
+	void Pan(const FGeometry &Geometry, const FPointerEvent &Event);
+	FTimerHandle Timer;
+	FGameplayTag LocalTeam;
+	FVector2D CameraUV = FVector2D::ZeroVector;
+};

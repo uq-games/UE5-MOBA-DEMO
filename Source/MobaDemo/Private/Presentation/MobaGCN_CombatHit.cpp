@@ -1,4 +1,7 @@
 #include "Presentation/MobaGCN_CombatHit.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "CascadeFunctionLibrary.h"
 #include "Engine/World.h"
 #include "Combat/MobaCombatUnitInterface.h"
@@ -22,6 +25,9 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		const auto* Bar = Target->FindComponentByClass<UWidgetComponent>();
 		if (Bar && !Bar->IsVisible()) return false;
 	}
+	const auto* Ability = Cast<UMobaGameplayAbility>(Parameters.EffectContext.GetAbility());
+	USoundBase* Sound = Ability && Ability->ImpactSound ? Ability->ImpactSound.Get() : HitSound.Get();
+	if (Sound) UGameplayStatics::PlaySoundAtLocation(this, Sound, Target->GetActorLocation());
 	bool bPlayedHit = false;
 	if (DamageNumberClass && FMath::IsFinite(Parameters.RawMagnitude) && Parameters.RawMagnitude > 0.0f)
 	{

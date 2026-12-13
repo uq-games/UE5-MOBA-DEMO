@@ -285,7 +285,7 @@ def tick(_):
     pcs[side(h)]=p
    if len(pcs)!=2:return
    state.update(script=(select_run if globals().get('selection') else testcase)(sv,clients,pcs),server=sv)
-  now=G.get_time_seconds(state['server'])
+  now=time.monotonic() if state.get('travel') else G.get_time_seconds(state['server'])
   if now>=state['due']:state['due']=now+next(state['script'])
  except StopIteration:
   if case=='lane' and state['pass']-state.get('pre',0)<36:check('all lane scenarios executed',False)

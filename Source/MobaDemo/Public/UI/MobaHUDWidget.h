@@ -53,6 +53,12 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 
 public:
 	void ToggleShop();
+	UFUNCTION(BlueprintCallable) void RequestRematch();
+	UFUNCTION(BlueprintImplementableEvent) void OnMatchAnnouncement(FGameplayTag EventType, FGameplayTag TeamTag);
+	void Announce(FGameplayTag EventType, FGameplayTag TeamTag);
+	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<class UButton> RematchButton;
+	UPROPERTY(meta=(BindWidgetOptional)) TObjectPtr<UTextBlock> BattleNews;
+	double NewsDeadline = 0;
  UFUNCTION(BlueprintImplementableEvent) void OnHeroPassiveOrFormUpdated(FName HeroId, FGameplayTag State, int32 Stacks);
  UFUNCTION() void SelectFirst();
  UFUNCTION() void SelectSecond();

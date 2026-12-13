@@ -44,6 +44,10 @@ class MOBADEMO_API UMobaGameplayAbility : public UGameplayAbility
 
 public:
 	UMobaGameplayAbility();
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> ActivationSound;
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> ImpactSound;
+	virtual void CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		FGameplayAbilityActivationInfo ActivationInfo) override;
 
 	/** 技能绑定的初始输入触发 Tag（在 GrantStartupAbilities 时写入 Spec） */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Input")

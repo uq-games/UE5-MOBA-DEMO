@@ -21,6 +21,7 @@
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	if (RematchButton) RematchButton->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::RequestRematch);
  if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero0")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectFirst);
  if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero1")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectSecond);
  if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero2")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectThird);
@@ -49,6 +50,7 @@ void UMobaHUDWidget::NativeDestruct()
 		GameState->OnRosterChanged.RemoveAll(this);
 		GameState->OnMatchResultChanged.RemoveAll(this);
 	}
+	if (RematchButton) RematchButton->OnClicked.RemoveAll(this);
 	BoundGameState.Reset();
 	UnbindRoster();
 	UnbindPlayerState();
@@ -121,6 +123,8 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 		World->GetTimerManager().ClearTimer(ResultAnimationTimer);
 	ActiveResultPanel.Reset();
 	bDisplayedResult = false;
+	if (RematchButton) RematchButton->SetVisibility(ESlateVisibility::Collapsed);
+	if (BattleNews) BattleNews->SetVisibility(ESlateVisibility::Collapsed);
 	if (ResultBackdrop)
 		ResultBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	if (VictoryPanel)
@@ -223,6 +227,8 @@ void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag, int32)
 
 void UMobaHUDWidget::RefreshTimers()
 {
+	if (BattleNews && GetWorld() && GetWorld()->GetTimeSeconds() >= NewsDeadline)
+		BattleNews->SetVisibility(ESlateVisibility::Collapsed);
 	RefreshSelection();
 	RefreshMatchResult();
 	const AGameStateBase* GameState = BoundGameState.Get();
@@ -325,6 +331,7 @@ void UMobaHUDWidget::RefreshMatchResult()
 		}
 		AnimateMatchResult();
 	}
+	if (RematchButton) RematchButton->SetVisibility(ESlateVisibility::Visible);
 	OnMatchEnded(bWon, Match->MatchResult.WinningTeamTag);
 }
 
@@ -382,4 +389,28 @@ void UMobaHUDWidget::RefreshEconomy()
 	}
 	OnEconomyUpdated(Data.Gold,Data.Level,Data.Experience,Data.NextLevelExp);
 	OnInventoryUpdated(Items);
+}
+
+void UMobaHUDWidget::RequestRematch()
+{
+	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
+	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
+	if (PC && PC->IsLocalController() && GS && GS->MatchResult.Phase == EMobaMatchPhase::Ended)
+		PC->Server_RequestRematch();
+}
+
+void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
+{
+	if (BattleNews && GetWorld())
+	{
+		const FString Team = TeamTag == MobaTags::Team_Blue ? TEXT("蓝方") : TeamTag == MobaTags::Team_Red ? TEXT("红方") : TEXT("野区");
+		FString Message = TEXT("击败敌方英雄");
+		if (EventType == MobaTags::Announcement_FirstBlood) Message = TEXT("拿下第一滴血");
+		if (EventType == MobaTags::Announcement_Tower) Message = TEXT("摧毁敌方外塔");
+		if (EventType == MobaTags::Announcement_Elite) Message = TEXT("击败魔眼");
+		BattleNews->SetText(FText::FromString(Team + TEXT("   /   ") + Message));
+		BattleNews->SetVisibility(ESlateVisibility::HitTestInvisible);
+		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.8;
+	}
+	OnMatchAnnouncement(EventType, TeamTag);
 }

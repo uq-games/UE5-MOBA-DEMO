@@ -24,6 +24,7 @@ class MOBADEMO_API AMobaPlayerState : public APlayerState, public IAbilitySystem
 
 public:
 	AMobaPlayerState();
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> PurchaseSound;
 	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) FName SelectedHeroId;
 	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) bool bHeroLockedIn=false;
 	UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<class UMobaSummonManagerComponent> Summons;

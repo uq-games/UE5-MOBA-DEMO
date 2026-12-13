@@ -11,4 +11,6 @@ public:
  static bool ConfigureLocomotion(class UAnimBlueprint* Blueprint,class UAnimSequence* Idle,class UAnimSequence* Jog);
  UFUNCTION(BlueprintCallable,Category="MobaEditor")
  static void ClickWidget(class UButton* Button);
+ UFUNCTION(BlueprintCallable,Category="MobaEditor")
+ static bool ClickMap(class UUserWidget* MapWidget, FVector2D UV);
 };

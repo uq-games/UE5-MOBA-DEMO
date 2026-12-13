@@ -7,6 +7,8 @@
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequence.h"
 #include "Components/Button.h"
+#include "Blueprint/UserWidget.h"
+#include "Widgets/SWidget.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "K2Node_VariableGet.h"
@@ -89,4 +91,19 @@ bool UMobaAnimTools::ConfigureLocomotion(UAnimBlueprint* Blueprint,UAnimSequence
   return Blueprint->Status!=BS_Error;
  }
  return false;
+}
+
+bool UMobaAnimTools::ClickMap(UUserWidget* MapWidget, FVector2D UV)
+{
+	if (!IsValid(MapWidget) || !MapWidget->IsVisible()) return false;
+	const auto Widget = MapWidget->GetCachedWidget();
+	if (!Widget.IsValid()) return false;
+	const FGeometry Geo = MapWidget->GetCachedGeometry();
+	const FVector2D Screen = Geo.LocalToAbsolute(UV * FVector2D(Geo.GetLocalSize()));
+	TSet<FKey> Held{EKeys::LeftMouseButton};
+	const FPointerEvent Down(0, Screen, Screen, Held, EKeys::LeftMouseButton, 0, FModifierKeysState());
+	const bool bHandled = Widget->OnMouseButtonDown(Geo, Down).IsEventHandled();
+	Held.Reset();
+	const FPointerEvent Up(0, Screen, Screen, Held, EKeys::LeftMouseButton, 0, FModifierKeysState());
+	return Widget->OnMouseButtonUp(Geo, Up).IsEventHandled() && bHandled;
 }

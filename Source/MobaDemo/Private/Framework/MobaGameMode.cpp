@@ -1,4 +1,5 @@
 #include "Framework/MobaGameMode.h"
+#include "Framework/MobaPlayerController.h"
 #include "Vision/MobaVision.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
@@ -205,6 +206,24 @@ void AMobaGameMode::TryStartBattle()
 	GetWorldTimerManager().SetTimer(IncomeTimer,this,&AMobaGameMode::PayIncome,1.f,true);
 }
 
+void AMobaGameMode::RequestRematch()
+{
+	const auto* GS = GetGameState<AMobaGameState>();
+	if (HasAuthority() && GS && GS->MatchResult.Phase == EMobaMatchPhase::Ended &&
+		!GetWorldTimerManager().IsTimerActive(RematchTimer))
+		GetWorldTimerManager().SetTimer(RematchTimer, this, &AMobaGameMode::RestartArena, FMath::Max(.1f, RematchDelay), false);
+}
+
+void AMobaGameMode::RestartArena()
+{
+	// Non-seamless travel gives both players fresh PlayerStates, ASCs and world timers.
+	const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
+	const FString Package = FPackageName::GetLongPackagePath(GetWorld()->GetOutermost()->GetName()) / Map;
+	// PIE shares the client process. Relative travel retains GameInstance's Listen option and PIE port.
+	if (!GetWorld()->ServerTravel(Package + TEXT("?listen?SkipHeroSelect=0"), false))
+		UE_LOG(LogTemp, Error, TEXT("Rematch travel rejected for %s"), *Package);
+}
+
 void AMobaGameMode::PayIncome()
 {
 	const auto* GS = GetGameState<AMobaGameState>();
@@ -252,7 +271,23 @@ void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplay
 	const auto* GS = GetGameState<AMobaGameState>();
 	if (!HasAuthority() || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress) return;
 	auto* PS = ResolveRewardOwner(Killer);
- OnCombatReward.Broadcast(Victim, Killer, UnitType);
+	OnCombatReward.Broadcast(Victim, Killer, UnitType);
+	FGameplayTag Event;
+	if (UnitType.MatchesTag(MobaTags::Unit_Structure_Tower)) Event = MobaTags::Announcement_Tower;
+	if (UnitType.MatchesTag(MobaTags::Unit_Neutral_Elite)) Event = MobaTags::Announcement_Elite;
+	if (UnitType.MatchesTag(MobaTags::Unit_Hero))
+	{
+		Event = bFirstBlood ? MobaTags::Announcement_Kill : MobaTags::Announcement_FirstBlood;
+		bFirstBlood = true;
+	}
+	if (Event.IsValid())
+	{
+		FGameplayTag Team = PS ? PS->GetTeamTag() : FGameplayTag();
+		if (!Team.IsValid() && IsValid(Killer) && Killer->Implements<UMobaTeamAgentInterface>())
+			Team = IMobaTeamAgentInterface::Execute_GetMobaTeamTag(Killer);
+		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			if (auto* PC = Cast<AMobaPlayerController>(It->Get())) PC->Client_Announce(Event, Team);
+	}
 	if (!PS || !PS->Inventory || !GS->Economy || !Victim.Implements<UMobaTeamAgentInterface>() ||
 		PS->GetTeamTag() == IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim)) return;
 	if (const auto* Reward = GS->Economy->Rewards.Find(UnitType))
@@ -413,5 +448,6 @@ void AMobaGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	RespawnTimers.Reset();
 	GetWorldTimerManager().ClearTimer(SelectionTimer);
+	GetWorldTimerManager().ClearTimer(RematchTimer);
 	Super::EndPlay(EndPlayReason);
 }

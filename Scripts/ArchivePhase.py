@@ -5,6 +5,14 @@ root=Path(__file__).resolve().parents[1]
 phase=sys.argv[1]
 out=root/'Saved'/f'Phase{phase}_Verification'
 log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
+if '--veil-review' in sys.argv:
+    sys.argv.remove('--veil-review')
+    review=(out/'VeilReview.log').read_text(encoding='utf8',errors='replace')
+    assert all('Moba veil '+feature+' enabled' in review for feature in ['Clothing','MorphTargets'])
+    assert not re.search(r'M_BushVeil.*missing usage flag',review)
+    for name in ['rematch','duel','vision']:
+        assert 'LogPython: CASE '+name+'\n' in review
+    log+='\n'+review
 if '--mech-review' in sys.argv:
     sys.argv.remove('--mech-review')
     review=(out/'MechReview.log').read_text(encoding='utf8',errors='replace')

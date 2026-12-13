@@ -166,3 +166,5 @@ def siege(server,clients,pcs):
  dmg(blue,nexus,99999)
  yield .4
  check('match end clears summons, drone and magnet',not mechs(server) and not drones(server) and not ult(nexus) and tagged(blue,'State.Match.Ended'))
+if globals().get('stage')=='6':
+ exec((folder/'Test6.py').read_text(encoding='utf8'))

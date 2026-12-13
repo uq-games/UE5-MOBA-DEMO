@@ -21,7 +21,7 @@ void AMobaLaneSpawner::StartSpawning()
 }
 void AMobaLaneSpawner::BeginWave()
 {
-	if (!HasAuthority() || GetWorldTimerManager().IsTimerActive(UnitTimer))
+	if (!HasAuthority() || !WaveData || !TeamTag.IsValid() || GetWorldTimerManager().IsTimerActive(UnitTimer))
 		return;
 	Queue.Reset();
 	SpawnIndex = 0;

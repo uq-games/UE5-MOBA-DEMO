@@ -29,6 +29,7 @@ class MOBADEMO_API AMobaLaneSpawner : public AActor
 	GENERATED_BODY()
   public:
 	AMobaLaneSpawner();
+	void BeginWave();
 	void StartSpawning();
 	void StopSpawning();
  FGameplayTag Team() const {return TeamTag;}
@@ -51,7 +52,6 @@ class MOBADEMO_API AMobaLaneSpawner : public AActor
 	float IntraWaveSpawnInterval = 0.6f;
 
   private:
-	void BeginWave();
 	void SpawnNext();
 	TArray<TSubclassOf<AMobaMinionCharacter>> Queue;
 	int32 SpawnIndex = 0;

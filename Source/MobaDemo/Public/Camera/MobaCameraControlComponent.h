@@ -15,6 +15,7 @@ class MOBADEMO_API UMobaCameraControlComponent : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	void FocusGround(FVector Point);
 	void BindInput(UEnhancedInputComponent& Input, const UInputAction* ZoomAction);
 	void UpdateView(const APawn* LivingTarget, float DeltaSeconds);
 

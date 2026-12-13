@@ -137,8 +137,20 @@ def duel(server,clients,pcs):
  castat(b,'SkillE',red)
  yield .29
  castat(r,'SkillQ',blue)
- yield .32
- check('LiuEr slam interrupts Hainuo cast before release',tagged(red,'State.CrowdControl.Stun') and tagged(red,'Cooldown.Skill.Q') and not tagged(red,'State.Combat.Casting') and not tagged(red,'State.Combat.Untargetable') and not any('HainuoSpear' in p.get_class().get_name() for p in units(server,P)) and pos(red).z>105,(str(pos(red)),tagged(red,'Cooldown.Skill.Q')))
+ # Sample the launch interval. The first frame after the impact can precede CharacterMovement's launch.
+ start=G.get_time_seconds(server)
+ launched=False
+ peak=pos(red).z
+ saw_spear=False
+ saw_commit=False
+ while G.get_time_seconds(server)-start<.58:
+  yield .01
+  saw_spear |= any('HainuoSpear' in p.get_class().get_name() for p in units(server,P))
+  saw_commit |= tagged(red,'Cooldown.Skill.Q')
+  peak=max(peak,pos(red).z)
+  if tagged(red,'State.CrowdControl.Stun') and tagged(red,'Cooldown.Skill.Q') and not tagged(red,'State.Combat.Casting') and not tagged(red,'State.Combat.Untargetable') and pos(red).z>105:
+   launched=True
+ check('LiuEr slam interrupts Hainuo cast before release',launched and not saw_spear and saw_commit,(peak,launched,saw_spear,saw_commit))
  shot(b,'HainuoDuel')
  yield 1.14
  origin=pos(red)

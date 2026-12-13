@@ -2,6 +2,11 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Announcement_FirstBlood, "Announcement.FirstBlood");
+	UE_DEFINE_GAMEPLAY_TAG(Announcement_Kill, "Announcement.Kill");
+	UE_DEFINE_GAMEPLAY_TAG(Announcement_Tower, "Announcement.Tower");
+	UE_DEFINE_GAMEPLAY_TAG(Announcement_Elite, "Announcement.Elite");
+	UE_DEFINE_GAMEPLAY_TAG(State_Debug_God, "State.Debug.God");
 	UE_DEFINE_GAMEPLAY_TAG(Hero_Milady, "Hero.Milady");
 	UE_DEFINE_GAMEPLAY_TAG(State_Ability_MiladyQActive, "State.Ability.MiladyQActive");
 	UE_DEFINE_GAMEPLAY_TAG(State_Mark_MiladyUlt, "State.Mark.MiladyUlt");

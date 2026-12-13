@@ -6,7 +6,7 @@ out=root/'Saved'/('Phase'+sys.argv[1]+'_Verification')
 errors=[]
 calls={}
 rpcs=set()
-for f in sorted((root/'Source/MobaDemo').rglob('*')):
+for f in sorted((root/'Source').rglob('*')):
     if f.suffix not in ['.cpp','.h']:continue
     code=re.sub(r'//[^\n]*|/\*.*?\*/','',f.read_text(encoding='utf-8-sig'),flags=re.S)
     forbidden=r'\b(ConstructorHelpers|SNew|RebuildWidget|NetMulticast|DynamicAbilityTags|AbilityTags)\b|\bNetUpdateFrequency\s*='
@@ -30,7 +30,7 @@ def visit(name):
 for name in calls:
     if 'Tick' in name:visit(name)
 errors.extend('Tick -> '+name for name in visited&rpcs)
-report=['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Runtime checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
+report=['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Project checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
 (out/'Audit.txt').write_text('\n'.join(report),encoding='utf8')
 print(*report,sep='\n')
 sys.exit(bool(errors))

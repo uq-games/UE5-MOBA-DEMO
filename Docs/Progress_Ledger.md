@@ -81,10 +81,7 @@
 
 ## Phase 6：小地图、再来一局闭环、音效插槽、调试命令与总验收
 
-- **状态**：`[PENDING]`
-- **新增 / 修改 C++ 文件**：
-  - *(待填写)*
-- **新增 / 修改编辑器资产**：
-  - *(待填写)*
-- **最终总验收报告路径**：
-  - *(待填写)*
+- **状态**　`[PASSED]`。功能基线 `2586464`，全程仅做本地提交。
+- **代码及资产**　UI/MobaMinimapWidget、Framework/MobaCheatManager、CameraControl、HUD、GameMode、PlayerController、PlayerState、LaneSpawner、GameplayTags、GameplayAbility、AttributeSet、StructureBase、GCN_CombatHit 和编辑器 MobaTools。新增 /Game/Blueprints/UI/WBP_Minimap，更新 WBP_BattleHUD、Game/BP_MobaGamemode 的备用角色和 Vision/M_BushVeil 的布料、形变用途。保留 L_Basic 默认入口，可通过 Scripts/OpenMobaArena.ps1 打开对战地图。
+- **契约调整**　小地图使用与迷雾一致的 X ±8500 和 Y ±2600，镜像投影并过滤全局相关的敌方建筑。重开走控制器 Reliable RPC，仅结算后接受，默认 1.5 秒后发起相对 ServerTravel，保留 PIE 监听端口，双端自动重连重新选人。战况与音效走本地或单次 Client 通知，插槽默认可空。非 Shipping 调试入口在服务端校验，MobaSetLevel 只向上补等级。专服开发包另需 -MobaDemoCheats。
+- **验证**　Win64 Development Editor 编译零错误零弃用，Source 静态审计零命中。2P DS PIE 共 13 组 296 项，含同次 PIE 双局 50 项、选人超时和全套前序回归。材质补测覆盖其中 105 项，计数不重复。Saved/Phase6_Verification 下有构建和审计日志、PIE.log、VeilReview.log、FullRunChecks.txt、FinalChecks.txt 和 26 张截图。详见[总报告、操作与限制](Phase6/Final_Verification.md)。

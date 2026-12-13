@@ -4,6 +4,11 @@
 
 namespace MobaTags
 {
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Announcement_FirstBlood);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Announcement_Kill);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Announcement_Tower);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Announcement_Elite);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Debug_God);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Hero_Milady);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Ability_MiladyQActive);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Mark_MiladyUlt);

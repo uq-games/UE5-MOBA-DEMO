@@ -25,6 +25,8 @@ public:
 	AMobaGameMode();
 	virtual void BeginPlay() override;
 	void PayIncome();
+	void RequestRematch();
+	UPROPERTY(EditDefaultsOnly, Category="Match", meta=(ClampMin="0.1")) float RematchDelay = 1.5f;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* Player) override;
 	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* Controller) override;
 	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
@@ -57,6 +59,9 @@ protected:
 	float RespawnDelay = 5.0f;
 
 private:
+	void RestartArena();
+	FTimerHandle RematchTimer;
+	bool bFirstBlood = false;
 	void EndMatch(const FGameplayTag& Winner);
 	APlayerStart* FindTeamPlayerStart(const FGameplayTag& TeamTag) const;
 	void ScheduleHeroRespawn(AMobaPlayerState& Player, AMobaHeroCharacter& Hero, float Delay);

@@ -45,6 +45,7 @@ class MOBADEMO_API AMobaStructureBase : public AActor,
 	void RefreshProtectionState();
 
   protected:
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> DestructionSound;
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Structure")
 	TObjectPtr<UCapsuleComponent> Collision;
