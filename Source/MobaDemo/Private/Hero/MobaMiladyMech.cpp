@@ -20,6 +20,7 @@ UMobaMechStats::UMobaMechStats()
 	Add(UMobaAttributeSet::GetMaxHealthAttribute(), Data_Mech_Health);
 	Add(UMobaAttributeSet::GetHealthAttribute(), Data_Mech_Health);
 	Add(UMobaAttributeSet::GetAttackDamageAttribute(), Data_Mech_Attack);
+	Add(UMobaAttributeSet::GetMoveSpeedAttribute(), Data_Mech_MoveSpeed);
 }
 AMobaMiladyMechCharacter::AMobaMiladyMechCharacter()
 {
@@ -39,8 +40,10 @@ void AMobaMiladyMechCharacter::BeginPlay()
 	auto Spec = OwnedASC->MakeOutgoingSpec(UMobaMechStats::StaticClass(), 1, OwnedASC->MakeEffectContext());
 	if (Spec.IsValid())
 	{
-		Spec.Data->SetSetByCallerMagnitude(Data_Mech_Health, 240.f + .35f * Power);
-		Spec.Data->SetSetByCallerMagnitude(Data_Mech_Attack, 35.f + .25f * Power);
+		const int32 Level = UMobaGameplayAbility::HeroLevel(Hero->GetAbilitySystemComponent());
+		Spec.Data->SetSetByCallerMagnitude(Data_Mech_Health, 500 + 107.1f * Level + 1.1f * Power);
+		Spec.Data->SetSetByCallerMagnitude(Data_Mech_MoveSpeed, 450 + .1f * Power);
+		Spec.Data->SetSetByCallerMagnitude(Data_Mech_Attack, 120 + 17.1f * Level + .25f * Power);
 		OwnedASC->ApplyGameplayEffectSpecToSelf(*Spec.Data);
 	}
 	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It)
@@ -55,6 +58,43 @@ void AMobaMiladyMechCharacter::BeginPlay()
 		InitializeLane(GetTeamTag(), Route);
 		break;
 	}
+}
+void AMobaMiladyMechCharacter::HandleDeath(AActor *Killer)
+{
+	if (HasAuthority())
+		bKilledByEnemy = true;
+	Super::HandleDeath(Killer);
+}
+void AMobaMiladyMechCharacter::LifeSpanExpired()
+{
+	TriggerMechSelfDestruct();
+	Super::LifeSpanExpired();
+}
+void AMobaMiladyMechCharacter::TriggerMechSelfDestruct()
+{
+	auto *Hero = Cast<AMobaMilady>(SummonerActor.Get());
+	if (!HasAuthority() || bKilledByEnemy || bMatchEndingCleanup || bExploded || IsDead() || !IsValid(Hero) ||
+	    !Hero->GetAttributeSet() || !Hero->GetController() ||
+	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Match_Ended))
+		return;
+	bExploded = true;
+	const float Damage = 200 + .3f * Hero->GetAttributeSet()->GetAbilityPower();
+	FGameplayCueParameters Params(OwnedASC->MakeEffectContext());
+	Params.Location = GetActorLocation();
+	Params.RawMagnitude = 240;
+	Hero->GetAbilitySystemComponent()->ExecuteGameplayCue(GameplayCue_Milady_MechExplode, Params);
+	TArray<FOverlapResult> Hits;
+	FCollisionObjectQueryParams Objects(ECC_Pawn);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	GetWorld()->OverlapMultiByObjectType(Hits, GetActorLocation(), FQuat::Identity, Objects,
+	                                     FCollisionShape::MakeSphere(240));
+	TSet<AActor *> Seen;
+	for (const auto &Hit : Hits)
+		if (auto *Enemy = Hit.GetActor(); Enemy && !Seen.Contains(Enemy))
+		{
+			Seen.Add(Enemy);
+			Hero->DamageEnemy(Enemy, Damage);
+		}
 }
 AMobaSummonAIController::AMobaSummonAIController()
 {

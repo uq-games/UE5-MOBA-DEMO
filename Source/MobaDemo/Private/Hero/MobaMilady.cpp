@@ -106,7 +106,8 @@ void AMobaMilady::DroneEnded(AMobaMiladyDroneActor *Drone)
 }
 bool AMobaMilady::DamageEnemy(AActor *Enemy, float Amount)
 {
-	if (!HasAuthority() || !DamageEffect || !IMobaCombatUnitInterface::CanAttack(this, Enemy))
+	if (!HasAuthority() || !DamageEffect || !FMath::IsFinite(Amount) || Amount <= 0 ||
+	    !IMobaCombatUnitInterface::CanAttack(this, Enemy))
 		return false;
 	auto *From = GetAbilitySystemComponent();
 	auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
@@ -117,6 +118,7 @@ bool AMobaMilady::DamageEnemy(AActor *Enemy, float Amount)
 	auto Spec = From->MakeOutgoingSpec(DamageEffect, 1, Context);
 	if (!Spec.IsValid())
 		return false;
+	Spec.Data->AddDynamicAssetTag(Data_Damage_Magic);
 	Spec.Data->SetSetByCallerMagnitude(Data_Damage, Amount);
 	return From->ApplyGameplayEffectSpecToTarget(*Spec.Data, To).WasSuccessfullyApplied();
 }
@@ -125,7 +127,7 @@ bool AMobaMilady::Mine(AActor *Attacker) const
 	const auto *Bot = Cast<AMobaMiladyMechCharacter>(Attacker);
 	return Attacker == this || (Bot && Bot->SummonerActor.Get() == this);
 }
-void AMobaMilady::Deploy(FVector Point, int32 Count)
+void AMobaMilady::Deploy(FVector Point, int32 Count, TSubclassOf<UGameplayEffect> Activation)
 {
 	auto *PS = GetPlayerState<AMobaPlayerState>();
 	if (!HasAuthority() || !PS || !Mech)
@@ -137,7 +139,12 @@ void AMobaMilady::Deploy(FVector Point, int32 Count)
 		if (!ProjectDrop(GetWorld(), Candidate, Safe) && !ProjectDrop(GetWorld(), Point, Safe))
 			continue;
 		FTransform Spawn(GetActorRotation(), Safe + FVector(0, 0, 74));
-		PS->Summons->SpawnTrackedSummon(Mech, Spawn, this, Unit_Summon_Mech, 5, 8);
+		auto *Bot = PS->Summons->SpawnTrackedSummon(Mech, Spawn, this, Unit_Summon_Mech, 5, 8);
+		if (Bot && Activation)
+		{
+			auto *ASC = Bot->GetAbilitySystemComponent();
+			ASC->ApplyGameplayEffectToSelf(Activation.GetDefaultObject(), 1, ASC->MakeEffectContext());
+		}
 	}
 }
 void AMobaMilady::Reward(AActor &Victim, AActor *Killer, FGameplayTag Type)
@@ -152,11 +159,26 @@ void AMobaMilady::Reward(AActor &Victim, AActor *Killer, FGameplayTag Type)
 	if (bBonus || bPassive)
 		Deploy(Victim.GetActorLocation(), (bBonus ? 3 : 0) + (bPassive ? 1 : 0));
 }
-void AMobaMilady::Mark(AActor *Enemy, float Damage)
+void AMobaSignalDevice::OnServerHit(AActor &Target, float Damage)
+{
+	auto *Hero = Cast<AMobaMilady>(GetOwner());
+	if (!HasAuthority() || !Hero || !Hero->GetAbilitySystemComponent() ||
+	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Match_Ended))
+		return;
+	Hero->Mark(&Target, FMath::RoundToInt(Damage), Frenzy);
+	if (!UMobaGameplayAbility::CanApplyCrowdControl(&Target))
+		return;
+	auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
+	for (const auto &Control : {StunEffect, Slow})
+		if (Control)
+			To->ApplyGameplayEffectToSelf(Control.GetDefaultObject(), 1,
+			                              Hero->GetAbilitySystemComponent()->MakeEffectContext());
+}
+void AMobaMilady::Mark(AActor *Enemy, int32 UltRank, TSubclassOf<UGameplayEffect> Frenzy)
 {
 	auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>();
 	auto *Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
-	if (!GM || !Target || !MagneticField || !IMobaCombatUnitInterface::CanAttack(this, Enemy))
+	if (!HasAuthority() || !GM || !Target || !MagneticField || !IMobaCombatUnitInterface::CanAttack(this, Enemy))
 		return;
 	ClearMark();
 	auto *ASC = GetAbilitySystemComponent();
@@ -167,20 +189,23 @@ void AMobaMilady::Mark(AActor *Enemy, float Damage)
 	if (!MarkHandle.IsValid())
 		return;
 	Marked = Enemy;
-	BaseBurst = Damage;
-	AccumulatedBonusDamage = 0;
+	TickDamage = 80 + 40 * (UltRank - 1) + .04f * GetAttributeSet()->GetAbilityPower();
+	BurstRatio = UltRank == 1 ? .25f : (UltRank == 2 ? .37f : .50f);
+	TicksLeft = 6;
+	AccumulatedTotalDamage = 0;
 	GM->OnUnitDamaged.AddUObject(this, &AMobaMilady::Track);
-	GetWorldTimerManager().SetTimer(MarkTimer, this, &AMobaMilady::Detonate, 3, false);
+	GetWorldTimerManager().SetTimer(MarkTimer, this, &AMobaMilady::FieldTick, .5f, true);
 	if (auto *PS = GetPlayerState<AMobaPlayerState>())
 	{
 		const auto Snapshot = PS->Summons->Active;
 		for (const auto &Weak : Snapshot)
-			if (auto *Bot = Cast<AMobaMiladyMechCharacter>(Weak.Get()); Bot && !Bot->IsDead())
+			if (auto *Bot = Cast<AMobaMiladyMechCharacter>(Weak.Get());
+			    Bot && !Bot->IsDead() && FVector::Dist2D(Bot->GetActorLocation(), GetActorLocation()) <= 1200)
 			{
-				if (Rally)
+				if (Frenzy)
 				{
 					auto *BotASC = Bot->GetAbilitySystemComponent();
-					BotASC->ApplyGameplayEffectToSelf(Rally.GetDefaultObject(), 1, BotASC->MakeEffectContext());
+					BotASC->ApplyGameplayEffectToSelf(Frenzy.GetDefaultObject(), 1, BotASC->MakeEffectContext());
 				}
 				if (auto *AI = Cast<AMobaSummonAIController>(Bot->GetController()))
 					AI->FocusNow();
@@ -189,8 +214,8 @@ void AMobaMilady::Mark(AActor *Enemy, float Damage)
 }
 void AMobaMilady::Track(AActor &Victim, AActor *Attacker, float Amount)
 {
-	if (Marked.Get() == &Victim && Mine(Attacker) && Amount > 0)
-		AccumulatedBonusDamage += .35f * Amount;
+	if (Marked.Get() == &Victim && Amount > 0)
+		AccumulatedTotalDamage += Amount;
 }
 void AMobaMilady::ClearMark()
 {
@@ -203,10 +228,21 @@ void AMobaMilady::ClearMark()
 	MarkHandle.Invalidate();
 	Marked.Reset();
 }
+void AMobaMilady::FieldTick()
+{
+	if (!Marked.IsValid())
+	{
+		ClearMark();
+		return;
+	}
+	DamageEnemy(Marked.Get(), TickDamage);
+	if (Marked.IsValid() && --TicksLeft == 0)
+		Detonate();
+}
 void AMobaMilady::Detonate()
 {
 	auto *Enemy = Marked.Get();
-	const float Amount = BaseBurst + AccumulatedBonusDamage;
+	const float Amount = AccumulatedTotalDamage * BurstRatio;
 	ClearMark();
 	if (!IMobaCombatUnitInterface::CanAttack(this, Enemy))
 		return;
@@ -261,7 +297,7 @@ void UMobaGA_Milady::ResolveHit_Implementation(AActor *Source)
 {
 	auto *Hero = CastChecked<AMobaMilady>(Source);
 	if (StartupInputTag == Ability_Skill_Q)
-		Hero->Fly(GetAttackDirection(), CalculateSkillDamage());
+		Hero->Fly(GetAttackDirection(), CalculateSkillDamage() + 10 * (Rank() - 1));
 	if (StartupInputTag == Ability_Skill_W)
 	{
 		Impact(GameplayCue_Milady_Drop, CursorLocation, Preview.Radius);
@@ -275,15 +311,14 @@ void UMobaGA_Milady::ResolveHit_Implementation(AActor *Source)
 			if (auto *Enemy = Hit.GetActor(); CanHit(Hero, Enemy) && !Seen.Contains(Enemy))
 			{
 				Seen.Add(Enemy);
-				ApplyDamageToTarget(Enemy, CalculateSkillDamage());
+				ApplyTaggedDamage(Enemy, CalculateSkillDamage() + 20 * (Rank() - 1), false, false, true);
 			}
-		Hero->Deploy(CursorLocation, 2);
+		Hero->Deploy(CursorLocation, 2, ActivationEffect);
 	}
 	if (StartupInputTag == Ability_Skill_E && ValidateCursor(Source))
 	{
 		auto *Enemy = RequestedTarget.Get();
-		if (!CastChecked<IMobaCombatUnitInterface>(Enemy)->GetUnitTypeTag().MatchesTag(Unit_Structure))
-			Status(Enemy, StunEffect);
-		Hero->Mark(Enemy, CalculateSkillDamage());
+		AMobaProjectileBase::Launch(*Hero, Signal, Hero->GetActorLocation(), GetAttackDirection(), Enemy,
+		                            DamageEffectClass, Rank());
 	}
 }

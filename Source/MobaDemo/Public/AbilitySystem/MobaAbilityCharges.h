@@ -19,7 +19,11 @@ class MOBADEMO_API UMobaAbilityCharges : public UActorComponent
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 	UPROPERTY(EditDefaultsOnly) FGameplayTag Input;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) int32 Capacity = 3;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) float Period = 5;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	float Period = 16;
+#if !UE_BUILD_SHIPPING
+	float TestTimeScale = 1.f;
+#endif
 	UPROPERTY(Replicated, BlueprintReadOnly) FMobaAbilityChargeState State;
 	bool Spend();
 	void Stop();

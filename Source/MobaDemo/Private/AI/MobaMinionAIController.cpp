@@ -64,6 +64,13 @@ void AMobaMinionAIController::Think()
 		return;
 	}
 	auto *ASC = Cast<UMobaAbilitySystemComponent>(Minion->GetAbilitySystemComponent());
+	if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Summon_Activating))
+	{
+		StopMovement();
+		Target.Reset();
+		MoveGoal.Reset();
+		return;
+	}
 	const auto *Ability = ASC ? ASC->GetAbilityByInputTag(AttackInputTag) : nullptr;
 	if (!Ability)
 		return;
@@ -92,7 +99,8 @@ void AMobaMinionAIController::Think()
 		if (Now >= NextAttack && ASC->TryActivateAbilityByInputTag(AttackInputTag))
 		{
 			Minion->PlayAttack();
-			NextAttack = Now + FMath::Max(AttackInterval, 0.1f);
+			NextAttack = Now + FMath::Max(AttackInterval, 0.1f) *
+			                       (ASC->HasMatchingGameplayTag(MobaTags::State_Buff_MechFrenzy) ? .5f : 1.f);
 		}
 		return;
 	}

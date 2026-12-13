@@ -3,6 +3,7 @@
 #include "Hero/MobaHeroSkill.h"
 #include "Character/MobaSummonCharacter.h"
 #include "GameplayEffect.h"
+#include "Combat/MobaProjectileBase.h"
 #include "MobaMilady.generated.h"
 
 UCLASS()
@@ -18,6 +19,20 @@ class MOBADEMO_API AMobaMiladyMechCharacter : public AMobaSummonCharacter
 	GENERATED_BODY()
   public:
 	AMobaMiladyMechCharacter();
+	virtual void OnEvictedByCap() override
+	{
+		TriggerMechSelfDestruct();
+	}
+	virtual void OnMatchCleanup() override
+	{
+		bMatchEndingCleanup = true;
+	}
+	virtual void LifeSpanExpired() override;
+	virtual void HandleDeath(AActor *Killer) override;
+
+  private:
+	void TriggerMechSelfDestruct();
+	bool bKilledByEnemy = false, bMatchEndingCleanup = false, bExploded = false;
 
   protected:
 	virtual void BeginPlay() override;
@@ -63,8 +78,16 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 
   private:
 	void Pulse();
-	// Sharing the first contact per target keeps falloff independent of timer order.
-	using FContacts = TMap<TWeakObjectPtr<AActor>, TWeakObjectPtr<AMobaMiladyDroneActor>>;
+	struct FContact
+	{
+		int32 Pulse = 0;
+		uint8 Mask = 0;
+	};
+	using FContacts = TMap<TWeakObjectPtr<AActor>, FContact>;
+	int32 PulseIndex = 0, StrafeHitCount = 0;
+	uint8 FragmentBit = 0;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<AMobaProjectileBase> Missile;
 	TSharedPtr<FContacts> Contacts;
 	bool bFragment = false;
 	float Remaining = 1040, Speed = 650, Damage = 0;
@@ -81,12 +104,13 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	UFUNCTION(Server, Reliable) void Server_SplitDrone();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UMobaAbilityCharges> Charges;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> DamageEffect;
-	void Deploy(FVector Point, int32 Count);
+	void Deploy(FVector Point, int32 Count, TSubclassOf<UGameplayEffect> Activation = nullptr);
 	void Fly(FVector Direction, float Power);
 	void DroneEnded(AMobaMiladyDroneActor *Drone);
-	void Mark(AActor *Enemy, float Damage);
+	void Mark(AActor *Enemy, int32 UltRank, TSubclassOf<UGameplayEffect> Frenzy);
 	bool DamageEnemy(AActor *Target, float Amount);
-	UPROPERTY(BlueprintReadOnly) float AccumulatedBonusDamage = 0;
+	UPROPERTY(BlueprintReadOnly)
+	float AccumulatedTotalDamage = 0;
 
   protected:
 	virtual void BeginPlay() override;
@@ -108,7 +132,9 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	TWeakObjectPtr<AActor> Marked;
 	FActiveGameplayEffectHandle MarkHandle;
 	FTimerHandle MarkTimer;
-	float BaseBurst = 0;
+	float TickDamage = 0, BurstRatio = 0;
+	int32 TicksLeft = 0;
+	void FieldTick();
 };
 
 UCLASS()
@@ -126,5 +152,26 @@ class MOBADEMO_API UMobaGA_Milady : public UMobaHeroSkill
 	virtual bool ValidateCursor(AActor *Source) override;
 	virtual UAnimMontage *PrepareAttack(AActor *Source) override;
 	virtual void ResolveHit_Implementation(AActor *Source) override;
-	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> StunEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> ActivationEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<class AMobaSignalDevice> Signal;
+};
+
+UCLASS()
+class MOBADEMO_API AMobaSignalDevice : public AMobaProjectileBase
+{
+	GENERATED_BODY()
+  protected:
+	virtual bool IsSignal() const override
+	{
+		return true;
+	}
+	virtual void OnServerHit(AActor &Target, float Damage) override;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> Slow;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> StunEffect;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> Frenzy;
 };

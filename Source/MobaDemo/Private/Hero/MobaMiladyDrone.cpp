@@ -5,6 +5,8 @@
 #include "Engine/OverlapResult.h"
 #include "MobaGameplayTags.h"
 #include "TimerManager.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "Vision/MobaVision.h"
 
 AMobaMiladyDroneActor::AMobaMiladyDroneActor()
 {
@@ -69,36 +71,52 @@ void AMobaMiladyDroneActor::Pulse()
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	const FVector Point = GetActorLocation() - FVector(0, 0, 130);
 	GetWorld()->OverlapMultiByObjectType(Hits, Point, FQuat::Identity, Objects, FCollisionShape::MakeSphere(160));
+	++PulseIndex;
 	TSet<AActor *> Once;
+	AActor *Best = nullptr;
 	for (const auto &Hit : Hits)
 	{
 		auto *Enemy = Hit.GetActor();
-		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Once.Contains(Enemy))
+		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Once.Contains(Enemy) ||
+		    !UMobaVisionSubsystem::CanSee(Hero, Enemy))
 			continue;
 		Once.Add(Enemy);
-		bool bOverlap = false;
-		if (Contacts)
+		if (!bFragment)
 		{
-			auto *Previous = Contacts->Find(Enemy);
-			if (!Previous)
-				Contacts->Add(Enemy, this);
-			else
-				bOverlap = Previous->Get() != this;
-		}
-		if (!Hero->DamageEnemy(Enemy, Damage * (bOverlap ? .5f : 1.f)))
+			if (!Best || Enemy->IsA<AMobaHeroCharacter>() ||
+			    (!Best->IsA<AMobaHeroCharacter>() && FVector::DistSquared(Point, Enemy->GetActorLocation()) <
+			                                             FVector::DistSquared(Point, Best->GetActorLocation())))
+				Best = Enemy;
 			continue;
-
-		if (bFragment && Slow && IsValid(Cast<APawn>(Enemy)))
+		}
+		if (!Hero->DamageEnemy(Enemy, Damage) || !Contacts)
+			continue;
+		auto &Contact = Contacts->FindOrAdd(Enemy);
+		if (Contact.Pulse != PulseIndex)
+			Contact = {PulseIndex, 0};
+		Contact.Mask |= FragmentBit;
+		if (Contact.Mask == 3 && Slow && UMobaGameplayAbility::CanApplyCrowdControl(Enemy))
 		{
 			auto *Target = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
-			if (Target)
-			{
-				Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaTags::State_Debuff_MiladySlow));
-				Target->ApplyGameplayEffectToSelf(Slow.GetDefaultObject(), 1,
-												  Hero->GetAbilitySystemComponent()->MakeEffectContext());
-			}
+			Target->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(MobaTags::State_Debuff_MiladySlow));
+			Target->ApplyGameplayEffectToSelf(Slow.GetDefaultObject(), 1,
+			                                  Hero->GetAbilitySystemComponent()->MakeEffectContext());
 		}
 	}
+	if (!Best)
+		return;
+	if (StrafeHitCount == 2)
+	{
+		float Power = 140 + .14f * Hero->GetAttributeSet()->GetAbilityPower();
+		if (auto *Shot = AMobaProjectileBase::Launch(*Hero, Missile, GetActorLocation(), GetActorForwardVector(), Best,
+		                                             Hero->DamageEffect, Power))
+		{
+			Shot->SetMagic();
+			StrafeHitCount = 0;
+		}
+	}
+	else if (Hero->DamageEnemy(Best, Damage))
+		++StrafeHitCount;
 }
 void AMobaMiladyDroneActor::Split()
 {
@@ -114,7 +132,11 @@ void AMobaMiladyDroneActor::Split()
 																   GetActorRotation() + FRotator(0, Yaw, 0), Params);
 		if (!Part)
 			continue;
-		Part->Launch(Remaining, true, Damage);
+		auto *Hero = CastChecked<AMobaMilady>(GetOwner());
+		const int32 Rank = UMobaGameplayAbility::GetSkillRankForHeroLevel(
+		    UMobaGameplayAbility::HeroLevel(Hero->GetAbilitySystemComponent()), false);
+		Part->FragmentBit = Yaw < 0 ? 1 : 2;
+		Part->Launch(Remaining, true, 80 + 12 * (Rank - 1) + .06f * Hero->GetAttributeSet()->GetAbilityPower());
 		Part->Contacts = SharedContacts;
 	}
 	Destroy();

@@ -1,5 +1,7 @@
 #include "AbilitySystem/MobaAbilityCharges.h"
 #include "Framework/MobaGameState.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -31,7 +33,14 @@ void UMobaAbilityCharges::Schedule()
 {
 	if (State.Current < Capacity && !Timer.IsValid())
 	{
-		const float Delay = FMath::Max(.5f, Period);
+		auto *ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+		Period =
+		    16 -
+		    .8f * (UMobaGameplayAbility::GetSkillRankForHeroLevel(UMobaGameplayAbility::HeroLevel(ASC), false) - 1);
+		float Delay = Period;
+#if !UE_BUILD_SHIPPING
+		Delay *= FMath::Clamp(TestTimeScale, .01f, 1.f);
+#endif
 		State.NextCharge = GetWorld()->GetTimeSeconds() + Delay;
 		GetWorld()->GetTimerManager().SetTimer(Timer, this, &UMobaAbilityCharges::Recover, Delay, false);
 	}
