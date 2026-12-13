@@ -11,6 +11,17 @@ def seq(name):
     return load(folders[h]+'Animations/'+name)
 def action(label,clips,seconds,loop=False):
     clips=[seq(n) for n in clips.split()]
+    # An additive segment and an absolute Cast cannot share one montage slot.
+    # Use full poses from the imported raw tracks, leaving Paragon clips untouched.
+    if h=='Milady' and label in ('Drop','Signal'):
+        original=clips[0]
+        path=base+'Character/Milady/AS9_'+original.get_name()
+        full=load(path) if assets.does_asset_exist(path) else assets.duplicate_asset(original.get_path_name().split('.')[0],path)
+        assert full
+        full.modify()
+        full.set_editor_properties(dict(additive_anim_type=u.AdditiveAnimationType.AAT_NONE,rate_scale=1.0))
+        clips[0]=save(full)
+    assert len({a.get_editor_property('additive_anim_type') for a in clips})==1,label
     f=u.AnimMontageFactory()
     f.set_editor_properties(dict(target_skeleton=clips[0].get_editor_property('skeleton'),source_animation=clips[0]))
     am=create(base+'Character/'+h+'/AM9_'+h+'_'+label,u.AnimMontage,f)
