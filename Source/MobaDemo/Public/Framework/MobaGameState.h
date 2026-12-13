@@ -30,6 +30,8 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	UPROPERTY(EditDefaultsOnly,Category="Vision") TSubclassOf<class UGameplayEffect> RevealEffect;
+	UPROPERTY(EditDefaultsOnly,Category="Vision") TObjectPtr<class UMaterialInterface> BushMaterial;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Economy")
 	TObjectPtr<class UMobaEconomyConfig> Economy;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;

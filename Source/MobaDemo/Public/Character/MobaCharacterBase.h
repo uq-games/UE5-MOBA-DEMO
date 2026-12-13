@@ -47,6 +47,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	virtual bool IsDead() const;
 
+	virtual bool IsNetRelevantFor(const AActor* RealViewer,const AActor* ViewTarget,const FVector& SrcLocation) const override;
+	UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Vision") TObjectPtr<class UMobaVisionComponent> Vision;
+	UFUNCTION(BlueprintImplementableEvent) void OnBushStateChanged(bool bInBush);
 	bool IsHardMovementBlocked() const;
 	bool IsMoveCommandBlocked() const;
 
@@ -65,6 +68,9 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void BindCombatStateCallbacks();
+	void RefreshBush(FGameplayTag Tag,int32 Count);
+	FDelegateHandle BushHandle;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInterface>> PreviousMaterials;
 	void UnbindCombatStateCallbacks();
 	void BindHealthBarWidget();
 

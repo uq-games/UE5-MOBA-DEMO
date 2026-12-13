@@ -14,10 +14,16 @@
 #include "GameplayEffect.h"
 #include "MobaGameplayTags.h"
 #include "UI/MobaHealthBarWidget.h"
+#include "Vision/MobaVision.h"
+#include "Framework/MobaPlayerState.h"
+#include "Framework/MobaGameState.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
 
 AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UMobaCharacterMovementComponent>(CharacterMovementComponentName))
 {
+	Vision=CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
 	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
 	HardMovementBlockedTags.AddTag(MobaTags::State_Dead);
 	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Stun);
@@ -27,6 +33,36 @@ AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializ
 	OverheadHealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	OverheadHealthBarComponent->SetDrawAtDesiredSize(true);
 	OverheadHealthBarComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 220.0f));
+}
+
+bool AMobaCharacterBase::IsNetRelevantFor(const AActor* RealViewer,const AActor* ViewTarget,const FVector& SrcLocation) const
+{
+	const auto* PC = Cast<APlayerController>(RealViewer);
+	const auto* PS = PC ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
+	if (!PS || !PS->GetTeamTag().IsValid() || PC->GetPawn()==this)
+		return Super::IsNetRelevantFor(RealViewer,ViewTarget,SrcLocation);
+	const auto* System = GetWorld()->GetSubsystem<UMobaVisionSubsystem>();
+	return System && System->IsActorVisibleToTeam(this,PS->GetTeamTag());
+}
+
+void AMobaCharacterBase::RefreshBush(FGameplayTag Tag,int32 Count)
+{
+	if (GetNetMode()==NM_DedicatedServer || !GetMesh()) return;
+	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	if (Count>0 && PreviousMaterials.IsEmpty() && GS && GS->BushMaterial)
+	{
+		for (int32 i=0; i<GetMesh()->GetNumMaterials(); ++i)
+		{
+			PreviousMaterials.Add(GetMesh()->GetMaterial(i));
+			GetMesh()->SetMaterial(i,GS->BushMaterial);
+		}
+	}
+	else if (Count<=0)
+	{
+		for (int32 i=0;i<PreviousMaterials.Num();++i) GetMesh()->SetMaterial(i,PreviousMaterials[i]);
+		PreviousMaterials.Reset();
+	}
+	OnBushStateChanged(Count>0);
 }
 
 void AMobaCharacterBase::BeginPlay()
@@ -224,6 +260,9 @@ void AMobaCharacterBase::BindCombatStateCallbacks()
 		return;
 	}
 
+	BushHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_InBush,EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this,&AMobaCharacterBase::RefreshBush);
+	RefreshBush(MobaTags::State_InBush,ASC->GetTagCount(MobaTags::State_InBush));
 	DeadTagChangedHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_Dead, EGameplayTagEventType::NewOrRemoved)
 		.AddUObject(this, &AMobaCharacterBase::OnDeadTagChanged);
 	StunTagChangedHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_CrowdControl_Stun, EGameplayTagEventType::NewOrRemoved)
@@ -236,6 +275,8 @@ void AMobaCharacterBase::UnbindCombatStateCallbacks()
 {
 	if (UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get())
 	{
+		ASC->UnregisterGameplayTagEvent(BushHandle,MobaTags::State_InBush,EGameplayTagEventType::NewOrRemoved);
+		BushHandle.Reset();
 		ASC->UnregisterGameplayTagEvent(DeadTagChangedHandle, MobaTags::State_Dead, EGameplayTagEventType::NewOrRemoved);
 		ASC->UnregisterGameplayTagEvent(StunTagChangedHandle, MobaTags::State_CrowdControl_Stun, EGameplayTagEventType::NewOrRemoved);
 	}

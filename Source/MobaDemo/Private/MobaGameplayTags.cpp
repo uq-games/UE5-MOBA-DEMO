@@ -2,6 +2,10 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(State_InBush, "State.InBush");
+	UE_DEFINE_GAMEPLAY_TAG(State_Revealed, "State.Revealed");
+	UE_DEFINE_GAMEPLAY_TAG(State_Vision_TrueSight, "State.Vision.TrueSight");
+
 	UE_DEFINE_GAMEPLAY_TAG(Team_Neutral, "Team.Neutral");
 	UE_DEFINE_GAMEPLAY_TAG(Unit_Neutral, "Unit.Neutral");
 	UE_DEFINE_GAMEPLAY_TAG(Unit_Neutral_Crab, "Unit.Neutral.Crab");

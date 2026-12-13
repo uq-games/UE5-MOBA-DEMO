@@ -1,4 +1,5 @@
 #include "AbilitySystem/Abilities/MobaGA_RangedProjectileAttack.h"
+#include "Vision/MobaVision.h"
 #include "Character/MobaCharacterBase.h"
 #include "Combat/MobaProjectileBase.h"
 
@@ -14,7 +15,7 @@ void UMobaGA_RangedProjectileAttack::ResolveHit_Implementation(AActor *Source)
 		float BestAlignment = 0.85f;
 		for (AActor *Candidate : FindActorsInAimSphere(0.f, AttackRange))
 		{
-			if (!CanHit(Source, Candidate) || IMobaCombatUnitInterface::EdgeDistance(*Source, *Candidate) > AttackRange)
+			if (!CanHit(Source, Candidate) || !UMobaVisionSubsystem::CanSee(Source,Candidate) || IMobaCombatUnitInterface::EdgeDistance(*Source, *Candidate) > AttackRange)
 				continue;
 			const float Alignment =
 				FVector::DotProduct(Forward, (Candidate->GetActorLocation() - Source->GetActorLocation()).GetSafeNormal2D());
@@ -25,7 +26,7 @@ void UMobaGA_RangedProjectileAttack::ResolveHit_Implementation(AActor *Source)
 			}
 		}
 	}
-	if (!CanHit(Source, Target) || IMobaCombatUnitInterface::EdgeDistance(*Source, *Target) > AttackRange)
+	if (!CanHit(Source, Target) || !UMobaVisionSubsystem::CanSee(Source,Target) || IMobaCombatUnitInterface::EdgeDistance(*Source, *Target) > AttackRange)
 		return;
 	const FVector Start = Source->GetActorTransform().TransformPosition(MuzzleOffset);
 	AMobaProjectileBase::Launch(*Source, ProjectileClass, Start, (Target->GetActorLocation() - Start).GetSafeNormal(),

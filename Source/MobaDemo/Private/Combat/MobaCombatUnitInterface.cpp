@@ -1,4 +1,5 @@
 #include "Combat/MobaCombatUnitInterface.h"
+#include "Vision/MobaVision.h"
 #include "Combat/MobaTeamAgentInterface.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -32,7 +33,7 @@ AActor *IMobaCombatUnitInterface::FindTarget(AActor &Source, float Range, bool b
 	for (const FOverlapResult &Hit : Hits)
 	{
 		AActor *Candidate = Hit.GetActor();
-		if (!CanAttack(&Source, Candidate))
+		if (!CanAttack(&Source, Candidate) || !UMobaVisionSubsystem::CanSee(&Source,Candidate))
 			continue;
 		const FGameplayTag Type = CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag();
 		const bool bBuilding = Type.MatchesTag(MobaTags::Unit_Structure);

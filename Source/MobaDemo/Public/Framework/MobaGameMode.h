@@ -34,10 +34,7 @@ public:
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCombatReward, AActor&, AActor*, FGameplayTag);
 	FOnCombatReward OnCombatReward;
 	virtual void HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType);
-	virtual void NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Damage) override
-	{
-		OnUnitDamaged.Broadcast(Victim, Attacker, Damage);
-	}
+	virtual void NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Damage) override;
 	virtual void HandleUnitDied(AActor& Victim, AActor* KillerActor) override;
 	virtual void Logout(AController* Exiting) override;
 

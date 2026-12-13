@@ -1,6 +1,9 @@
 #include "Presentation/MobaGCN_CombatHit.h"
 #include "CascadeFunctionLibrary.h"
 #include "Engine/World.h"
+#include "Combat/MobaCombatUnitInterface.h"
+#include "Components/WidgetComponent.h"
+#include "MobaGameplayTags.h"
 #include "Particles/ParticleSystem.h"
 #include "Presentation/MobaDamageNumber.h"
 
@@ -12,6 +15,13 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		return Super::OnExecute_Implementation(Target, Parameters);
 	}
 
+	// Buildings remain present under fog. Suppress local hit feedback while their bar is obscured.
+	if (const auto* Unit = Cast<IMobaCombatUnitInterface>(Target);
+		Unit && Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
+	{
+		const auto* Bar = Target->FindComponentByClass<UWidgetComponent>();
+		if (Bar && !Bar->IsVisible()) return false;
+	}
 	bool bPlayedHit = false;
 	if (DamageNumberClass && FMath::IsFinite(Parameters.RawMagnitude) && Parameters.RawMagnitude > 0.0f)
 	{

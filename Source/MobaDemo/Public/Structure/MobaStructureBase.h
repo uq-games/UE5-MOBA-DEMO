@@ -24,6 +24,7 @@ class MOBADEMO_API AMobaStructureBase : public AActor,
 	GENERATED_BODY()
   public:
 	AMobaStructureBase();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Vision") TObjectPtr<class UMobaVisionComponent> Vision;
 	virtual UAbilitySystemComponent *GetAbilitySystemComponent() const override;
 	virtual FGameplayTag GetMobaTeamTag_Implementation() const override
 	{

@@ -1,4 +1,5 @@
 #include "AI/MobaNeutralCamp.h"
+#include "Vision/MobaVision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
@@ -40,6 +41,7 @@ bool AMobaGCN_Neutral::OnRemove_Implementation(AActor *Target, const FGameplayCu
 }
 AMobaNeutralCreepCharacter::AMobaNeutralCreepCharacter()
 {
+	Vision->VisionRadius=0.f;
 	TeamTag = MobaTags::Team_Neutral;
 	UnitTypeTag = MobaTags::Unit_Neutral_Crab;
 	AIControllerClass = AMobaNeutralAIController::StaticClass();

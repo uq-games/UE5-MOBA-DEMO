@@ -1,4 +1,5 @@
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
+#include "Vision/MobaVision.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
@@ -117,7 +118,7 @@ void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTarget
 		if (Selection && Selection->GetScriptStruct() == FGameplayAbilityTargetData_ActorArray::StaticStruct())
 		{
 			const auto& Actors = static_cast<const FGameplayAbilityTargetData_ActorArray*>(Selection)->TargetActorArray;
-			if (Actors.Num() == 1 && CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
+			if (Actors.Num() == 1 && UMobaVisionSubsystem::CanSee(GetAvatarActorFromActorInfo(),Actors[0].Get()) && CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
 			{
 				RequestedTarget = Actors[0];
 			}

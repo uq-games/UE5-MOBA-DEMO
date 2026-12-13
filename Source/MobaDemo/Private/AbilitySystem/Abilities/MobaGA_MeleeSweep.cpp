@@ -1,6 +1,7 @@
 #include "AbilitySystem/Abilities/MobaGA_MeleeSweep.h"
 #include "Character/MobaCharacterBase.h"
 #include "Engine/OverlapResult.h"
+#include "Vision/MobaVision.h"
 
 void UMobaGA_MeleeSweep::ResolveHit_Implementation(AActor* Source)
 {
@@ -17,7 +18,7 @@ void UMobaGA_MeleeSweep::ResolveHit_Implementation(AActor* Source)
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		AActor* Candidate = Overlap.GetActor();
-		if ((RequestedTarget.IsValid() && Candidate != RequestedTarget.Get()) || !CanHit(Source, Candidate))
+		if ((RequestedTarget.IsValid() && Candidate != RequestedTarget.Get()) || !CanHit(Source, Candidate) || !UMobaVisionSubsystem::CanSee(Source,Candidate))
 		{
 			continue;
 		}

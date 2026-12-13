@@ -10,6 +10,7 @@ class MOBADEMO_API AMobaTurretActor : public AMobaStructureBase
 	GENERATED_BODY()
   public:
 	AMobaTurretActor();
+	UFUNCTION(BlueprintPure, Category="Attack") AActor* GetLockedTarget() const { return CurrentTarget; }
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	void StopAttacking();

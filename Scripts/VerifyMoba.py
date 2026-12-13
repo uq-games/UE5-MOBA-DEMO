@@ -80,7 +80,9 @@ def run(server,clients,pcs):
  yield 5
  first=units(server,M)
  check('both teams spawn two melee and one ranged',len(first)==6 and sum('Ranged' in a.get_class().get_name() for a in first)==2,[a.get_class().get_name() for a in first])
- check('two clients receive server minions',all(len(units(w,M))==len(first) and all(not a.has_authority() for a in units(w,M)) for w in clients))
+ if globals().get('fog'):
+  check('own lane replicated, enemy wave culled at distance',all(len(units(p,M))==3 and all(side(m)==s for m in units(p,M)) for s,p in pcs.items()))
+ else:check('two clients receive server minions',all(len(units(w,M))==len(first) and all(not a.has_authority() for a in units(w,M)) for w in clients))
  origins={a.get_name():pos(a).x for a in first}
  yield 3
  check('both teams advance on lane',all(any((pos(a).x-origins[a.get_name()])*(1 if s=='Blue' else -1)>200 for a in units(server,M) if a.get_name() in origins and side(a)==s) for s in ('Blue','Red')),[(side(a),round(pos(a).x)) for a in units(server,M)])
@@ -255,9 +257,11 @@ def mirror_run(server,clients,pcs):
   panel=next(w for w in u.ObjectIterator(u.TextBlock) if w.get_name()==label and w.get_path_name().startswith(hud.get_path_name()+'.'))
   result=G.get_game_state(pc).get_editor_property('match_result')
   check(s+' HUD when red destroys blue core',panel.get_visibility()==u.SlateVisibility.HIT_TEST_INVISIBLE and 'Red' in result.winning_team_tag.export_text())
+if case=='vision':
+ exec((folder/'Test4.py').read_text(encoding='utf8'))
 if case=='economy':
  exec((folder/'Test3B.py').read_text(encoding='utf8'))
-testcase={'lane':run,'mirror':mirror_run}.get(case,globals().get('economy'))
+testcase={'lane':run,'mirror':mirror_run,'vision':globals().get('vision')}.get(case,globals().get('economy'))
 def done():
  u.unregister_slate_post_tick_callback(state['handle'])
  L.editor_request_end_play()

@@ -41,15 +41,11 @@
 
 ## Phase 4：草丛隐身、Dedicated Server `IsNetRelevantFor` 视野与战争迷雾
 
-- **状态**：`[PENDING]`
-- **新增 / 修改 C++ 文件**：
-  - *(待填写)*
-- **新增 / 修改编辑器资产**：
-  - *(待填写)*
-- **契约变更与接口扩展（Contract Deltas，含对 Phase 3A/3B 单位重进视野的幂等修补）**：
-  - *(待填写)*
-- **门禁验证记录**：
-  - *(待填写)*
+- **状态**　`[PASSED]`。
+- **服务端**　`UMobaVisionComponent` 由 CharacterBase、StructureBase 创建，子类调半径。UMobaVisionSubsystem::Update 每 0.1 秒判定，AMobaCharacterBase::IsNetRelevantFor 查询真实连接所属 PS 的阵营。失去视野主动关闭对应动态 Actor 通道以绕过 RelevantTimeout，恢复时 ForceNetUpdate。AMobaBushVolume 采用区域集合和稳定 ID 处理重叠。提交技能与 GameMode::NotifyUnitDamaged 触发 2 秒显形，支持 State.Vision.TrueSight。
+- **契约调整**　服务器筛选塔与小兵索敌、普攻目标，塔下同帧突进受击时补采一次视野。范围技能可盲打，已发射投射物保持普通相关性。重用现有 Hero 绑定快照、幂等死亡表现、Minion 的 PostInitializeComponents 和追击弱引用失效清理，暴露 IsChasing / GetLockedTarget 供检查。建筑保持全局相关，按视野隐藏血条和受击表现，建筑 ASC 和双方 PS 数据仍会同步。
+- **客户端与资产**　地图上 Bush_1…4 对齐既有 Trigger_Bush_*，范围半径 (340,130,110)，MobaFog 挂载 AMobaFogOfWarActor。新增 RenderCore 依赖，以各客户端独立 MID 绑定 VisionMap 渲染目标（512×160，20 Hz），避免跨 PIE 世界共享纹理。更新 /Game/Blueprints/Game/BP_MobaGameState，新增 AbilitySystem/GE_State_Revealed、Vision/M_BushVeil、Vision/PP_MobaFogOfWar。InBush 使用 ASC 复制松散标签。
+- **验证**　`Saved/Phase4_Verification/` 保存 EditorBuild.log、Audit.txt、AssetAssembly.log、PIE.log、FinalChecks.txt 与四张截图。UE 5.9 编译零错误零弃用，静态检查零命中。双客户端 DS PIE 共 75 项，含 Phase 3A 回归 36+2、商店、三次进出草、双端贴图像素、死亡重入及塔仇恨。因实际草丛在塔射程外，塔丢失目标场景仅在 PIE 临时平移草丛。[测试方法与范围](Phase4/VisionVerification.md)。
 
 ---
 

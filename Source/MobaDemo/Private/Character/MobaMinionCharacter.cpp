@@ -1,4 +1,5 @@
 #include "Character/MobaMinionCharacter.h"
+#include "Vision/MobaVision.h"
 #include "AI/MobaMinionAIController.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -14,6 +15,7 @@
 
 AMobaMinionCharacter::AMobaMinionCharacter()
 {
+	Vision->VisionRadius=750.f;
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	AIControllerClass = AMobaMinionAIController::StaticClass();
 	UnitTypeTag = MobaTags::Unit_Minion_Melee;

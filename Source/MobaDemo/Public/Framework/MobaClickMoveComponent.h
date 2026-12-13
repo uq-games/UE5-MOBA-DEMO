@@ -26,6 +26,7 @@ public:
 	void UpdateMovement(float DeltaTime);
 	void UpdateMoveCursorPreview();
 	AActor* GetAimTarget() const;
+	UFUNCTION(BlueprintPure, Category="Movement") bool IsChasing() const { return ChaseTimer.IsValid(); }
 
 protected:
 	virtual void BeginPlay() override;

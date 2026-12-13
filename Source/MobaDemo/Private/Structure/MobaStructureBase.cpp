@@ -1,4 +1,5 @@
 #include "Structure/MobaStructureBase.h"
+#include "Vision/MobaVision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Combat/MobaUnitDeathListener.h"
@@ -16,6 +17,8 @@
 AMobaStructureBase::AMobaStructureBase()
 {
 	bReplicates = true;
+	Vision=CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
+	Vision->VisionRadius=1050.f;
 	bAlwaysRelevant = true;
 	Collision = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Collision"));
 	SetRootComponent(Collision);

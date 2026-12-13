@@ -1,4 +1,5 @@
 #include "AI/MobaMinionAIController.h"
+#include "Vision/MobaVision.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "Character/MobaMinionCharacter.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -43,7 +44,7 @@ void AMobaMinionAIController::OnDamage(AActor &Victim, AActor *Attacker, float)
 	auto *Minion = Cast<AMobaMinionCharacter>(GetPawn());
 	const auto *Unit = Cast<IMobaCombatUnitInterface>(&Victim);
 	if (!Minion || !Unit || !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
-		!IMobaCombatUnitInterface::CanAttack(Minion, Attacker) ||
+		!IMobaCombatUnitInterface::CanAttack(Minion, Attacker) || !UMobaVisionSubsystem::CanSee(Minion,Attacker) ||
 		CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Neutral) || Minion->IsHostileTo(&Victim) ||
 		IMobaCombatUnitInterface::EdgeDistance(*Minion, Victim) > AggroRadius)
 		return;
@@ -72,7 +73,7 @@ void AMobaMinionAIController::Think()
 	if (AssistUntil > Now && IMobaCombatUnitInterface::CanAttack(Minion, Aggressor.Get()) &&
 		IMobaCombatUnitInterface::EdgeDistance(*Minion, *Aggressor) <= AggroRadius)
 		Enemy = Aggressor.Get();
-	if (!IMobaCombatUnitInterface::CanAttack(Minion, Enemy) ||
+	if (!IMobaCombatUnitInterface::CanAttack(Minion, Enemy) || !UMobaVisionSubsystem::CanSee(Minion,Enemy) ||
 		IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > AggroRadius)
 		Enemy = IMobaCombatUnitInterface::FindTarget(*Minion, AggroRadius, false);
 	if (!Target.IsValid() && Enemy)

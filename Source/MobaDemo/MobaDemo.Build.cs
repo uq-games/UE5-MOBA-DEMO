@@ -24,6 +24,7 @@ public class MobaDemo : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"NetCore",
+			"RenderCore",
 			"CascadeRuntime",
 			"Slate",
 			"SlateCore"

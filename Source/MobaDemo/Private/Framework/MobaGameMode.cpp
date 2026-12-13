@@ -1,4 +1,5 @@
 #include "Framework/MobaGameMode.h"
+#include "Vision/MobaVision.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -146,6 +147,14 @@ static AMobaPlayerState* ResolveRewardOwner(AActor* Source)
 		}
 	}
 	return nullptr;
+}
+
+void AMobaGameMode::NotifyUnitDamaged(AActor& Victim,AActor* Attacker,float Damage)
+{
+	if (!HasAuthority()) return;
+	if (IsValid(Attacker) && IMobaTeamAgentInterface::AreHostile(Attacker,&Victim))
+		if (auto* V=Attacker->FindComponentByClass<UMobaVisionComponent>()) V->Reveal();
+	OnUnitDamaged.Broadcast(Victim,Attacker,Damage);
 }
 
 void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType)

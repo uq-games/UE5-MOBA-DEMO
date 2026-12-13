@@ -1,4 +1,5 @@
 #include "Structure/MobaTurretActor.h"
+#include "Vision/MobaVision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Combat/MobaProjectileBase.h"
 #include "Framework/MobaGameMode.h"
@@ -83,7 +84,13 @@ void AMobaTurretActor::OnDamage(AActor &Victim, AActor *Attacker, float)
 		return;
 	if (CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) &&
 		EdgeDistance(*this, *Attacker) <= AttackRange)
-		SetTarget(Attacker);
+	{
+		// A dash can bring the attacker under the tower between two vision samples.
+		if (!UMobaVisionSubsystem::CanSee(this, Attacker))
+			GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Update();
+		if (UMobaVisionSubsystem::CanSee(this, Attacker))
+			SetTarget(Attacker);
+	}
 }
 void AMobaTurretActor::Scan()
 {
@@ -92,7 +99,7 @@ void AMobaTurretActor::Scan()
 		StopAttacking();
 		return;
 	}
-	if (!IMobaCombatUnitInterface::CanAttack(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
+	if (!IMobaCombatUnitInterface::CanAttack(this, CurrentTarget) || !UMobaVisionSubsystem::CanSee(this,CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
 		SetTarget(FindTarget(*this, AttackRange, true));
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!CurrentTarget || Now < NextShot)
