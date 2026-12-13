@@ -58,6 +58,7 @@ void AMobaHeroCharacter::OnRep_PlayerState()
 
 void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearTimer(StageExpiry);
 	StopKinetic();
 	DetachAbilitySystem();
 	Super::EndPlay(EndPlayReason);
@@ -166,6 +167,15 @@ void AMobaHeroCharacter::Stage(UAnimMontage* Clip)
 {
 	if (!HasAuthority())
 		return;
+	// Only loops persist until a gameplay transition. Expire one-shots so re-entering
+	// vision cannot replay a stale finisher and a later identical attack replicates.
+	GetWorldTimerManager().ClearTimer(StageExpiry);
+	if (Clip && (Clip->CompositeSections.IsEmpty() || Clip->CompositeSections.Last().NextSectionName.IsNone()))
+	{
+		GetWorldTimerManager().SetTimer(StageExpiry,
+		                                FTimerDelegate::CreateWeakLambda(this, [this]() { Stage(nullptr); }),
+		                                Clip->GetPlayLength(), false);
+	}
 	UAnimMontage* Previous = StageClip;
 	StageClip = Clip;
 	OnRep_Stage(Previous);

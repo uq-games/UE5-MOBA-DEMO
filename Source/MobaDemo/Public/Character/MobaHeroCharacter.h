@@ -55,6 +55,7 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	FVector MotionStart, MotionTarget;
 	float MotionDuration = 0, MotionTime = 0, MotionHeight = 0;
 	FTimerHandle MovementFrame;
+	FTimerHandle StageExpiry;
 	TFunction<void()> Arrived, Interrupted;
 	void AdvanceKinetic();
 	void FinishKinetic(bool Success);

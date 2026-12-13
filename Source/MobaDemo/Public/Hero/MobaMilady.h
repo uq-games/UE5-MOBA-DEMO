@@ -6,6 +6,15 @@
 #include "Combat/MobaProjectileBase.h"
 #include "MobaMilady.generated.h"
 
+// Successive pulses can hit exactly the same location.
+USTRUCT()
+struct FMobaScanPulse
+{
+	GENERATED_BODY()
+	UPROPERTY() FVector_NetQuantize Point = FVector::ZeroVector;
+	UPROPERTY() uint8 Serial = 0;
+};
+
 UCLASS()
 class MOBADEMO_API UMobaMechStats : public UGameplayEffect
 {
@@ -64,7 +73,7 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
   public:
 	AMobaMiladyDroneActor();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-	UPROPERTY(ReplicatedUsing = OnRep_Scan) FVector_NetQuantize Scan;
+	UPROPERTY(ReplicatedUsing = OnRep_Scan) FMobaScanPulse Scan;
 	UFUNCTION() void OnRep_Scan();
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	virtual void Tick(float Delta) override;

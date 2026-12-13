@@ -82,7 +82,7 @@ void AMobaActionFX::Clone(AActor* Source, FVector Point, int32 Index)
 		return;
 	auto* Clip = Palette->CloneSwings[Index].Get();
 	const FRotator Facing(0, 90.f * Index + 45, 0);
-	auto* FX = Begin(Source, Point - Facing.Vector() * 155, FLinearColor(3.3f, 1.45f, .14f), .26f);
+	auto* FX = Begin(Source, Point - Facing.Vector() * 155, FLinearColor(1.55f, .64f, .105f), .26f);
 	if (!FX || !Clip)
 		return;
 	auto* Mesh = NewObject<USkeletalMeshComponent>(FX);

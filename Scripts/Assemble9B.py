@@ -162,6 +162,7 @@ bg.set_alignment(u.Vector2D(0,0))
 bg.set_offsets(u.Margin(0,0,0,0))
 txt('SelectTitle','墨 家 机 关 道',35,gold,0,-445,830,70,3,mid,panel)
 txt('SelectClock','',17,pearl,0,-380,850,45,3,mid,panel)
+descriptions=[['劈地眩晕','蓄力跃砸','化身追击'],['飞杖 / 旋击','位移变身','领域回溯'],['分裂扫射','空投仆从','标记集火']]
 for i,hero in enumerate(defaults(load(base+'Game/BP_MobaGameState')).get_editor_property('hero_catalog')):
     x=(i-1)*426
     k=str(i)
@@ -177,7 +178,8 @@ for i,hero in enumerate(defaults(load(base+'Game/BP_MobaGameState')).get_editor_
         info=next(v for t,v in hero.get_editor_property('ability_display_map').items() if 'Ability.Skill.'+keyname in t.export_text())
         sx=x+(j-1)*120
         image('CardSkill'+k+keyname,info.get_editor_property('icon'),sx,161,73,73,7,mid,panel)
-        txt('SkillName'+k+keyname,keyname+'  '+str(info.get_editor_property('name')),13,pearl,sx,225,122,50,7,mid,panel)
+        txt('SkillName'+k+keyname,keyname+'  '+str(info.get_editor_property('name')).split('/')[0].strip(),13,pearl,sx,217,122,32,7,mid,panel)
+        txt('SkillHint'+k+keyname,descriptions[i][j],12,ice,sx,252,122,28,7,mid,panel)
 button('LockHeroButton',(.067,.21,.34),-180,390,326,78,5,mid,panel)
 button('SoloButton',(.65,.34,.075),180,390,326,78,5,mid,panel)
 text_style(add(hud,u.TextBlock,'SoloLabel',add(hud,u.Button,'SoloButton',panel)),'单人 1v1 人机对战',19,pearl)

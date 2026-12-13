@@ -62,8 +62,10 @@ if 'Opacity' not in [str(n) for n in edit.get_scalar_parameter_names(star)]:
 edit.recompile_material(star)
 save(star)
 palette=load(root+'DA_CombatEffects')
-styles=palette.get_editor_property('styles')
+styles=dict(palette.get_editor_property('styles').items())
 for key9,v in styles.items():
+    if 'Milady.Drone' in key9.export_text():v.set_editor_property('particle_scale',.73)
+    if 'Milady.UltMark' in key9.export_text():v.set_editor_property('particle_scale',.65)
     if 'LiuEr.CloudRecall' in key9.export_text():
         v.set_editor_properties(dict(particle_scale=.48,dark_rim_color=u.LinearColor(.015,.12,.17,1),
             primary_color=u.LinearColor(.52,.94,1,1),core_color=u.LinearColor(1,.95,.73,1),repeat_interval=.47))

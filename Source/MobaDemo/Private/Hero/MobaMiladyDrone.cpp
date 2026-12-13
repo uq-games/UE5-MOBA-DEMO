@@ -16,7 +16,7 @@ void AMobaMiladyDroneActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 }
 void AMobaMiladyDroneActor::OnRep_Scan()
 {
-	AMobaActionFX::Beam(this, Scan, FLinearColor(.57f, .24f, 5));
+	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5));
 }
 
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -117,7 +117,8 @@ void AMobaMiladyDroneActor::Pulse()
 			                                  Hero->GetAbilitySystemComponent()->MakeEffectContext());
 		}
 	}
-	Scan = Best ? Best->GetActorLocation() : Point - FVector(0, 0, 80);
+	++Scan.Serial;
+	Scan.Point = Best ? Best->GetActorLocation() : Point - FVector(0, 0, 80);
 	if (GetNetMode() != NM_DedicatedServer)
 		OnRep_Scan();
 	ForceNetUpdate();

@@ -48,6 +48,14 @@ APlayerStart* AMobaGameMode::FindTeamPlayerStart(const FGameplayTag& TeamTag) co
 	return nullptr;
 }
 
+void AMobaGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId,
+                             FString& ErrorMessage)
+{
+	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+	if (Opponent.IsValid() && ErrorMessage.IsEmpty())
+		ErrorMessage = TEXT("Solo match already in progress");
+}
+
 void AMobaGameMode::PostLogin(APlayerController* NewPlayer)
 {
 	if (!IsValid(NewPlayer))
@@ -98,6 +106,9 @@ void AMobaGameMode::PostLogin(APlayerController* NewPlayer)
 	}
 
 	Super::PostLogin(NewPlayer);
+	// Dedicated servers may have started before the first human connects.
+	if (HasActorBegunPlay())
+		GetWorldTimerManager().SetTimerForNextTick(this, &AMobaGameMode::AutoSolo);
 }
 
 AActor* AMobaGameMode::ChoosePlayerStart_Implementation(AController* Player)
@@ -221,6 +232,12 @@ UClass* AMobaGameMode::GetDefaultPawnClassForController_Implementation(AControll
 
 void AMobaGameMode::SelectionTimeout()
 {
+	if (UGameplayStatics::ParseOption(OptionsString, TEXT("Draft")) == "1" &&
+		GetWorld()->GetNumPlayerControllers() == 1)
+	{
+		StartSolo(GetWorld()->GetFirstPlayerController(), NAME_None);
+		return;
+	}
 	bSelectionExpired = true;
 	TryStartBattle();
 }

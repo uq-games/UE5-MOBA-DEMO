@@ -41,6 +41,8 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 	bool bSelectionExpired = false;
 	FTimerHandle IncomeTimer;
 
+	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId,
+	                      FString& ErrorMessage) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCombatEvent, AActor&, AActor*, float);

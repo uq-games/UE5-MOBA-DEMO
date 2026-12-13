@@ -43,7 +43,7 @@ mat=create(root+'M_ActionGlow',u.Material,u.MaterialFactoryNew())
 edit=u.MaterialEditingLibrary
 mat.modify()
 edit.delete_all_material_expressions(mat)
-mat.set_editor_properties(dict(blend_mode=u.BlendMode.BLEND_TRANSLUCENT,shading_model=u.MaterialShadingModel.MSM_UNLIT,used_with_skeletal_mesh=True))
+mat.set_editor_properties(dict(blend_mode=u.BlendMode.BLEND_TRANSLUCENT,shading_model=u.MaterialShadingModel.MSM_UNLIT,used_with_skeletal_mesh=True,used_with_clothing=True))
 for kind,key,val,prop,y in [(u.MaterialExpressionVectorParameter,'Tint',u.LinearColor(.15,1.6,3,1),u.MaterialProperty.MP_EMISSIVE_COLOR,0),(u.MaterialExpressionScalarParameter,'Opacity',.82,u.MaterialProperty.MP_OPACITY,200)]:
     node=edit.create_material_expression(mat,kind,-450,y)
     node.set_editor_properties(dict(parameter_name=key,default_value=val))
@@ -52,7 +52,7 @@ edit.recompile_material(mat)
 save(mat)
 palette=load(root+'DA_CombatEffects')
 palette.set_editor_properties(dict(clone_swings=swings,beam_mesh=load('/Engine/BasicShapes/Sphere'),action_glow=mat))
-styles=palette.get_editor_property('styles')
+styles=dict(palette.get_editor_property('styles').items())
 for t,v in styles.items():
     if 'Milady.Drone' in t.export_text():v.set_editor_property('particle_scale',.73)
     if 'Milady.UltMark' in t.export_text():v.set_editor_property('particle_scale',.65)

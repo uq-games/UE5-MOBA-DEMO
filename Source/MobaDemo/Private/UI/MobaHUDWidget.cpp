@@ -465,6 +465,17 @@ void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 			Message = TEXT("摧毁敌方外塔");
 		if (EventType == MobaTags::Announcement_Elite)
 			Message = TEXT("击败魔眼");
+		if (EventType == MobaTags::Announcement_Kill)
+		{
+			FString Winner, Defeated;
+			if (auto* GS = Cast<AMobaGameState>(BoundGameState.Get()))
+				for (auto& State : GS->PlayerArray)
+					if (auto* PS = Cast<AMobaPlayerState>(State))
+						if (auto* Def = GS->Hero(PS->SelectedHeroId))
+							(PS->GetTeamTag() == TeamTag ? Winner : Defeated) = Def->DisplayName.ToString();
+			if (!Winner.IsEmpty() && !Defeated.IsEmpty())
+				Message = Winner + TEXT("  击败  ") + Defeated;
+		}
 		BattleNews->SetText(FText::FromString(Team + TEXT("   /   ") + Message));
 		BattleNews->SetVisibility(ESlateVisibility::HitTestInvisible);
 		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.4;
