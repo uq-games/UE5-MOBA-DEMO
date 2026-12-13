@@ -14,9 +14,6 @@
 #include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
-#include "Modules/ModuleManager.h"
-
-IMPLEMENT_MODULE(FDefaultModuleImpl, MobaTools)
 
 void UMobaAnimTools::ClickWidget(UButton* Button)
 {

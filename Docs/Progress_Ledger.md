@@ -198,3 +198,19 @@
 **范围与日志**　本轮三套脚本均退出 0，合计 253 项通过。三份日志各有启动阶段既存的 13 条 `LogAutomationTest: Error: Condition failed`，和改动前 Test9 日志一致，无其他 Error 行。PIE 离屏且静音，使用定位、属性、冷却和时间倍率控制，未进行独立服务端打包、弱网、自然整局或性能验收。没有新增 GameplayTag、GE 或需手工填写的蓝图默认值。
 
 本地提交为 `0d8b57e`（10A）、`9cd7873`（10B 与可见性修正）、`6bd6589`（回归与截图脚本）。
+
+### UE 5.9 中文编辑器启动测试修复（2026-12-13）
+
+**定位**　提高 `LogAutomationTest` 日志详细度，核对启动期的 434 个测试。UE 的 `LowLevelTestAdapter.h` 将失败的 `CHECK` 统一记录为 `Condition failed`。3 个 Core 测试将本地化文本与固定的英文字符串进行比较，合计产生 13 条错误。保持区域为 `zh-CN`，只将测试进程的语言改为英文时，原 434 项全部通过。日志保存在 `Saved/Startup_Verification/`。
+
+| 引擎测试 | 中文环境修复前 | 来源 |
+| --- | ---: | --- |
+| FUnifiedErrorTest_CreateErrorMessage | 7 | Core/Tests/Experimental/UnifiedError/UnifiedErrorTests.cpp 第 480 行起 |
+| FUnifiedErrorTest_CreateErrorMessageWithContext | 4 | 同文件第 513 行起 |
+| FStructuredLogFormatTest | 2 | Core/Tests/Logging/StructuredLogFormatTest.cpp 第 267、309 行，EmitterSubheaderText、ObjectX |
+
+**项目处理**　仅在 UE 5.9 的 MobaTools 编辑器模块里监听自动化测试开始和结束事件。针对上面三个同步测试读取引擎原生英文资源，按命名空间和源文本哈希匹配，临时使用对应的测试文本，运行结束恢复译文。未改引擎文件、语言设置、断言、测试注册或错误级别。升级引擎后需复查上游测试，兼容逻辑仅对 5.9 启用。
+
+**复测**　`powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 10 Startup Scripts/TestEditorStartup.py` 指定中文启动，核对测试名及运行后的语言、区域和测试文本。RunPhase 的编辑器任务如遇 `LogAutomationTest: Error:` 会直接报失败，补足进程正常退出但启动测试失败的情况。
+
+**最终结果**　Win64 Development Editor 编译成功，静态审计 0 违规。中文启动 434/434，名单与基线及英文对照一致。启动后读回简体中文语言 zh-Hans 和区域 zh-CN，以及已恢复的“空错误”、中文复数消息和坐标模板。原坐标模板的译文去掉了逗号后的空格，也会导致精确比较失败。Phase 10 的 62 项、Phase 9 的 67 项和 Test7 核心七组 124 项全部通过，截图门禁分别为 5/5 与 12/12。最终 Startup、Test10、Test9、Core 四份日志均没有 Error 级别记录。证据汇总在 `Saved/Startup_Verification/Results.txt`，同目录保留对照与最终日志。

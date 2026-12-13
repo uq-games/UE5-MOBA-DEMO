@@ -16,12 +16,28 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
+ if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
+  $argsUE += '-language=zh-CN -locale=zh-CN -LogCmds="LogAutomationTest Log"'
+ }
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
+ # Editor exit code alone does not reflect failing startup smoke tests.
+ if (Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'LogAutomationTest: Error:' -Quiet) {
+  throw "Automation test failed. See $out\$Action.log"
+ }
  if ($scriptPath.EndsWith('/Test9.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE9 SHOWCASE PASS 12/12')) {throw "Phase 9 checks or gallery failed"}
  if ($scriptPath.EndsWith('/Test10Marks.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE10 MARKS PASS 5/5')) {throw "Phase 10 checks or gallery failed"}
  if ($scriptPath.EndsWith('/Test10Core.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE10 CORE PASS 7/7')) {throw "Phase 10 core regression failed"}
+ if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
+  foreach ($marker in @('LogAutomationTest: FUnifiedErrorTest_CreateErrorMessage:',
+                        'LogAutomationTest: FUnifiedErrorTest_CreateErrorMessageWithContext:',
+                        'LogAutomationTest: FStructuredLogFormatTest:', 'LogPython: EDITOR STARTUP PASS')) {
+   if (!(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch $marker -Quiet)) {
+    throw "Missing startup verification marker $marker"
+   }
+  }
+ }
  if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}
  if ($scriptPath.EndsWith('/TestKeyboard.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'LogPython: KEYBOARD PASS')) {
   throw "Keyboard mapping or gameplay check failed. See $out\$Action.log"
