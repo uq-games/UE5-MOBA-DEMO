@@ -214,3 +214,13 @@
 **复测**　`powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 10 Startup Scripts/TestEditorStartup.py` 指定中文启动，核对测试名及运行后的语言、区域和测试文本。RunPhase 的编辑器任务如遇 `LogAutomationTest: Error:` 会直接报失败，补足进程正常退出但启动测试失败的情况。
 
 **最终结果**　Win64 Development Editor 编译成功，静态审计 0 违规。中文启动 434/434，名单与基线及英文对照一致。启动后读回简体中文语言 zh-Hans 和区域 zh-CN，以及已恢复的“空错误”、中文复数消息和坐标模板。原坐标模板的译文去掉了逗号后的空格，也会导致精确比较失败。Phase 10 的 62 项、Phase 9 的 67 项和 Test7 核心七组 124 项全部通过，截图门禁分别为 5/5 与 12/12。最终 Startup、Test10、Test9、Core 四份日志均没有 Error 级别记录。证据汇总在 `Saved/Startup_Verification/Results.txt`，同目录保留对照与最终日志。
+
+## Phase 10B 收尾打磨（2026-12-13）
+
+基线 `73aa7a9`。实测证据在 `Saved/Phase10_Verification/`，`Before_73aa7a9/` 保留旧图，`Comparison.png` 为新旧实机截图同区域裁切。米莱狄仆从投放位置略向左移，便于看清信标和底板。
+
+- 印记随根组件平移，锚点指引根据海诺根组件变换校正朝向。最终双客户端 W 采到 82 个可见样本，距预期 141 cm 偏移的平面误差均小于 0.2 cm。敌方无指引，草丛、迷雾、专服组件检查通过。处理了场景旧塔带入的警戒贴花，客户端红圈与锁定回归通过。未做固定 60/120 fps 性能基准。
+- 远、近、强化普攻与狂暴已加暗底细边，形态边框随青蓝、金色切换。“无锚点”和“分裂”均为 12 号，实机 E 79.4、Q 7.0 恢复 23 号。眩晕三星改用暖白核心和琥珀边，半尺寸 70×34，叠印记时位于 Top + 20。旋转时部分星芒会经过信标后方。
+- 领域粒子 0.45 → 0.36，其他 27 种风格逐项比对一致。单独缩放粒子仍有遮挡，分层截图 `Probe10B/ProbeNoFX.png` 与 `ProbeNoMesh.png` 定位到 Gideon 的 outer_ring_base。仅在项目两段动作副本中收敛环的位移和缩放，实机环骨骼 3.3 → 1.716，敌方印记露出。原始 Paragon 资产未改。通过 `RunPhase.ps1 10 Combat10B Scripts/AssembleCombatFX.py` 定向重建。
+- 三次资产装配保存通过。UE 5.9 Win64 Development Editor 编译 0 错误、0 弃用警告，AuditPhase 9 违规 0。中文启动 434/434。Test10 78 项、主图 5/5 和细节 5 张均为 1920×1080，Core 7/7 共 124 项，Test9 12/12 共 67 项。追加 Test8VFX 16/16 共 103 项，28 种风格、20 张贴花、45 套粒子通过。
+- 原脚本在本机实际跟随桌面输出 2048×1152。改用 `-Res=1920x1080f -ForceRes` 后，`SoloDraft.log` 和 `SoloDirect.log` 均确认 1920×1080、Fullscreen=1。选人页六耳对米莱狄和直进海诺对六耳均通过。录制使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1`，可追加 `-Hero Hainuo -Enemy LiuEr`。仅自动验收时加 `-Verify`，会截图后退出。
