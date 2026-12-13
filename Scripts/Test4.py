@@ -145,4 +145,3 @@ def vision(server,clients,pcs):
  put(red,u.Vector(-6940,0,120))
  yield 5.2
  check('respawn re-enters alive with full health',seen() and accurate(found(r,'Blue')[0],blue) and hp(blue)==attr(blue,'MaxHealth'))
-

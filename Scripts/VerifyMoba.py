@@ -300,4 +300,3 @@ settings=L.get_play_settings()
 settings.set_editor_properties(dict(play_net_mode=u.PlayNetMode.PIE_CLIENT,play_number_of_clients=2,run_under_one_process=True))
 L.editor_request_begin_play_with_settings(settings)
 state['handle']=u.register_slate_post_tick_callback(tick)
-

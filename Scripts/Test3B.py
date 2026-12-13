@@ -173,4 +173,3 @@ def economy(server,clients,pcs):
  for w in clients:
   u.log('AURA after expiry '+str([(a.get_editor_property('hidden'),str(a.get_owner()),a.get_editor_property('aura').is_active(),str(a.get_attach_parent_actor())) for a in units(w,cls('GCN_Neutral'))]))
  check('camps respawn after 45s and effects expire',len(units(server,neutral))==2 and not any(cue(w) for w in clients) and attr(blue,'MoveSpeed')==attr(red,'MoveSpeed'),(len(units(server,neutral)),[len(cue(w)) for w in clients],attr(blue,'MoveSpeed')))
-

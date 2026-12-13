@@ -73,6 +73,18 @@
 | [5B](../Phase5/Phase5B_Verification.md) | `ff07fc2` | 146 | 海诺、双英雄对线、六耳、兵线与视野 |
 | [5C](../Phase5/Phase5C_Verification.md) | `64bb4a9` | 243 | 飞行器、仆从、集火和攻城 55，其他回归 188 |
 
+## 本地提交索引
+
+| 阶段 | 功能提交 | 台账提交 |
+| --- | --- | --- |
+| 开工基线 | `2586464` | — |
+| 3B | `28e201c` | `a330808` |
+| 4 | `cdbbab0` | `562c1f2` |
+| 5A | `cef9643` | `67786d8` |
+| 5B | `ff07fc2` | `fce3e7e` |
+| 5C | `64bb4a9` | `3091679` |
+| 6 | `c6b1e19` | `53e56da` |
+
 ## 现场复验
 
 使用已提交的编辑器资产即可开局。只有需要重建本阶段资产时才运行 `./Scripts/RunPhase.ps1 6 AssetAssembly Scripts/Assemble6.py`。自动验收前关闭 MobaDemo 编辑器，依次运行以下命令。PIE 驱动在场景失败后会等待脚本修正再重试。归档脚本要求每个场景最后一次完整运行全部通过，并校验对应截图与日志。
@@ -84,4 +96,3 @@ python Scripts/AuditPhase.py 6
 ./Scripts/RunPhase.ps1 6 VeilReview Scripts/VeilReview.py
 python Scripts/ArchivePhase.py 6 --veil-review drone=16 swarm=16 magnet=13 siege=10 hainuo=19 duel=13 liuer=24 lane=41 mirror=7 vision=42 HainuoRanged.png HainuoMelee.png HainuoRecall.png HainuoReturn.png HainuoDuel.png HainuoBush.png MobaEnd.png MobaSlam.png MobaReveal.png MobaSelection.png economy=42 MiladySplit.png MiladyDrone.png MiladySquad.png MiladyMagnet.png MiladySiege.png MobaShop.png MobaBuff.png timeout=3 rematch=50 MobaMap.png MobaNews.png MobaRound1.png MobaRepick.png MobaRound2.png MobaSpawn.png MobaBush.png MobaClone.png MobaGuard.png
 ```
-

@@ -17,4 +17,3 @@ def tick(_):
     u.EditorPythonScripting.set_keep_python_script_alive(False)
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 env['tick']=u.register_slate_post_tick_callback(tick)
-
