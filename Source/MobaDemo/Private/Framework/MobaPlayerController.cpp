@@ -307,7 +307,7 @@ void AMobaPlayerController::UpdateSkillPreview()
 	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(ActivePreviewInputTag) : nullptr;
 	FMobaAbilityPreviewInfo Preview;
-	if (!Ability || !Ability->GetPreviewInfo(Preview))
+	if (!Ability || !Ability->PreviewFor(*ASC,Preview))
 	{
 		SkillIndicator->HidePreview();
 		return;

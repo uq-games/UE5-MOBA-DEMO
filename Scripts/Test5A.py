@@ -43,3 +43,5 @@ def select_run(server,clients,pcs):
  if case=='timeout':return
  yield from (globals().get(case) or testcase)(server,clients,pcs)
 exec((folder/'TestLiuEr.py').read_text(encoding='utf8'))
+if globals().get('stage') in ('5B','5C','6'):
+ exec((folder/'Test5B.py').read_text(encoding='utf8'))

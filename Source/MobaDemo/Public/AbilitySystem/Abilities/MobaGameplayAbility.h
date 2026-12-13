@@ -53,7 +53,8 @@ public:
 	virtual float GetCastRange() const { return 0.0f; }
 
 	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const { return GetCastRange(); }
-	virtual bool StopsClickMove() const { return false; }
+	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const {return GetPreviewInfo(Out);}
+ virtual bool StopsClickMove() const { return false; }
 
 	UFUNCTION(BlueprintNativeEvent, Category = "Ability|Targeting")
 	bool GetPreviewInfo(FMobaAbilityPreviewInfo& OutInfo) const;

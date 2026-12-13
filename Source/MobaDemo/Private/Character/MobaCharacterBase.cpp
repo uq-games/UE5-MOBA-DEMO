@@ -397,5 +397,6 @@ float AMobaCharacterBase::GetCombatRadius() const
 bool AMobaCharacterBase::IsTargetableForCombat() const
 {
 	return AbilitySystemComponent.IsValid() && AbilitySystemComponent->GetAvatarActor() == this && !IsDead() &&
+           !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Combat_Untargetable) &&
 	       !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
 }

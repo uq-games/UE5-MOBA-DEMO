@@ -18,6 +18,7 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
   protected:
 	UPROPERTY(EditDefaultsOnly) FMobaAbilityPreviewInfo Preview;
 	FActiveGameplayEffectHandle Status(AActor *Target, TSubclassOf<UGameplayEffect> Effect) const;
+	void SafeDash(AMobaHeroCharacter &Hero, float MaxTravel);
 	void Impact(FGameplayTag Cue, FVector Position, float Radius) const;
 	AActor *PickTarget(AActor *Source, float Reach) const;
 	static void Consume(UAbilitySystemComponent &ASC, FGameplayTag Tag);

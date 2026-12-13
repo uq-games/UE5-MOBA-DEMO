@@ -69,3 +69,7 @@ def reward(unit,gold,xp):
     rewards[tag('Unit.Summon.'+unit)]=val
     rules.set_editor_property('rewards',rewards)
     save(rules)
+
+def sigil(effect,radius,color,double=True):
+    ring=defaults(load(base+'Presentation/BP_SkillIndicator')).get_editor_property('ring_material')
+    return setup(bp(gas+'GameplayCues/GCN_'+effect.replace('.','_'),'MobaGCN_Sigil'),gameplay_cue_tag=tag('GameplayCue.'+effect),ring_material=ring,radius=radius,color=u.LinearColor(*color,1),double_ring=double)

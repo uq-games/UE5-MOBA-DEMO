@@ -147,7 +147,7 @@ UAnimMontage *UMobaGA_LiuEr::PrepareAttack(AActor *Source)
 	}
 	return AttackMontage;
 }
-void UMobaGA_LiuEr::Dash(AMobaLiuErCharacter &Hero)
+void UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel)
 {
 	const FTransform Origin = Hero.GetActorTransform();
 	auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
@@ -158,7 +158,7 @@ void UMobaGA_LiuEr::Dash(AMobaLiuErCharacter &Hero)
 	const auto Shape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Half - 2.f);
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(LiuErDash), false, &Hero);
 	FVector Safe = Origin.GetLocation();
-	for (float Travel = 20; Travel <= FMath::Min(480.f, GetCastRange()); Travel += 20)
+	for (float Travel = 15; Travel <= FMath::Min(MaxTravel, GetCastRange()); Travel += 15)
 	{
 		FVector Foot = Origin.GetLocation() + GetAttackDirection() * Travel;
 		Foot.Z = Safe.Z - Half;
@@ -176,6 +176,11 @@ void UMobaGA_LiuEr::Dash(AMobaLiuErCharacter &Hero)
 	Hero.GetCharacterMovement()->StopMovementImmediately();
 	Hero.SetActorLocation(Safe, false, nullptr, ETeleportType::TeleportPhysics);
 	Hero.ForceNetUpdate();
+}
+void UMobaGA_LiuEr::Dash(AMobaLiuErCharacter &Hero)
+{
+	const FTransform Origin = Hero.GetActorTransform();
+	SafeDash(Hero, 480.f);
 	if (auto *PS = Hero.GetPlayerState<AMobaPlayerState>())
 		PS->Summons->SpawnTrackedSummon(CloneClass, Origin, &Hero, Unit_Summon_Clone, 1, 3.5f);
 }

@@ -190,7 +190,7 @@ void UMobaVisionSubsystem::Update()
 		auto *ASC = Vision->BoundASC.Get();
 		if (!ASC)
 			continue;
-		if (Vision->GetOwner()->IsA<APawn>())
+		if (Vision->GetOwner()->IsA<APawn>() || Vision->bDynamicMarker)
 			Vision->UpdateBush(BushAt(P));
 		if (Vision->ProvidesVision())
 			Sources.Add({P, Vision->VisionRadius, VisionBit(Vision->Team()), Vision->CurrentBushId,
@@ -215,7 +215,7 @@ void UMobaVisionSubsystem::Update()
 		}
 		const uint8 Old = V->TeamVisibilityMask;
 		V->TeamVisibilityMask = Mask;
-		if (!Actor->IsA<APawn>())
+		if (!Actor->IsA<APawn>() && !V->bDynamicMarker)
 			continue;
 		if (Mask & ~Old)
 			Actor->ForceNetUpdate();

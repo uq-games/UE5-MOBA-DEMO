@@ -5,6 +5,7 @@
 #include "Framework/MobaPlayerState.h"
 #include "Framework/MobaGameState.h"
 #include "Hero/MobaHeroDefinition.h"
+#include "Hero/MobaHainuo.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "MobaGameplayTags.h"
@@ -107,6 +108,16 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition &Definition, const
 		}
 		if (ASC.HasMatchingGameplayTag(MobaTags::State_Buff_LiuErCounter))
 			Label += TEXT("    反击疾行");
+	}
+	if (Definition.HeroId == "Hainuo")
+	{
+		const bool bMelee = ASC.HasMatchingGameplayTag(MobaTags::State_Form_Melee);
+		State = bMelee ? MobaTags::State_Form_Melee : MobaTags::State_Form_Ranged;
+		Label = bMelee ? TEXT("近战  ·  环扫") : TEXT("远程  ·  追芒");
+		auto *Hero = Cast<AMobaHainuo>(ASC.GetAvatarActor());
+		Label += ASC.HasMatchingGameplayTag(MobaTags::State_Combat_Untargetable) ? TEXT("    正在回溯")
+				 : Hero && Hero->CanRecall()									 ? TEXT("    锚点已记录")
+																				 : TEXT("    无锚点");
 	}
 	const int32 Shield = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetShieldAttribute()));
 	if (Shield > 0)

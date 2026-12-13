@@ -2,6 +2,16 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Hero_Hainuo, "Hero.Hainuo");
+	UE_DEFINE_GAMEPLAY_TAG(State_Form_Ranged, "State.Form.Ranged");
+	UE_DEFINE_GAMEPLAY_TAG(State_Form_Melee, "State.Form.Melee");
+	UE_DEFINE_GAMEPLAY_TAG(State_Mark_Hainuo, "State.Mark.Hainuo");
+	UE_DEFINE_GAMEPLAY_TAG(State_Combat_Untargetable, "State.Combat.Untargetable");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Anchor, "GameplayCue.Hainuo.Anchor");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_FormMelee, "GameplayCue.Hainuo.FormMelee");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Mark, "GameplayCue.Hainuo.Mark");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Recall, "GameplayCue.Hainuo.Recall");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Shock, "GameplayCue.Hainuo.Shock");
 	UE_DEFINE_GAMEPLAY_TAG(Hero_LiuEr, "Hero.LiuEr");
 	UE_DEFINE_GAMEPLAY_TAG(Unit_Summon, "Unit.Summon");
 	UE_DEFINE_GAMEPLAY_TAG(Unit_Summon_Clone, "Unit.Summon.Clone");

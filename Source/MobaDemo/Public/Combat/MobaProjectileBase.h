@@ -29,7 +29,8 @@ class MOBADEMO_API AMobaProjectileBase : public AActor
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
 
   protected:
-	virtual void BeginPlay() override;
+	virtual void OnServerHit(AActor& Target,float Damage) {}
+ virtual void BeginPlay() override;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Flight")
 	EMobaProjectileMode Mode = EMobaProjectileMode::HomingTarget;
 	UPROPERTY(EditDefaultsOnly, Category = "Flight", meta = (ClampMin = "1"))

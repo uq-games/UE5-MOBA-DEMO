@@ -122,7 +122,8 @@ void AMobaProjectileBase::Impact(AActor &Target)
 		if (Spec.IsValid())
 		{
 			Spec.Data->SetSetByCallerMagnitude(MobaTags::Data_Damage, Amount);
-			SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC);
+			if(SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC).WasSuccessfullyApplied())
+ OnServerHit(Target,Amount);
 			if (ImpactCueTag.IsValid())
 				TargetASC->ExecuteGameplayCue(ImpactCueTag, FGameplayCueParameters(Context));
 		}
