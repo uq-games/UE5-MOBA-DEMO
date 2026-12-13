@@ -5,9 +5,25 @@
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "GameplayEffect.h"
 #include "Net/UnrealNetwork.h"
+#include "Character/MobaSummonCharacter.h"
+#include "AbilitySystem/MobaSummonManagerComponent.h"
+
+void AMobaPlayerState::Choose(FName Id,bool bLock)
+{
+	if (!HasAuthority() || bHeroLockedIn || Id.IsNone()) return;
+	SelectedHeroId=Id;
+	bHeroLockedIn=bLock;
+	OnRep_HeroSelection();
+	ForceNetUpdate();
+}
+void AMobaPlayerState::OnRep_HeroSelection()
+{
+	OnHeroSelectionChanged.Broadcast();
+}
 
 AMobaPlayerState::AMobaPlayerState()
 {
+	Summons = CreateDefaultSubobject<UMobaSummonManagerComponent>(TEXT("Summons"));
 	Inventory = CreateDefaultSubobject<UMobaInventoryComponent>(TEXT("Inventory"));
 	AbilitySystemComponent = CreateDefaultSubobject<UMobaAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AttributeSet = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("AttributeSet"));
@@ -22,6 +38,8 @@ void AMobaPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
+	DOREPLIFETIME(AMobaPlayerState, SelectedHeroId);
+	DOREPLIFETIME(AMobaPlayerState, bHeroLockedIn);
 	DOREPLIFETIME(AMobaPlayerState, TeamTag);
 	DOREPLIFETIME(AMobaPlayerState, Kills);
 	DOREPLIFETIME(AMobaPlayerState, Deaths);

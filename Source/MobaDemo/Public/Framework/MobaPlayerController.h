@@ -22,6 +22,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 
 public:
 	AMobaPlayerController();
+	UFUNCTION(Server,Reliable,BlueprintCallable) void Server_SelectHero(FName HeroId);
+	UFUNCTION(Server,Reliable,BlueprintCallable) void Server_LockInHero();
 	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_PurchaseItem(FName ItemId);
 	UFUNCTION(Server,Reliable,BlueprintCallable,Category="Shop") void Server_SellItem(int32 SlotIndex);
 	void ToggleShop();

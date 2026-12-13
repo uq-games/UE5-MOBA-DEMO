@@ -1,5 +1,6 @@
 #include "Character/MobaHeroCharacter.h"
 #include "Framework/MobaGameState.h"
+#include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -29,9 +30,10 @@ void AMobaHeroCharacter::PossessedBy(AController* NewController)
 	AttachAbilitySystem(MobaPlayerState);
 	if (IsValid(MobaPlayerState))
 	{
-		MobaPlayerState->InitializeDefaultAttributes(DefaultAttributesEffect, this);
-		MobaPlayerState->InitializeStartupAbilities(StartupAbilities, this);
-  const auto* Match=GetWorld()->GetGameState<AMobaGameState>();
+		const auto* Match=GetWorld()->GetGameState<AMobaGameState>();
+		const auto* Def=Match ? Match->Hero(MobaPlayerState->SelectedHeroId) : nullptr;
+		MobaPlayerState->InitializeDefaultAttributes(Def ? Def->DefaultAttributesEffect : DefaultAttributesEffect, this);
+		MobaPlayerState->InitializeStartupAbilities(Def ? Def->StartupAbilities : StartupAbilities, this);
   if (Match && Match->MatchResult.Phase==EMobaMatchPhase::Ended && AbilitySystemComponent.IsValid() &&
    !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
    AbilitySystemComponent->AddLooseGameplayTag(MobaTags::State_Match_Ended,1,EGameplayTagReplicationState::TagOnly);

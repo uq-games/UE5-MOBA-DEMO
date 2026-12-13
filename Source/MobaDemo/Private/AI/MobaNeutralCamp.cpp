@@ -148,7 +148,7 @@ void AMobaNeutralCampSpawner::BeginPlay()
 		return;
 	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnCombatReward.AddUObject(this, &AMobaNeutralCampSpawner::Killed);
-	Schedule(InitialSpawnDelay);
+	// The match director starts the countdown once hero selection ends.
 }
 void AMobaNeutralCampSpawner::EndPlay(const EEndPlayReason::Type Reason)
 {

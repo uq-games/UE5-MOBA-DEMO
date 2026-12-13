@@ -25,6 +25,15 @@ public:
 	AMobaGameMode();
 	virtual void BeginPlay() override;
 	void PayIncome();
+	virtual void HandleStartingNewPlayer_Implementation(APlayerController* Player) override;
+	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* Controller) override;
+	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
+	void TryStartBattle();
+	void SelectionTimeout();
+	UPROPERTY(EditDefaultsOnly,Category="Selection") bool bAutoStartInPIE=false;
+	UPROPERTY(EditDefaultsOnly,Category="Selection") float SelectionSeconds=30;
+	FTimerHandle SelectionTimer;
+	bool bSelectionExpired=false;
 	FTimerHandle IncomeTimer;
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;

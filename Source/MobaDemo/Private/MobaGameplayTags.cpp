@@ -2,6 +2,18 @@
 
 namespace MobaTags
 {
+	UE_DEFINE_GAMEPLAY_TAG(Hero_LiuEr, "Hero.LiuEr");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Summon, "Unit.Summon");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Summon_Clone, "Unit.Summon.Clone");
+	UE_DEFINE_GAMEPLAY_TAG(Unit_Summon_Mech, "Unit.Summon.Mech");
+	UE_DEFINE_GAMEPLAY_TAG(State_Buff_LiuErEnhancedAttack, "State.Buff.LiuErEnhancedAttack");
+	UE_DEFINE_GAMEPLAY_TAG(State_Buff_LiuErShieldReactive, "State.Buff.LiuErShieldReactive");
+	UE_DEFINE_GAMEPLAY_TAG(State_Buff_LiuErCounter, "State.Buff.LiuErCounter");
+	UE_DEFINE_GAMEPLAY_TAG(State_Mark_LiuEr, "State.Mark.LiuEr");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Shield, "GameplayCue.LiuEr.Shield");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Clone, "GameplayCue.LiuEr.Clone");
+	UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Slam, "GameplayCue.LiuEr.Slam");
+
 	UE_DEFINE_GAMEPLAY_TAG(State_InBush, "State.InBush");
 	UE_DEFINE_GAMEPLAY_TAG(State_Revealed, "State.Revealed");
 	UE_DEFINE_GAMEPLAY_TAG(State_Vision_TrueSight, "State.Vision.TrueSight");

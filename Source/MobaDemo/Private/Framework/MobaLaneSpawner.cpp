@@ -12,6 +12,9 @@ AMobaLaneSpawner::AMobaLaneSpawner()
 void AMobaLaneSpawner::BeginPlay()
 {
 	Super::BeginPlay();
+}
+void AMobaLaneSpawner::StartSpawning()
+{
 	if (HasAuthority() && WaveData && TeamTag.IsValid())
 		GetWorldTimerManager().SetTimer(WaveTimer, this, &AMobaLaneSpawner::BeginWave, FMath::Max(1.f, WaveInterval), true,
 										FMath::Max(0.01f, InitialSpawnDelay));

@@ -34,7 +34,7 @@ def vision(server,clients,pcs):
  b.server_purchase_item('Item_IronSword')
  yield .35
  check('shop under fog, enemy inventory still visible',bag(blue)==bag(b) and len(bag(b))==1 and any(len(ps.get_component_by_class(cls('InventoryComponent')).get_editor_property('equipped_items'))==1 for ps in units(r,cls('PlayerState'))))
- while G.get_time_seconds(server)<12 and sample(b,probe)<.75:yield .45
+ while G.get_time_seconds(server)<12+state.get('battle',0) and sample(b,probe)<.75:yield .45
  bright=sample(b,probe)
  check('advancing minions lift fog',dark<.1 and bright>.7,(dark,bright))
  put(red,mark(0,-325))
@@ -59,7 +59,7 @@ def vision(server,clients,pcs):
  before=hp(red)
  aim(b,pos(red))
  started=G.get_time_seconds(server)
- press(b,'SkillQ')
+ press(b,'SkillE' if globals().get('selection') else 'SkillQ')
  yield .1
  reveal=False
  hit=False
@@ -71,7 +71,7 @@ def vision(server,clients,pcs):
   if reveal and hit and hp(red)<before and seen():break
   yield .05
  check('reveal reaches red within 0.5s',latency is not None and latency-started<=.5,latency-started if latency else None)
- check('Q commit and hit reveal caster, damage cue on victim',reveal and seen() and hp(red)<before and hit,(reveal,seen(),before,hp(red),hit))
+ check(('E' if globals().get('selection') else 'Q')+' commit and hit reveal caster, damage cue on victim',reveal and seen() and hp(red)<before and hit,(reveal,seen(),before,hp(red),hit))
  u.SystemLibrary.execute_console_command(b,'Shot SHOWUI filename=MobaReveal.png -nosuffix',b)
  yield 1
  check('still revealed at 1s',tagged(blue,'State.Revealed') and seen())

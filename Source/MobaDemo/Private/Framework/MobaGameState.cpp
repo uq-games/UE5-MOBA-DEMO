@@ -1,5 +1,23 @@
 #include "Framework/MobaGameState.h"
 #include "Net/UnrealNetwork.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "Character/MobaHeroCharacter.h"
+
+const UMobaHeroDefinition* AMobaGameState::Hero(FName Id) const
+{
+	for (const auto& Entry : HeroCatalog)
+		if (Entry && Entry->HeroPawnClass && Entry->HeroId == Id && !Id.IsNone()) return Entry;
+	return nullptr;
+}
+
+void AMobaGameState::StartBattle()
+{
+	if (!HasAuthority() || MatchResult.Phase != EMobaMatchPhase::HeroSelect) return;
+	MatchResult.Phase=EMobaMatchPhase::InProgress;
+	HeroSelectEndTime=0;
+	OnRep_MatchResult();
+	ForceNetUpdate();
+}
 
 AMobaGameState::AMobaGameState()
 {
@@ -42,4 +60,5 @@ void AMobaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaGameState, MatchResult);
+	DOREPLIFETIME(AMobaGameState, HeroSelectEndTime);
 }

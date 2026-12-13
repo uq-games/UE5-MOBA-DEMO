@@ -149,7 +149,7 @@ def run(server,clients,pcs):
   ray=pc.get_hit_result_under_cursor_by_channel(u.TraceTypeQuery.TRACE_TYPE_QUERY1,False)
   return str((hp(blue),blue.is_dead(),str(pos(blue)),str(pt),str(ray)))
  restore()
- # Exercise the actual predicted Q and click-to-attack from the blue viewport.
+ # Exercise the actual predicted area skill and click-to-attack from the blue viewport.
  pc=pcs['Blue']
  edge=pos(tower)
  def put(actor,x,y):
@@ -164,14 +164,14 @@ def run(server,clients,pcs):
   prior=hp(target)
   towerhp=hp(tower)
   aim(pc,pos(target))
-  press(pc,'SkillQ')
+  press(pc,'SkillE' if globals().get('selection') else 'SkillQ')
   yield .10
   stun=False
   for i in range(26):
    stun=stun or asc(target).has_matching_gameplay_tag(tag('State.CrowdControl.Stun'))
    yield .06
-  check('Q damages and stuns a minion',stun and hp(target)<prior,(prior,hp(target)))
-  check('Q damages structure without stun',hp(tower)<towerhp and not asc(tower).has_matching_gameplay_tag(tag('State.CrowdControl.Stun')),(towerhp,hp(tower)))
+  check(('E' if globals().get('selection') else 'Q')+' damages and stuns a minion',stun and hp(target)<prior,(prior,hp(target)))
+  check(('E' if globals().get('selection') else 'Q')+' damages structure without stun',hp(tower)<towerhp and not asc(tower).has_matching_gameplay_tag(tag('State.CrowdControl.Stun')),(towerhp,hp(tower)))
   if u.SystemLibrary.is_valid(target) and hp(target)>0:
    if blue.is_dead():yield 5.6
    restore()
@@ -257,6 +257,8 @@ def mirror_run(server,clients,pcs):
   panel=next(w for w in u.ObjectIterator(u.TextBlock) if w.get_name()==label and w.get_path_name().startswith(hud.get_path_name()+'.'))
   result=G.get_game_state(pc).get_editor_property('match_result')
   check(s+' HUD when red destroys blue core',panel.get_visibility()==u.SlateVisibility.HIT_TEST_INVISIBLE and 'Red' in result.winning_team_tag.export_text())
+if globals().get('selection'):
+ exec((folder/'Test5A.py').read_text(encoding='utf8'))
 if case=='vision':
  exec((folder/'Test4.py').read_text(encoding='utf8'))
 if case=='economy':
@@ -272,21 +274,21 @@ def tick(_):
   if 'script' not in state:
    ws=[w for w in u.EditorLevelLibrary.get_pie_worlds(True) if w]
    if len(ws)!=3:return
-   sv=next((w for w in ws if len(units(w,H))==2 and units(w,H)[0].has_authority()),None)
+   sv=next((w for w in ws if G.get_game_state(w) and G.get_game_state(w).has_authority()),None)
    if not sv:return
    clients=[w for w in ws if w!=sv]
    pcs={}
    for w in clients:
     p=G.get_player_controller(w,0)
-    h=p.get_controlled_pawn() if p else None
-    if not h or not h.get_attribute_set() or 'Team.' not in h.get_team_tag().export_text():return
+    h=(p.get_editor_property('player_state') if globals().get('selection') else p.get_controlled_pawn()) if p else None
+    if not h or (not globals().get('selection') and not h.get_attribute_set()) or 'Team.' not in h.get_team_tag().export_text():return
     pcs[side(h)]=p
    if len(pcs)!=2:return
-   state.update(script=(testcase)(sv,clients,pcs),server=sv)
+   state.update(script=(select_run if globals().get('selection') else testcase)(sv,clients,pcs),server=sv)
   now=G.get_time_seconds(state['server'])
   if now>=state['due']:state['due']=now+next(state['script'])
  except StopIteration:
-  if case=='lane' and state['pass']<36:check('all lane scenarios executed',False)
+  if case=='lane' and state['pass']-state.get('pre',0)<36:check('all lane scenarios executed',False)
   u.log('MOBA3 PIE FINISHED '+str((state['pass'],state['fail'])))
   done()
  except Exception:

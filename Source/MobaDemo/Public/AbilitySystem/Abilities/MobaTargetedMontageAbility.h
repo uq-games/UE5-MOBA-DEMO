@@ -25,6 +25,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
 	bool bCanHitStructures = true;
 	TWeakObjectPtr<AActor> RequestedTarget;
+	virtual UAnimMontage* PrepareAttack(AActor* Source) {return AttackMontage;}
+	UPROPERTY(EditDefaultsOnly,Category="Ability|Montage") float StrikeTime=0.f;
+	FTimerHandle StrikeTimer;
+	FVector GetAttackDirection() const { return AimDirection; }
 	bool CanHit(const AActor* Source, const AActor* Candidate) const;
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,

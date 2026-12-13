@@ -5,6 +5,7 @@
 #include "Framework/MobaGameState.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "EngineUtils.h"
+#include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 
@@ -55,12 +56,14 @@ void UMobaInventoryComponent::Award(int32 Gold, int32 Experience)
 		return;
 	Wallet.Gold += FMath::Min(MAX_int32 - Wallet.Gold, Gold);
 	Wallet.Experience += FMath::Min(MAX_int32 - Wallet.Experience, Experience);
-	auto Cost = [&] { return FMath::Max(1, Rules->FirstLevelCost + (Wallet.Level - 1) * Rules->LevelCostStep); };
+	const auto* Hero = GetWorld()->GetGameState<AMobaGameState>()->Hero(PS->SelectedHeroId);
+ const auto* Curve = Hero ? Hero->LevelGrowthConfig.Get() : nullptr;
+ auto Cost = [&] { return FMath::Max(1, (Curve ? Curve->FirstLevelCost : Rules->FirstLevelCost) + (Wallet.Level - 1) * (Curve ? Curve->LevelCostStep : Rules->LevelCostStep)); };
 	Wallet.NextLevelExp = Cost();
 	while (Wallet.Level < 15 && Wallet.Experience >= Wallet.NextLevelExp)
 	{
 		const float Hp = Attr->GetMaxHealth(), Mp = Attr->GetMaxMana();
-		const auto *GE = Rules->GrowthEffect.GetDefaultObject();
+		const auto *GE = (Curve && Curve->GrowthEffect ? Curve->GrowthEffect : Rules->GrowthEffect).GetDefaultObject();
 		if (!GE || !ASC->ApplyGameplayEffectToSelf(GE, 1, ASC->MakeEffectContext()).WasSuccessfullyApplied())
 			break;
 		if (!ASC->HasMatchingGameplayTag(MobaTags::State_Dead))

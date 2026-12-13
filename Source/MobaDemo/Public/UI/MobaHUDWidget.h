@@ -50,6 +50,15 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 
 public:
 	void ToggleShop();
+ UFUNCTION(BlueprintImplementableEvent) void OnHeroPassiveOrFormUpdated(FName HeroId, FGameplayTag State, int32 Stacks);
+ UFUNCTION() void SelectFirst();
+ UFUNCTION() void SelectSecond();
+ UFUNCTION() void SelectThird();
+ UFUNCTION() void LockHero();
+ void SelectIndex(int32 Index);
+ void RefreshSelection();
+ virtual void RefreshPassive(const class UMobaHeroDefinition& Definition,const UMobaAbilitySystemComponent& ASC);
+
 	void RefreshEconomy();
 	UFUNCTION(BlueprintImplementableEvent) void OnShopToggled(bool bOpen);
 	UFUNCTION(BlueprintImplementableEvent) void OnEconomyUpdated(int32 Gold,int32 Level,int32 Experience,int32 Next);

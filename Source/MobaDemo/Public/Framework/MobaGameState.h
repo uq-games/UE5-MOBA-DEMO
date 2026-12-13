@@ -11,6 +11,7 @@
 UENUM(BlueprintType)
 enum class EMobaMatchPhase : uint8
 {
+	HeroSelect,
 	InProgress,
 	Ended
 };
@@ -19,7 +20,7 @@ USTRUCT(BlueprintType)
 struct FMobaMatchResult
 {
 	GENERATED_BODY()
-	UPROPERTY(BlueprintReadOnly) EMobaMatchPhase Phase = EMobaMatchPhase::InProgress;
+	UPROPERTY(BlueprintReadOnly) EMobaMatchPhase Phase = EMobaMatchPhase::HeroSelect;
 	UPROPERTY(BlueprintReadOnly) FGameplayTag WinningTeamTag;
 };
 
@@ -30,6 +31,10 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
 public:
 	AMobaGameState();
+	UPROPERTY(EditDefaultsOnly,BlueprintReadOnly) TArray<TObjectPtr<class UMobaHeroDefinition>> HeroCatalog;
+	UPROPERTY(Replicated,BlueprintReadOnly) double HeroSelectEndTime=0;
+	const UMobaHeroDefinition* Hero(FName Id) const;
+	void StartBattle();
 	UPROPERTY(EditDefaultsOnly,Category="Vision") TSubclassOf<class UGameplayEffect> RevealEffect;
 	UPROPERTY(EditDefaultsOnly,Category="Vision") TObjectPtr<class UMaterialInterface> BushMaterial;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Economy")

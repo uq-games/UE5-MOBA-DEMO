@@ -21,7 +21,7 @@ def economy(server,clients,pcs):
  pc=pcs['Blue']
  blue,red=[next(h for h in units(server,H) if side(h)==s) for s in ('Blue','Red')]
  start=pos(blue)
- red.teleport(u.Vector(-6500,0,100),u.Rotator())
+ red.teleport(u.Vector(-6940,0,120),u.Rotator())
  yield .6
  check('500 gold, level one, empty bag',500<=gold(blue)<=509 and level(blue)==1 and not bag(blue),wallet(blue).export_text())
  hooks=[]
@@ -85,7 +85,7 @@ def economy(server,clients,pcs):
  press(pc,'Shop')
  yield .34
  check('sale removes GE and refunds 70%',gold(blue)-g in [210,213] and not bag(blue) and attr(blue,'AttackDamage')==ad,(gold(blue)-g,bag(blue)))
- while G.get_time_seconds(server)<6:yield .2
+ while G.get_time_seconds(server)<state.get('battle',0)+6:yield .2
  def lane(s):return [m for m in units(server,M) if side(m)==s and hp(m)>0]
  g=gold(blue)
  dmg(lane('Blue')[0],lane('Red')[0],9999)
@@ -101,7 +101,7 @@ def economy(server,clients,pcs):
  check('level increases all five stats',level(blue)==2 and all(attr(blue,n)>v for n,v in zip(['MaxHealth','MaxMana','AttackDamage','AbilityPower','Armor'],stats)))
  check('passive income applied',gold(blue)>510,gold(blue))
  neutral=cls('NeutralCreepCharacter')
- while G.get_time_seconds(server)<15.7:yield .25
+ while G.get_time_seconds(server)<state.get('battle',0)+15.7:yield .25
  monsters=units(server,neutral)
  check('both camps spawn, lane ignores them',len(monsters)==2 and all(hp(a)==attr(a,'MaxHealth') for a in monsters) and all(abs(pos(m).y)<800 for m in units(server,M)),[str(pos(a)) for a in monsters])
  crab=next(a for a in monsters if 'River' in a.get_class().get_name())
@@ -126,6 +126,9 @@ def economy(server,clients,pcs):
  yield .3
  def cue(w):
   return [a for a in units(w,cls('GCN_Neutral')) if not a.get_editor_property('hidden') and a.get_editor_property('aura').is_active()]
+ if globals().get('fog'):
+  red.teleport(home+u.Vector(680,-160,20),u.Rotator())
+  yield .5
  for creep,bonus,exp,values in [(crab,80,90,{'MoveSpeed':45}),(elite,140,150,{'AttackDamage':20,'AbilityPower':35})]:
   old=level(blue)
   before=xp(blue)
@@ -158,7 +161,7 @@ def economy(server,clients,pcs):
  pc.server_sell_item(2)
  yield .25
  check('selling one duplicate removes one GE',len(bag(blue))==5 and attr(blue,'AttackDamage')==ad+100)
- while G.get_time_seconds(server)<49:yield .5
+ while G.get_time_seconds(server)<state.get('battle',0)+49:yield .5
  check('pack respawns after cooldown',visible(True),[shown(w) for w in clients])
  prior,mp=usepack()
  yield .5

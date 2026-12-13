@@ -1,5 +1,8 @@
 #include "UI/MobaHUDWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "Framework/MobaPlayerController.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
 #include "UI/MobaShopSlot.h"
@@ -17,6 +20,10 @@
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+ if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero0")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectFirst);
+ if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero1")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectSecond);
+ if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("Hero2")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::SelectThird);
+ if(auto* B=Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton")))) B->OnClicked.AddUniqueDynamic(this,&UMobaHUDWidget::LockHero);
 	if (const APlayerController* Controller = GetOwningPlayer())
 	{
 		BindToPlayerState(Controller->GetPlayerState<AMobaPlayerState>());
@@ -44,7 +51,9 @@ void UMobaHUDWidget::NativeDestruct()
 	BoundGameState.Reset();
 	UnbindRoster();
 	UnbindPlayerState();
-	Super::NativeDestruct();
+ for(FName Id:{FName("Hero0"),FName("Hero1"),FName("Hero2"),FName("LockHeroButton")})
+ if(auto* B=Cast<UButton>(GetWidgetFromName(Id)))B->OnClicked.RemoveAll(this);
+ Super::NativeDestruct();
 }
 
 void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
@@ -213,6 +222,7 @@ void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag, int32)
 
 void UMobaHUDWidget::RefreshTimers()
 {
+	RefreshSelection();
 	RefreshMatchResult();
 	const AGameStateBase* GameState = BoundGameState.Get();
 	if (GameState && !GameState->IsA<AMobaGameState>() && ScorePlayers.Num() != GameState->PlayerArray.Num())
@@ -231,7 +241,10 @@ void UMobaHUDWidget::RefreshTimers()
 	OnRespawnStateUpdated(bRespawning, Remaining);
 
 	const UMobaAbilitySystemComponent* ASC = OwnASC.Get();
-	for (const FGameplayTag& InputTag : TrackedSkillInputTags)
+	const auto* Match=Cast<AMobaGameState>(GameState);
+ const auto* Def=Match && Player? Match->Hero(Player->SelectedHeroId):nullptr;
+ if(Def && ASC) RefreshPassive(*Def,*ASC);
+ for (const FGameplayTag& InputTag : TrackedSkillInputTags)
 	{
 		FMobaSkillSlotViewState SlotState;
 		SlotState.InputTag = InputTag;
@@ -244,7 +257,20 @@ void UMobaHUDWidget::RefreshTimers()
 			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
 			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
 		}
-		if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
+		if(Def)
+ {
+  const FString Key=InputTag.ToString().Right(1);
+  if(auto* Text=Cast<UTextBlock>(GetWidgetFromName(FName(*(TEXT("Slot")+Key)))))
+  {
+   const auto* Info=Def->AbilityDisplayMap.Find(InputTag);
+   const FString Label=SlotState.bIsOnCooldown?FString::Printf(TEXT("%.1fs"),SlotState.CooldownRemaining):
+    Info?Info->Name.ToString():FString();
+   Text->SetText(FText::FromString(Key+TEXT("  ")+Label));
+   Text->SetColorAndOpacity(FSlateColor(SlotState.bIsReady?FLinearColor(.95f,.81f,.5f):FLinearColor(.5f,.61f,.7f)));
+   if(Info)Text->SetToolTipText(Info->Description);
+  }
+ }
+ else if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
 		{
 			const FText Label = SlotState.bIsOnCooldown ? FText::AsNumber(FMath::CeilToInt(SlotState.CooldownRemaining))
 			                                            : (SlotState.bIsReady ? ReadySkillLabel : BlockedSkillLabel);

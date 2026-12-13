@@ -11,7 +11,10 @@ UENUM(BlueprintType)
 enum class EMobaAbilityPreviewType : uint8
 {
 	None,
-	Circle
+	Circle,
+	Line,
+	TargetLocationCircle,
+	SingleTarget
 };
 
 USTRUCT(BlueprintType)
@@ -27,6 +30,8 @@ struct MOBADEMO_API FMobaAbilityPreviewInfo
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Ability")
 	float ForwardOffset = 0.0f;
+	UPROPERTY(EditAnywhere,BlueprintReadWrite) float Width=0.f;
+	UPROPERTY(EditAnywhere,BlueprintReadWrite) float CastRange=0.f;
 };
 
 /**
@@ -47,6 +52,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ability|Targeting")
 	virtual float GetCastRange() const { return 0.0f; }
 
+	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const { return GetCastRange(); }
 	virtual bool StopsClickMove() const { return false; }
 
 	UFUNCTION(BlueprintNativeEvent, Category = "Ability|Targeting")

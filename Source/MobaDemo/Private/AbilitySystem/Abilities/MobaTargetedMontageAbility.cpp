@@ -93,6 +93,7 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(MontageTimeoutHandle);
+		World->GetTimerManager().ClearTimer(StrikeTimer);
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
@@ -182,7 +183,8 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	{
 		Source->ForceNetUpdate();
 	}
-	if (!AttackMontage)
+	UAnimMontage* Montage=PrepareAttack(Source);
+	if (!Montage)
 	{
 		OnMontageCompleted();
 		return;
@@ -197,13 +199,15 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	}
 
 	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-	    this, NAME_None, AttackMontage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);
+	    this, NAME_None, Montage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);
 	MontageTask->OnCompleted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageCompleted);
 	MontageTask->OnInterrupted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
 	MontageTask->OnCancelled.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
 
 	// A looping or stalled montage must release the ability without granting a fallback hit.
-	const float MontageTimeout = AttackMontage->GetPlayLength() / FMath::Max(AttackMontage->RateScale, 0.01f) + 1.0f;
+	const float MontageTimeout = Montage->GetPlayLength() / FMath::Max(Montage->RateScale, 0.01f) + 1.0f;
+	if (bAuthority && StrikeTime>0)
+		Source->GetWorldTimerManager().SetTimer(StrikeTimer,this,&UMobaTargetedMontageAbility::ResolveHitOnce,StrikeTime,false);
 	Source->GetWorldTimerManager().SetTimer(MontageTimeoutHandle, this,
 	                                        &UMobaTargetedMontageAbility::OnMontageInterrupted, MontageTimeout, false);
 	MontageTask->ReadyForActivation();

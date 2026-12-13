@@ -4,6 +4,7 @@
 	"Category": "Games",
 	"Description": "Single-lane MOBA environment and C++ learning scaffold",
 	"Modules": [
+		{ "Name": "MobaTools", "Type": "Editor", "LoadingPhase": "Default" },
 		{
 			"Name": "MobaDemo",
 			"Type": "Runtime",

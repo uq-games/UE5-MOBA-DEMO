@@ -14,6 +14,10 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerStart.h"
 #include "MobaGameplayTags.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "Character/MobaSummonCharacter.h"
+#include "AbilitySystem/MobaSummonManagerComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "AI/MobaNeutralCamp.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
@@ -118,7 +122,87 @@ AActor* AMobaGameMode::ChoosePlayerStart_Implementation(AController* Player)
 void AMobaGameMode::BeginPlay()
 {
 	Super::BeginPlay();
-	if (HasAuthority()) GetWorldTimerManager().SetTimer(IncomeTimer,this,&AMobaGameMode::PayIncome,1.f,true);
+	if (auto* GS=GetGameState<AMobaGameState>())
+	{
+		GS->HeroSelectEndTime=GS->GetServerWorldTimeSeconds()+FMath::Max(1.f,SelectionSeconds);
+		GetWorldTimerManager().SetTimer(SelectionTimer,this,&AMobaGameMode::SelectionTimeout,FMath::Max(1.f,SelectionSeconds),false);
+		TryStartBattle();
+	}
+}
+
+void AMobaGameMode::HandleStartingNewPlayer_Implementation(APlayerController* PC)
+{
+	auto* GS=GetGameState<AMobaGameState>();
+	if (!GS || !PC) return;
+	if (GS->MatchResult.Phase==EMobaMatchPhase::HeroSelect)
+	{
+		TryStartBattle();
+		return;
+	}
+	if (GS->MatchResult.Phase==EMobaMatchPhase::InProgress)
+	{
+		auto* PS=PC->GetPlayerState<AMobaPlayerState>();
+		if (PS && !PS->bHeroLockedIn)
+			for (const auto& Def:GS->HeroCatalog)
+				if (Def && GS->Hero(Def->HeroId)) { PS->Choose(Def->HeroId,true); break; }
+		Super::HandleStartingNewPlayer_Implementation(PC);
+	}
+}
+
+bool AMobaGameMode::PlayerCanRestart_Implementation(APlayerController* PC)
+{
+	auto* GS=GetGameState<AMobaGameState>();
+	return GS && GS->MatchResult.Phase==EMobaMatchPhase::InProgress && Super::PlayerCanRestart_Implementation(PC);
+}
+
+UClass* AMobaGameMode::GetDefaultPawnClassForController_Implementation(AController* Controller)
+{
+	const auto* PS=Controller ? Controller->GetPlayerState<AMobaPlayerState>() : nullptr;
+	const auto* GS=GetGameState<AMobaGameState>();
+	if (GS && PS)
+		if (const auto* Def=GS->Hero(PS->SelectedHeroId)) return Def->HeroPawnClass.Get();
+	return Super::GetDefaultPawnClassForController_Implementation(Controller);
+}
+
+void AMobaGameMode::SelectionTimeout()
+{
+	bSelectionExpired=true;
+	TryStartBattle();
+}
+
+void AMobaGameMode::TryStartBattle()
+{
+	auto* GS=GetGameState<AMobaGameState>();
+	if (!HasAuthority() || !GS || GS->HeroSelectEndTime<=0 || GS->MatchResult.Phase!=EMobaMatchPhase::HeroSelect) return;
+	const bool bSkip=(bAutoStartInPIE && GetWorld()->WorldType==EWorldType::PIE) ||
+		UGameplayStatics::ParseOption(OptionsString,TEXT("SkipHeroSelect"))==TEXT("1");
+	TArray<APlayerController*> Players;
+	for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It)
+	{
+		auto* PC=It->Get();
+		auto* PS=PC ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
+		if (!PS || !PS->GetTeamTag().IsValid() || PS->IsOnlyASpectator()) continue;
+		if (!PS->bHeroLockedIn && (bSkip || bSelectionExpired))
+		{
+			FName Id=PS->SelectedHeroId;
+			if (bSkip)
+				Id=FName(*UGameplayStatics::ParseOption(OptionsString,PS->GetTeamTag()==MobaTags::Team_Blue ? TEXT("BlueHero") : TEXT("RedHero")));
+			if (!GS->Hero(Id))
+				for (const auto& Def:GS->HeroCatalog)
+					if (Def && GS->Hero(Def->HeroId)) { Id=Def->HeroId; break; }
+			if (GS->Hero(Id)) PS->Choose(Id,true);
+		}
+		if (!PS->bHeroLockedIn || !GS->Hero(PS->SelectedHeroId)) return;
+		Players.Add(PC);
+	}
+	if (Players.IsEmpty() || (Players.Num()<2 && !bSelectionExpired)) return;
+	GetWorldTimerManager().ClearTimer(SelectionTimer);
+	GS->StartBattle();
+	for (auto* PC:Players)
+		if (!PC->GetPawn()) RestartPlayer(PC);
+	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It) It->StartSpawning();
+	for (TActorIterator<AMobaNeutralCampSpawner> It(GetWorld()); It; ++It) It->Schedule(It->InitialSpawnDelay);
+	GetWorldTimerManager().SetTimer(IncomeTimer,this,&AMobaGameMode::PayIncome,1.f,true);
 }
 
 void AMobaGameMode::PayIncome()
@@ -232,6 +316,8 @@ void AMobaGameMode::EndMatch(const FGameplayTag& Winner)
 	}
 	GetWorldTimerManager().ClearTimer(IncomeTimer);
 	Match->EndMatch(Winner);
+	for (APlayerState* Player:Match->PlayerArray)
+		if (auto* PS=Cast<AMobaPlayerState>(Player)) PS->Summons->Clear();
 	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It)
 		It->StopSpawning();
 	for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
@@ -301,6 +387,7 @@ void AMobaGameMode::Logout(AController* Exiting)
 {
 	if (AMobaPlayerState* Player = Exiting ? Exiting->GetPlayerState<AMobaPlayerState>() : nullptr)
 	{
+		Player->Summons->Clear();
 		FTimerHandle Timer;
 		if (RespawnTimers.RemoveAndCopyValue(TWeakObjectPtr<AMobaPlayerState>(Player), Timer))
 		{
@@ -319,5 +406,6 @@ void AMobaGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		GetWorldTimerManager().ClearTimer(Entry.Value);
 	}
 	RespawnTimers.Reset();
+	GetWorldTimerManager().ClearTimer(SelectionTimer);
 	Super::EndPlay(EndPlayReason);
 }

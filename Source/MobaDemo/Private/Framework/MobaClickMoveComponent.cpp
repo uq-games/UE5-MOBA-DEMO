@@ -166,12 +166,12 @@ void UMobaClickMoveComponent::UpdateChase()
 	const AActor* Enemy = ChaseTarget.Get();
 	UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	const UMobaGameplayAbility* BasicAttack = ASC ? ASC->GetAbilityByInputTag(BasicAttackInputTag) : nullptr;
-	if (!BasicAttack || BasicAttack->GetCastRange() <= 0.0f)
+	if (!BasicAttack || BasicAttack->GetCastRangeFor(*ASC) <= 0.0f)
 	{
 		CancelChase();
 		return;
 	}
-	if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy) <= BasicAttack->GetCastRange())
+	if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy) <= BasicAttack->GetCastRangeFor(*ASC))
 	{
 		StopAutoMove();
 		// The click authorizes one attack. GAS reads this direction synchronously during local activation.
@@ -184,7 +184,7 @@ void UMobaClickMoveComponent::UpdateChase()
 	}
 
 	const float Radius = CastChecked<IMobaCombatUnitInterface>(Enemy)->GetCombatRadius();
-	const float StandOff = FMath::Max(0.f, BasicAttack->GetCastRange() - PathAcceptanceRadius - 20.f);
+	const float StandOff = FMath::Max(0.f, BasicAttack->GetCastRangeFor(*ASC) - PathAcceptanceRadius - 20.f);
 	const FVector Approach = (Hero->GetActorLocation() - Enemy->GetActorLocation()).GetSafeNormal2D();
 	FVector Goal = Enemy->GetActorLocation() + Approach * (Radius + StandOff);
 	Goal.Z = Hero->GetNavAgentLocation().Z;

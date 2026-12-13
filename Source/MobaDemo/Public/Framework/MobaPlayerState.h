@@ -24,6 +24,12 @@ class MOBADEMO_API AMobaPlayerState : public APlayerState, public IAbilitySystem
 
 public:
 	AMobaPlayerState();
+	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) FName SelectedHeroId;
+	UPROPERTY(ReplicatedUsing=OnRep_HeroSelection,BlueprintReadOnly) bool bHeroLockedIn=false;
+	UPROPERTY(VisibleAnywhere,BlueprintReadOnly) TObjectPtr<class UMobaSummonManagerComponent> Summons;
+	FMobaPlayerStateChanged OnHeroSelectionChanged;
+	UFUNCTION() void OnRep_HeroSelection();
+	void Choose(FName Id,bool bLock);
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Economy")
 	TObjectPtr<class UMobaInventoryComponent> Inventory;
 

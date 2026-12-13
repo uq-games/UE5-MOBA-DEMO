@@ -28,11 +28,12 @@ void AMobaSkillIndicator::BeginPlay()
 	}
 }
 
-void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, const FVector&, const FMobaAbilityPreviewInfo& Preview,
+void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, const FVector& Direction, const FMobaAbilityPreviewInfo& Preview,
 	bool bReady, bool bOnCooldown, bool bCanAffordCost)
 {
-	if (!DynamicRingMaterial || Preview.Shape != EMobaAbilityPreviewType::Circle
-		|| !FMath::IsFinite(Preview.Radius) || Preview.Radius <= 0.0f || Center.ContainsNaN())
+	const bool bLine=Preview.Shape==EMobaAbilityPreviewType::Line;
+	if (!DynamicRingMaterial || Preview.Shape == EMobaAbilityPreviewType::None
+		|| !FMath::IsFinite(Preview.Radius) || (!bLine && Preview.Radius <= 0.0f) || Center.ContainsNaN())
 	{
 		HidePreview();
 		return;
@@ -47,9 +48,10 @@ void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, cons
 		return;
 	}
 
-	SetActorLocationAndRotation(Ground.ImpactPoint + FVector(0.0, 0.0, GroundOffset), FRotator(-90.0, 0.0, 0.0));
+	SetActorLocationAndRotation(Ground.ImpactPoint + FVector(0.0, 0.0, GroundOffset), FRotator(-90.0, Direction.Rotation().Yaw, 0.0));
 	const double HalfExtent = Preview.Radius / FMath::Max(OuterRadiusFraction, 0.01f);
-	const FVector Size(DecalDepth, HalfExtent, HalfExtent);
+	const float DiameterFraction=FMath::Max(2.f*OuterRadiusFraction,.02f);
+	const FVector Size(DecalDepth, bLine ? Preview.Width/DiameterFraction : HalfExtent, bLine ? Preview.CastRange/DiameterFraction : HalfExtent);
 	if (RangeDecal->DecalSize != Size)
 	{
 		RangeDecal->DecalSize = Size;

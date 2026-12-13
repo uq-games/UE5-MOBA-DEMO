@@ -17,6 +17,29 @@
 #include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
 #include "Economy/MobaInventoryComponent.h"
+#include "Framework/MobaGameMode.h"
+#include "Framework/MobaGameState.h"
+
+void AMobaPlayerController::Server_SelectHero_Implementation(FName HeroId)
+{
+	auto* PS=GetPlayerState<AMobaPlayerState>();
+	const auto* GS=GetWorld()->GetGameState<AMobaGameState>();
+	if (HasAuthority() && PS && PS->GetOwner()==this && !PS->bHeroLockedIn && GS &&
+		GS->MatchResult.Phase==EMobaMatchPhase::HeroSelect && GS->Hero(HeroId))
+		PS->Choose(HeroId,false);
+}
+void AMobaPlayerController::Server_LockInHero_Implementation()
+{
+	auto* PS=GetPlayerState<AMobaPlayerState>();
+	const auto* GS=GetWorld()->GetGameState<AMobaGameState>();
+	auto* GM=GetWorld()->GetAuthGameMode<AMobaGameMode>();
+	if (HasAuthority() && GM && PS && PS->GetOwner()==this && !PS->bHeroLockedIn && GS &&
+		GS->MatchResult.Phase==EMobaMatchPhase::HeroSelect && GS->Hero(PS->SelectedHeroId))
+	{
+		PS->Choose(PS->SelectedHeroId,true);
+		GM->TryStartBattle();
+	}
+}
 
 AMobaPlayerController::AMobaPlayerController()
 {
@@ -291,7 +314,24 @@ void AMobaPlayerController::UpdateSkillPreview()
 	}
 
 	const FVector Direction = GetCombatAimDirection(*Hero);
-	const FVector Center = Hero->GetActorLocation() + Direction * Preview.ForwardOffset;
+	FVector Center = Hero->GetActorLocation() + Direction * Preview.ForwardOffset;
+	if (Preview.Shape==EMobaAbilityPreviewType::Line)
+		Center=Hero->GetActorLocation()+Direction*(Preview.CastRange*.5f);
+	if (Preview.Shape==EMobaAbilityPreviewType::TargetLocationCircle || Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
+	{
+		FHitResult Hit;
+		if (!TraceCombatCursor(*Hero,Hit)) { SkillIndicator->HidePreview(); return; }
+		if (Preview.Shape==EMobaAbilityPreviewType::SingleTarget)
+		{
+			if (!IMobaCombatUnitInterface::CanAttack(Hero,Hit.GetActor())) { SkillIndicator->HidePreview(); return; }
+			Center=Hit.GetActor()->GetActorLocation();
+			Preview.Radius=CastChecked<IMobaCombatUnitInterface>(Hit.GetActor())->GetCombatRadius()+20.f;
+		}
+		else
+		{
+			Center=Hero->GetActorLocation()+(Hit.ImpactPoint-Hero->GetActorLocation()).GetClampedToMaxSize2D(Preview.CastRange);
+		}
+	}
 	float Remaining, Duration;
 	const bool bOnCooldown = ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
 	const bool bReady = ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);

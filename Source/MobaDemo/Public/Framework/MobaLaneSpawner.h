@@ -29,6 +29,7 @@ class MOBADEMO_API AMobaLaneSpawner : public AActor
 	GENERATED_BODY()
   public:
 	AMobaLaneSpawner();
+	void StartSpawning();
 	void StopSpawning();
 
   protected:

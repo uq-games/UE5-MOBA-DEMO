@@ -8,5 +8,6 @@ public class MobaDemoEditorTarget : TargetRules
         DefaultBuildSettings = BuildSettingsVersion.Latest;
         IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
         ExtraModuleNames.Add("MobaDemo");
+        ExtraModuleNames.Add("MobaTools");
     }
 }
