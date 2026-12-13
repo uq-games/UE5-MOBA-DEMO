@@ -98,9 +98,13 @@ void AMobaMinionCharacter::UpdateAnimation()
 		return;
 	UAnimSequence *Clip =
 		bDead ? DeathAnimation.Get() : (GetVelocity().SizeSquared2D() > 100.f ? RunAnimation.Get() : IdleAnimation.Get());
+	const bool Waiting = !bDead && ActivatingAnimation && OwnedASC &&
+	                     OwnedASC->HasMatchingGameplayTag(MobaTags::State_Summon_Activating);
+	if (Waiting)
+		Clip = ActivatingAnimation;
 	auto *Current = GetMesh()->GetSingleNodeInstance();
 	if (Clip && (!Current || Current->GetCurrentAsset() != Clip))
-		GetMesh()->PlayAnimation(Clip, !bDead);
+		GetMesh()->PlayAnimation(Clip, !bDead && !Waiting);
 }
 void AMobaMinionCharacter::HandleDeath(AActor *Killer)
 {

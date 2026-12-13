@@ -28,6 +28,7 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 	}
 	const auto* Ability = Cast<UMobaGameplayAbility>(Parameters.EffectContext.GetAbility());
 	const bool Critical = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Crit);
+	const bool Magic = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Magic);
 	auto* Sound = Ability ? (Critical ? Ability->CritSound : Ability->ImpactSound).LoadSynchronous() : nullptr;
 	if (!Sound)
 		Sound = HitSound.LoadSynchronous();
@@ -42,7 +43,7 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		        DamageNumberClass, Target->GetActorLocation() + DamageNumberOffset, FRotator::ZeroRotator, Spawn))
 		{
 			Number->ShowDamage(Parameters.RawMagnitude,
-			                   Critical ? EMobaNumberStyle::Critical : EMobaNumberStyle::Damage);
+			                   Critical ? EMobaNumberStyle::Critical : Magic ? EMobaNumberStyle::Magic : EMobaNumberStyle::Damage);
 			bPlayedHit = true;
 		}
 	}

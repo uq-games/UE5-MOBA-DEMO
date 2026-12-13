@@ -30,6 +30,7 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 		return MotionDuration > 0;
 	}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	UPROPERTY(EditDefaultsOnly, Category = "Animation") TObjectPtr<UAnimMontage> RecallMontage;
 	void Stage(UAnimMontage* Clip);
 	UPROPERTY(Replicated, Transient) int32 ComboIndex = 0;
 

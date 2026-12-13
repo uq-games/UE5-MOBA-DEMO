@@ -8,7 +8,8 @@ enum class EMobaNumberStyle : uint8
 	Damage,
 	Critical,
 	Healing,
-	Gold
+	Gold,
+	Magic
 };
 class UMobaDamageNumberWidget;
 class UWidgetComponent;

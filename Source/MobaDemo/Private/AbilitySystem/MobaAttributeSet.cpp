@@ -191,6 +191,8 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			Cue.RawMagnitude = HealthDamage;
 			if (Data.EffectSpec.GetDynamicAssetTags().HasTagExact(MobaTags::Data_Damage_Crit))
 				Cue.AggregatedSourceTags.AddTag(MobaTags::Data_Damage_Crit);
+			if (Data.EffectSpec.GetDynamicAssetTags().HasTagExact(MobaTags::Data_Damage_Magic))
+				Cue.AggregatedSourceTags.AddTag(MobaTags::Data_Damage_Magic);
 			if (IsValid(Victim))
 			{
 				Cue.Location = Victim->GetActorLocation();

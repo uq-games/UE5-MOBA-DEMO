@@ -497,8 +497,7 @@ void UMobaGA_Recall::ActivateAbility(FGameplayAbilitySpecHandle H, const FGamepl
 			if (!SetState(RecallEffect))
 				break;
 			Home = It->GetActorLocation();
-			if (Hero->IsA<AMobaLiuErCharacter>())
-				Hero->Stage(RecallClip);
+			Hero->Stage(Hero->RecallMontage ? Hero->RecallMontage.Get() : RecallClip.Get());
 			Hero->GetCharacterMovement()->StopMovementImmediately();
 			Hero->GetWorldTimerManager().SetTimer(Timer, this, &UMobaGA_Recall::ReturnHome, 4.f, false);
 			return;
@@ -561,7 +560,7 @@ void UMobaGA_Recall::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbi
 	if (State.IsValid() && Info->AbilitySystemComponent.IsValid())
 		Info->AbilitySystemComponent->RemoveActiveGameplayEffect(State);
 	if (State.IsValid())
-		if (auto* Hero = Cast<AMobaLiuErCharacter>(Info->AvatarActor.Get()))
+		if (auto* Hero = Cast<AMobaHeroCharacter>(Info->AvatarActor.Get()))
 			Hero->Stage(nullptr);
 	State.Invalidate();
 	if (!Route.IsEmpty())

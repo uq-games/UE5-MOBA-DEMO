@@ -43,6 +43,8 @@ class MOBADEMO_API AMobaMinionCharacter : public AMobaCharacterBase
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
 	TObjectPtr<UAnimSequence> IdleAnimation;
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
+	TObjectPtr<UAnimSequence> ActivatingAnimation;
+	UPROPERTY(EditDefaultsOnly, Category = "Animation")
 	TObjectPtr<UAnimSequence> RunAnimation;
 	UPROPERTY(EditDefaultsOnly, Category = "Animation")
 	TObjectPtr<UAnimSequence> AttackAnimation;

@@ -110,6 +110,8 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 	float LateralTarget = 92.f;
 	float LateralSpeed = 520.f;
 	FTimerHandle PulseTimer;
+	double LastShotTime = -1.;
+	FRotator RestRotation = FRotator::ZeroRotator;
 };
 
 UCLASS()

@@ -16,6 +16,7 @@ void AMobaMiladyDroneActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 }
 void AMobaMiladyDroneActor::OnRep_Scan()
 {
+	LastShotTime = GetWorld()->GetTimeSeconds();
 	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5));
 }
 
@@ -32,7 +33,8 @@ AMobaMiladyDroneActor::AMobaMiladyDroneActor()
 	Model = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Model"));
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetCanEverAffectNavigation(false);
-	SetRootComponent(Model);
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("FlightRoot")));
+	Model->SetupAttachment(RootComponent);
 	ASC = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("DroneASC"));
 	ASC->SetIsReplicated(true);
 	ASC->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
@@ -46,7 +48,7 @@ void AMobaMiladyDroneActor::BeginPlay()
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
 	Model->SetWorldScale3D(FVector(1.45));
-	SetActorTickEnabled(HasAuthority());
+	RestRotation = Model->GetRelativeRotation();
 	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), true);
 }
 void AMobaMiladyDroneActor::Launch(float Range, bool bChild, float Power)
@@ -65,6 +67,13 @@ void AMobaMiladyDroneActor::Launch(float Range, bool bChild, float Power)
 void AMobaMiladyDroneActor::Tick(float Delta)
 {
 	Super::Tick(Delta);
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		const double Shot = FMath::Clamp((Now - LastShotTime) / .18, 0., 1.);
+		Model->SetRelativeLocationAndRotation(FVector(0, 0, 6 * FMath::Sin(Now * 11)),
+		    RestRotation + FRotator(-8 * FMath::Sin(PI * Shot), 0, 0));
+	}
 	if (!HasAuthority())
 		return;
 	auto* Hero = Cast<AMobaMilady>(GetOwner());
