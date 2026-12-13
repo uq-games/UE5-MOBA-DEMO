@@ -10,6 +10,8 @@
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "EngineUtils.h"
 
 AMobaTurretActor::AMobaTurretActor()
 {
@@ -26,15 +28,44 @@ void AMobaTurretActor::BeginPlay()
 	Super::BeginPlay();
 	if (!HasAuthority())
 		return;
+	SampleHealth();
+	GetWorldTimerManager().SetTimer(Sampling, this, &AMobaTurretActor::SampleHealth, .5f, true);
 	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaTurretActor::OnDamage);
 	GetWorldTimerManager().SetTimer(ScanTimer, this, &AMobaTurretActor::Scan, 0.2f, true);
+}
+void AMobaTurretActor::SampleHealth()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	History.RemoveAll([Now](const auto &S) { return Now - S.Timestamp > 7.; });
+	History.Add(FMobaTurretSnapshot{Now, Attributes->GetHealth(), IsUnitDead()});
+}
+bool AMobaTurretActor::RewindTower()
+{
+	if (!HasAuthority() || History.IsEmpty())
+		return false;
+	const double Cutoff = GetWorld()->GetTimeSeconds() - 5.;
+	const auto *Old = &History[0];
+	for (const auto &Sample : History)
+		if (Sample.Timestamp <= Cutoff)
+			Old = &Sample;
+	if (Old->bDestroyed || Old->Health <= Attributes->GetHealth() || !RestoreTower(Old->Health))
+		return false;
+	SetTarget(nullptr);
+	if (!GetWorldTimerManager().IsTimerActive(ScanTimer))
+		GetWorldTimerManager().SetTimer(ScanTimer, this, &AMobaTurretActor::Scan, .2f, true);
+	for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
+		if (It->GetMobaTeamTag_Implementation() == TeamTag)
+			It->RefreshProtectionState();
+	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Hainuo_TurretRewind);
+	return true;
 }
 void AMobaTurretActor::EndPlay(const EEndPlayReason::Type Reason)
 {
 	GetWorldTimerManager().ClearTimer(ScanTimer);
 	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.RemoveAll(this);
+	GetWorldTimerManager().ClearTimer(Sampling);
 	Super::EndPlay(Reason);
 }
 void AMobaTurretActor::StopAttacking()

@@ -17,6 +17,12 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(EditDefaultsOnly) float Radius = 110;
 	UPROPERTY(EditDefaultsOnly) bool bDoubleRing = true;
 	UPROPERTY(EditDefaultsOnly) float CountdownSeconds = 0;
+	UPROPERTY(EditDefaultsOnly)
+	float LiftHeight = 0;
+	TWeakObjectPtr<class USkeletalMeshComponent> Lifted;
+	FVector OriginalLocation = FVector::ZeroVector;
+	void RestoreMesh();
+	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Phantoms;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
 	double RingStart = 0;
@@ -60,7 +66,8 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 	virtual void HandleDeath(AActor *Killer) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
-	void ChangeForm(bool bClose);
+	void ChangeForm(bool bClose, bool bDash = false, TSubclassOf<UGameplayEffect> Reduced = nullptr,
+	                TSubclassOf<UGameplayEffect> Full = nullptr);
 	void Record();
 	bool Rewind();
 	bool CanRecall() const;
@@ -71,17 +78,11 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> Ranged;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> Melee;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<AMobaHainuoAnchor> AnchorClass;
-	UPROPERTY(EditDefaultsOnly, meta = (ToolTip = "Reserved for a future turret respawn policy. Currently disabled.",
-										EditCondition = "false"))
-	bool bEnableTurretRecall = false;
 
   private:
 	void ClearAnchor();
-	void ExpireShield();
-	UFUNCTION() void Absorbed(AActor *Victim, AActor *Attacker, float Amount);
-	FTimerHandle RecordTimer, ShieldTimer;
+	FTimerHandle RecordTimer;
 	FActiveGameplayEffectHandle Form;
-	float ShieldLeft = 0;
 };
 
 UCLASS()
@@ -89,6 +90,21 @@ class MOBADEMO_API AMobaHainuoBolt : public AMobaProjectileBase
 {
 	GENERATED_BODY()
   protected:
+	virtual float ImpactDamage(AActor &Target, float Raw) override;
+
+  public:
+	struct FVolley
+	{
+		TMap<TWeakObjectPtr<AActor>, int32> Hits;
+		int32 Credits = 0;
+	};
+	TSharedPtr<FVolley> Volley;
+	float BonusMagic = 0;
+	void SetVolley(TSharedPtr<FVolley> Context)
+	{
+		Volley = Context;
+		SetMagic();
+	}
 	virtual void OnServerHit(AActor &Target, float Damage) override;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> MarkEffect;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<AMobaProjectileBase> Echo;
@@ -119,5 +135,18 @@ class MOBADEMO_API UMobaGA_Hainuo : public UMobaHeroSkill
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UAnimMontage> Sweep;
 
   private:
+	virtual bool BeginSequence(AActor *Source) override;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> Slow;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> HalfHaste;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<AMobaHainuoBolt> ExtraShot;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> HalfMelee;
+	UPROPERTY(EditDefaultsOnly)
+	TSubclassOf<UGameplayEffect> FullMelee;
+	FTimerHandle Pulse;
+	void ResolveDomain();
 	FActiveGameplayEffectHandle Protection;
 };

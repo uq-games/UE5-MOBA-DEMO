@@ -1,4 +1,7 @@
 #include "Hero/MobaHainuo.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "Structure/MobaTurretActor.h"
+#include "EngineUtils.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -34,11 +37,41 @@ AMobaGCN_Sigil::AMobaGCN_Sigil(const FObjectInitializer &Init) : Super(Init)
 		Ring->SetVisibility(false);
 	}
 }
-bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayCueParameters &)
+bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayCueParameters &Params)
 {
 	if (!IsValid(Target) || !RingMaterial || GetNetMode() == NM_DedicatedServer)
 		return false;
+	if (LiftHeight > 0 && !Lifted.IsValid())
+		if (auto *Hero = Cast<ACharacter>(Target))
+		{
+			Lifted = Hero->GetMesh();
+			OriginalLocation = Lifted->GetRelativeLocation();
+			Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
+		}
 	AttachToActor(Target, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	if (Params.MatchedTagName == GameplayCue_LiuEr_UltClones && Phantoms.IsEmpty())
+	{
+		if (auto *Hero = Cast<ACharacter>(Target))
+		{
+			auto *Leader = Hero->GetMesh();
+			for (int32 I = 0; I < 4; ++I)
+			{
+				auto *Phantom = NewObject<USkeletalMeshComponent>(this);
+				Phantom->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Phantom->SetCanEverAffectNavigation(false);
+				Phantom->SetCastShadow(false);
+				Phantom->SetSkeletalMeshAsset(Leader->GetSkeletalMeshAsset());
+				Phantom->SetupAttachment(RootComponent);
+				const FRotator Angle(0, I * 90.f + 45.f, 0);
+				Phantom->SetRelativeLocation(Leader->GetRelativeLocation() + Angle.Vector() * 175);
+				Phantom->SetRelativeRotation(Angle + Leader->GetRelativeRotation());
+				Phantom->SetRelativeScale3D(Leader->GetRelativeScale3D() * .8f);
+				Phantom->RegisterComponent();
+				Phantom->SetLeaderPoseComponent(Leader);
+				Phantoms.Add(Phantom);
+			}
+		}
+	}
 	Inner->SetRelativeScale3D(FVector::OneVector);
 	if (CountdownSeconds > 0)
 	{
@@ -66,13 +99,25 @@ void AMobaGCN_Sigil::ShrinkRing()
 	if (Fraction <= .05f)
 		GetWorldTimerManager().ClearTimer(RingTimer);
 }
+void AMobaGCN_Sigil::RestoreMesh()
+{
+	if (Lifted.IsValid())
+		Lifted->SetRelativeLocation(OriginalLocation);
+	Lifted.Reset();
+	for (auto &Phantom : Phantoms)
+		if (Phantom.IsValid())
+			Phantom->DestroyComponent();
+	Phantoms.Reset();
+}
 void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
 {
+	RestoreMesh();
 	GetWorldTimerManager().ClearTimer(RingTimer);
 	Super::EndPlay(Reason);
 }
 bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *, const FGameplayCueParameters &)
 {
+	RestoreMesh();
 	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetVisibility(false);
 	OuterRing->SetVisibility(false);
@@ -132,46 +177,30 @@ void AMobaHainuo::PossessedBy(AController *NewController)
 	Super::PossessedBy(NewController);
 	ChangeForm(false);
 	Record();
-	GetWorldTimerManager().SetTimer(RecordTimer, this, &AMobaHainuo::Record, 5.f, true);
+	GetWorldTimerManager().SetTimer(RecordTimer, this, &AMobaHainuo::Record, .5f, true);
 }
-void AMobaHainuo::ChangeForm(bool bClose)
+void AMobaHainuo::ChangeForm(bool bClose, bool bDash, TSubclassOf<UGameplayEffect> Reduced,
+                             TSubclassOf<UGameplayEffect> Full)
 {
 	auto *ASC = GetAbilitySystemComponent();
-	auto *Attr = GetAttributeSet();
-	const auto *GE = (bClose ? Melee : Ranged).GetDefaultObject();
-	if (!HasAuthority() || !ASC || !Attr || !GE ||
-		ASC->HasMatchingGameplayTag(bClose ? State_Form_Melee : State_Form_Ranged))
+	auto *Stats = GetAttributeSet();
+	if (!HasAuthority() || !ASC || !Stats)
 		return;
-	float Fraction = Attr->GetHealth() / FMath::Max(1.f, Attr->GetMaxHealth());
+	const bool Same = ASC->HasMatchingGameplayTag(bClose ? State_Form_Melee : State_Form_Ranged);
+	if (Same && !bDash)
+		return;
+	const auto *Effect = (bClose ? (Same ? Reduced : (Full ? Full : Melee)) : Ranged).GetDefaultObject();
+	if (!Effect)
+		return;
+	const float Before = Stats->GetHealth();
 	if (Form.IsValid())
 		ASC->RemoveActiveGameplayEffect(Form);
-	Form = ASC->ApplyGameplayEffectToSelf(GE, 1, ASC->MakeEffectContext());
-	Attr->SetHealth(Attr->GetMaxHealth() * Fraction);
-	if (bClose && Form.IsValid())
-	{
-		ExpireShield();
-		ShieldLeft = 80;
-		Attr->SetShield(Attr->GetShield() + ShieldLeft);
-		Attr->OnShieldAbsorbedDamage.AddUniqueDynamic(this, &AMobaHainuo::Absorbed);
-		GetWorldTimerManager().SetTimer(ShieldTimer, this, &AMobaHainuo::ExpireShield, 2.f, false);
-	}
+	const float Base = Stats->GetMaxHealth();
+	Form = ASC->ApplyGameplayEffectToSelf(Effect, 1, ASC->MakeEffectContext());
+	if (Before > 0)
+		Stats->SetHealth(
+		    FMath::Clamp(Before + FMath::Max(0.f, Stats->GetMaxHealth() - Base), 1.f, Stats->GetMaxHealth()));
 	ForceNetUpdate();
-}
-void AMobaHainuo::Absorbed(AActor *Victim, AActor *, float Amount)
-{
-	if (Victim == this)
-		ShieldLeft = FMath::Max(0.f, ShieldLeft - Amount);
-}
-void AMobaHainuo::ExpireShield()
-{
-	GetWorldTimerManager().ClearTimer(ShieldTimer);
-	if (auto *Attr = GetAttributeSet())
-	{
-		Attr->OnShieldAbsorbedDamage.RemoveDynamic(this, &AMobaHainuo::Absorbed);
-		if (ShieldLeft > 0)
-			Attr->SetShield(FMath::Max(0.f, Attr->GetShield() - ShieldLeft));
-	}
-	ShieldLeft = 0;
 }
 void AMobaHainuo::ClearAnchor()
 {
@@ -184,7 +213,7 @@ void AMobaHainuo::HandleDeath(AActor *Killer)
 	if (HasAuthority())
 	{
 		ClearAnchor();
-		ExpireShield();
+
 		ChangeForm(false);
 	}
 	Super::HandleDeath(Killer);
@@ -195,7 +224,7 @@ void AMobaHainuo::EndPlay(const EEndPlayReason::Type Reason)
 	if (HasAuthority())
 	{
 		ClearAnchor();
-		ExpireShield();
+
 		if (auto *ASC = GetAbilitySystemComponent(); ASC && Form.IsValid())
 			ASC->RemoveActiveGameplayEffect(Form);
 	}
@@ -203,7 +232,7 @@ void AMobaHainuo::EndPlay(const EEndPlayReason::Type Reason)
 }
 bool AMobaHainuo::CanRecall() const
 {
-	return IsValid(Anchor) && (!HasAuthority() || GetWorld()->GetTimeSeconds() - Anchor->RecordedTimestamp <= 8.);
+	return IsValid(Anchor);
 }
 void AMobaHainuo::Record()
 {
@@ -211,7 +240,16 @@ void AMobaHainuo::Record()
 	if (!HasAuthority() || !ASC || !AnchorClass || !GetAttributeSet() || !IsTargetableForCombat() ||
 		!ASC->HasMatchingGameplayTag(State_Form_Ranged) || GetCharacterMovement()->IsFalling())
 		return;
-	ClearAnchor();
+	if (ASC->HasMatchingGameplayTag(State_Ability_HainuoDomain))
+		return;
+	if (IsValid(Anchor))
+	{
+		Anchor->RecordedLocation = GetActorLocation();
+		Anchor->SetActorLocation(GetActorLocation());
+		Anchor->RecordedTimestamp = GetWorld()->GetTimeSeconds();
+		Anchor->ForceNetUpdate();
+		return;
+	}
 	const FTransform Spot(FRotator::ZeroRotator, GetActorLocation());
 	Anchor = GetWorld()->SpawnActorDeferred<AMobaHainuoAnchor>(AnchorClass, Spot, this, this,
 															   ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -222,7 +260,7 @@ void AMobaHainuo::Record()
 	Anchor->RecordedHealth = GetAttributeSet()->GetHealth();
 	Anchor->RecordedTimestamp = GetWorld()->GetTimeSeconds();
 	Anchor->FinishSpawning(Spot);
-	Anchor->SetLifeSpan(8.f);
+	Anchor->SetReplicateMovement(true);
 	ForceNetUpdate();
 }
 bool AMobaHainuo::Rewind()
@@ -238,8 +276,7 @@ bool AMobaHainuo::Rewind()
 	GetCharacterMovement()->StopMovementImmediately();
 	if (!TeleportTo(Floor.Location + FVector(0, 0, Half + 2), GetActorRotation(), false, false))
 		return false;
-	auto *Stats = GetAttributeSet();
-	Stats->SetHealth(FMath::Clamp(FMath::Max(Stats->GetHealth(), Anchor->RecordedHealth), 1.f, Stats->GetMaxHealth()));
+	ChangeForm(false);
 	ClearAnchor();
 	ForceNetUpdate();
 	return true;
@@ -257,31 +294,42 @@ static void MarkFate(AActor *Source, AActor *Target, TSubclassOf<UGameplayEffect
 	if (Spec.IsValid())
 		From->ApplyGameplayEffectSpecToTarget(*Spec.Data, To);
 }
+float AMobaHainuoBolt::ImpactDamage(AActor &Target, float Raw)
+{
+	if (!Volley)
+		return Raw;
+	int32 &Count = Volley->Hits.FindOrAdd(&Target);
+	if (Count++ > 0)
+		return Raw * .3f;
+	auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
+	if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo) && Volley->Credits < 5)
+		if (auto *From = Cast<UMobaAbilitySystemComponent>(
+		        UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner())))
+		{
+			++Volley->Credits;
+			From->ModifyCooldownByTag(Cooldown_Skill_Q, -.2f);
+		}
+	return Raw;
+}
 void AMobaHainuoBolt::OnServerHit(AActor &Target, float Damage)
 {
-	auto *Source = GetOwner();
-	MarkFate(Source, &Target, MarkEffect);
-	if (!Echo || !Source || !HasAuthority())
-		return;
-	TArray<FOverlapResult> Hits;
-	GetWorld()->OverlapMultiByObjectType(Hits, Target.GetActorLocation(), FQuat::Identity,
-										 FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(900),
-										 FCollisionQueryParams(SCENE_QUERY_STAT(HainuoEcho), false, &Target));
-	TSet<AActor *> Seen;
-	for (const auto &Hit : Hits)
+	if (Volley)
 	{
-		auto *Other = Hit.GetActor();
-		if (!IMobaCombatUnitInterface::CanAttack(Source, Other) || Seen.Contains(Other) ||
-			!UMobaVisionSubsystem::CanSee(Source, Other))
-			continue;
-		Seen.Add(Other);
-		auto *ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Other);
-		if (!ASC || !ASC->HasMatchingGameplayTag(State_Mark_Hainuo))
-			continue;
-		const FVector Start = Target.GetActorLocation() + FVector(0, 0, 175);
-		Launch(*Source, Echo, Start, (Other->GetActorLocation() - Start).GetSafeNormal(), Other, EchoDamage,
-			   .6f * Damage);
+		MarkFate(GetOwner(), &Target, MarkEffect);
+		return;
 	}
+	if (BonusMagic <= 0 || !EchoDamage || !IMobaCombatUnitInterface::CanAttack(GetOwner(), &Target))
+		return;
+	auto *From = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(GetOwner());
+	auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
+	if (!From || !To)
+		return;
+	auto Spec = From->MakeOutgoingSpec(EchoDamage, 1, From->MakeEffectContext());
+	if (!Spec.IsValid())
+		return;
+	Spec.Data->AddDynamicAssetTag(Data_Damage_Magic);
+	Spec.Data->SetSetByCallerMagnitude(Data_Damage, BonusMagic);
+	From->ApplyGameplayEffectSpecToTarget(*Spec.Data, To);
 }
 float UMobaGA_Hainuo::GetCastRangeFor(const UAbilitySystemComponent &ASC) const
 {
@@ -310,89 +358,153 @@ bool UMobaGA_Hainuo::CanActivateAbility(const FGameplayAbilitySpecHandle Handle,
 }
 UAnimMontage *UMobaGA_Hainuo::PrepareAttack(AActor *Source)
 {
-	if (HasAuthority(&CurrentActivationInfo))
-	{
-		if (StartupInputTag == Ability_Skill_E)
-		{
-			auto *Hero = CastChecked<AMobaHainuo>(Source);
-			if (Hero->CanRecall())
-			{
-				Hero->Anchor->SetLifeSpan(2);
-
-				Protection = Status(Source, Recall);
-			}
-		}
-		else if (StartupInputTag == Ability_Skill_W || StartupInputTag == Ability_Skill_Q)
-			CastChecked<AMobaHainuo>(Source)->Record();
-	}
-	if (Sweep && GetAbilitySystemComponentFromActorInfo()->HasMatchingGameplayTag(State_Form_Melee))
-		return Sweep;
-	return AttackMontage;
+	if (HasAuthority(&CurrentActivationInfo) && StartupInputTag == Ability_Skill_W)
+		CastChecked<AMobaHainuo>(Source)->Record();
+	return Sweep && GetAbilitySystemComponentFromActorInfo()->HasMatchingGameplayTag(State_Form_Melee)
+	           ? Sweep.Get()
+	           : AttackMontage.Get();
 }
-void UMobaGA_Hainuo::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *Info,
-								const FGameplayAbilityActivationInfo Activation, bool bReplicate, bool bCancelled)
+bool UMobaGA_Hainuo::BeginSequence(AActor *Source)
 {
+	if (StartupInputTag != Ability_Skill_E)
+		return false;
+	Protection = Status(Source, Recall);
+	UMobaRecoveryEffect::Restore(GetAbilitySystemComponentFromActorInfo(), UMobaRecoveryEffect::StaticClass(),
+	                             120 + 40 * (Rank() - 1), 0);
+	Source->GetWorldTimerManager().SetTimer(Pulse, this, &UMobaGA_Hainuo::ResolveDomain, 1.5f, false);
+	return true;
+}
+void UMobaGA_Hainuo::ResolveDomain()
+{
+	auto *Hero = Cast<AMobaHainuo>(GetAvatarActorFromActorInfo());
+	if (!IsActive())
+		return;
+	if (IsValid(Hero) && !Hero->IsDead() && Hero->HasAuthority())
+	{
+		const FVector Origin = Hero->GetActorLocation();
+		Impact(GameplayCue_Hainuo_Shock, Origin, 420);
+		int32 Marked = 0;
+		for (auto *Target : FindActorsInAimSphere(0, 420))
+		{
+			if (!CanHit(Hero, Target))
+				continue;
+			auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+			if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo))
+				++Marked;
+			if (ApplyTaggedDamage(Target, CalculateSkillDamage() + 60 * (Rank() - 1), false, false, true))
+				MarkFate(Hero, Target, MarkEffect);
+		}
+		CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent())
+		    ->ModifyCooldownByTag(Cooldown_Skill_Q, -.2f * FMath::Min(5, Marked));
+		Hero->Rewind();
+		for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
+			if (It->GetMobaTeamTag_Implementation() == Hero->GetTeamTag() &&
+			    FVector::Dist2D(It->GetActorLocation(), Origin) <= 420)
+				It->RewindTower();
+	}
+	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);
+}
+void UMobaGA_Hainuo::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+                                FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
+{
+	if (GetWorld())
+		GetWorld()->GetTimerManager().ClearTimer(Pulse);
 	if (Protection.IsValid() && Info && Info->AbilitySystemComponent.IsValid())
 		Info->AbilitySystemComponent->RemoveActiveGameplayEffect(Protection);
 	Protection.Invalidate();
-	Super::EndAbility(Handle, Info, Activation, bReplicate, bCancelled);
+	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
 }
 void UMobaGA_Hainuo::ResolveHit_Implementation(AActor *Source)
 {
 	auto *Hero = CastChecked<AMobaHainuo>(Source);
-	auto *ASC = Hero->GetAbilitySystemComponent();
+	auto *ASC = CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	bool Melee = ASC->HasMatchingGameplayTag(State_Form_Melee);
 	if (StartupInputTag == Ability_Skill_W)
 	{
+		Hero->Record();
 		SafeDash(*Hero, 450);
-		bool bClose = false;
+		bool Close = false;
 		for (auto *Enemy : FindActorsInAimSphere(0, 550))
-			if (Enemy->IsA<AMobaHeroCharacter>() && CanHit(Hero, Enemy) &&
-				FVector::Dist2D(Hero->GetActorLocation(), Enemy->GetActorLocation()) <= 550)
+			if (Enemy->IsA<AMobaHeroCharacter>() && CanHit(Hero, Enemy) && UMobaVisionSubsystem::CanSee(Hero, Enemy) &&
+			    FVector::Dist2D(Hero->GetActorLocation(), Enemy->GetActorLocation()) <= 550)
 			{
-				bClose = true;
+				Close = true;
 				break;
 			}
-		Hero->ChangeForm(bClose);
-		if (!bClose)
+		Hero->ChangeForm(Close, true, HalfMelee, FullMelee);
+		if (!Close)
 		{
-			Status(Hero, Haste);
+			Consume(*ASC, State_Buff_HainuoHaste);
+			Status(Hero, Melee ? Haste : HalfHaste);
 			Hero->Record();
 		}
 		return;
 	}
 	if (StartupInputTag == Ability_Skill_E)
-	{
-		if (!Protection.IsValid() || !Hero->Rewind())
-			return;
-		ASC->RemoveActiveGameplayEffect(Protection);
-		Protection.Invalidate();
-		Impact(GameplayCue_Hainuo_Shock, Hero->GetActorLocation(), 380);
-		for (auto *Enemy : FindActorsInAimSphere(0, 380))
-			if (CanHit(Hero, Enemy))
-				ApplyDamageToTarget(Enemy, CalculateSkillDamage());
 		return;
-	}
-	const bool bBasic = StartupInputTag == Ability_Attack_Basic;
-	if (ASC->HasMatchingGameplayTag(State_Form_Melee))
+	const bool Basic = StartupInputTag == Ability_Attack_Basic;
+	auto *Stats = Hero->GetAttributeSet();
+	const float AP = Stats->GetAbilityPower();
+	if (Melee)
 	{
-		int32 Healing = 0;
-		for (auto *Enemy : FindActorsInAimSphere(0, bBasic ? 260 : 300))
+		int32 Marked = 0;
+		for (auto *Enemy : FindActorsInAimSphere(0, Basic ? 260 : 300))
 		{
-			if (!CanHit(Hero, Enemy) || (bBasic && !UMobaVisionSubsystem::CanSee(Hero, Enemy)))
+			if (!CanHit(Hero, Enemy))
 				continue;
-			if (!ApplyDamageToTarget(Enemy, CalculateSkillDamage()))
+			if (Basic)
+			{
+				if (UMobaVisionSubsystem::CanSee(Hero, Enemy) &&
+				    ApplyBasicAttackDamage(Enemy, Stats->GetAttackDamage()) && CanHit(Hero, Enemy))
+					ApplyTaggedDamage(Enemy, 28 + .45f * AP, false, false, true);
+				continue;
+			}
+			auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
+			if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo))
+				++Marked;
+			if (!ApplyTaggedDamage(Enemy, CalculateSkillDamage() + 20 * (Rank() - 1), false, false, true))
 				continue;
 			MarkFate(Hero, Enemy, MarkEffect);
-			if (!bBasic && Enemy->IsA<APawn>())
-				Healing += Enemy->IsA<AMobaHeroCharacter>() ? 80 : 40;
+			if (CanApplyCrowdControl(Enemy))
+			{
+				Consume(*To, State_Debuff_HainuoSlow);
+				Status(Enemy, Slow);
+			}
 		}
-		if (Healing)
-			UMobaRecoveryEffect::Restore(ASC, UMobaRecoveryEffect::StaticClass(), FMath::Min(Healing, 200), 0);
+		if (Marked)
+		{
+			const float Mult =
+			    1 + FMath::Clamp(1 - Stats->GetHealth() / FMath::Max(1.f, Stats->GetMaxHealth()), 0.f, 1.f);
+			UMobaRecoveryEffect::Restore(ASC, UMobaRecoveryEffect::StaticClass(),
+			                             (45 + .2f * AP) * Mult * FMath::Min(3, Marked), 0);
+			ASC->ModifyCooldownByTag(Cooldown_Skill_Q, -.2f * FMath::Min(5, Marked));
+		}
 		return;
 	}
-	auto *Target = bBasic ? PickTarget(Hero, GetCastRangeFor(*ASC)) : nullptr;
-	if (bBasic && !Target)
+	const auto Origin = Hero->GetActorLocation();
+	if (Basic)
+	{
+		if (auto *Target = PickTarget(Hero, GetCastRangeFor(*ASC)))
+			if (auto *Bolt = Cast<AMobaHainuoBolt>(AMobaProjectileBase::Launch(
+			        *Hero, Shot, Origin, GetAttackDirection(), Target, DamageEffectClass, Stats->GetAttackDamage())))
+				Bolt->BonusMagic = 16 + .28f * AP;
 		return;
-	AMobaProjectileBase::Launch(*Hero, Shot, Hero->GetActorLocation(), GetAttackDirection(), Target, DamageEffectClass,
-								CalculateSkillDamage());
+	}
+	auto Context = MakeShared<AMobaHainuoBolt::FVolley>();
+	const float Raw = CalculateSkillDamage() + 20 * (Rank() - 1);
+	auto Fire = [&](TSubclassOf<AMobaProjectileBase> Class, AActor *Target, FVector From) {
+		if (auto *Bolt = Cast<AMobaHainuoBolt>(
+		        AMobaProjectileBase::Launch(*Hero, Class, From, GetAttackDirection(), Target, DamageEffectClass, Raw)))
+			Bolt->SetVolley(Context);
+	};
+	Fire(Shot, nullptr, Origin);
+	for (auto *Target : FindActorsInAimSphere(0, GetCastRange()))
+	{
+		if (!CanHit(Hero, Target) || !UMobaVisionSubsystem::CanSee(Hero, Target) ||
+		    FVector::DotProduct(Target->GetActorLocation() - Origin, GetAttackDirection()) <= 0)
+			continue;
+		auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+		if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo))
+			Fire(ExtraShot, Target, Origin + FVector(0, 0, 140));
+	}
 }

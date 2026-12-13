@@ -122,20 +122,37 @@ void AMobaStructureBase::HandleUnitDeath(AActor *Killer)
 	if (auto *Listener = Cast<IMobaUnitDeathListener>(GetWorld()->GetAuthGameMode()))
 		Listener->HandleUnitDied(*this, Killer);
 }
+bool AMobaStructureBase::RestoreTower(float Health)
+{
+	if (!HasAuthority() || UnitTypeTag != MobaTags::Unit_Structure_Tower || Health <= 0 ||
+	    ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+		return false;
+	Attributes->SetHealth(FMath::Min(Attributes->GetMaxHealth(), FMath::Max(Health, Attributes->GetHealth())));
+	if (bDestroyed)
+	{
+		bDestroyed = false;
+		ASC->RemoveLooseGameplayTag(MobaTags::State_Dead, 1, EGameplayTagReplicationState::TagOnly);
+		OnRep_Destroyed();
+	}
+	ForceNetUpdate();
+	return true;
+}
 void AMobaStructureBase::OnRep_Destroyed()
 {
-	Collision->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Collision->SetCollisionEnabled(bDestroyed ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	for (AActor *Visual : MapVisuals)
 	{
 		if (!IsValid(Visual))
 			continue;
-		Visual->SetActorEnableCollision(false);
-		Visual->SetActorHiddenInGame(true);
+		Visual->SetActorEnableCollision(!bDestroyed);
+		Visual->SetActorHiddenInGame(bDestroyed);
 	}
 	if (GetNetMode() == NM_DedicatedServer)
 		return;
-	HealthBar->SetVisibility(false);
-	StructureMesh->SetVisibility(false);
+	HealthBar->SetVisibility(!bDestroyed);
+	StructureMesh->SetVisibility(!bDestroyed);
+	if (!bDestroyed)
+		return;
 	if (DestructionSound) UGameplayStatics::PlaySoundAtLocation(this, DestructionSound, GetActorLocation());
 	if (DestructionBurst)
 		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), DestructionBurst, GetActorTransform());

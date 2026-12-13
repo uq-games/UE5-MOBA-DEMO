@@ -45,6 +45,7 @@ class MOBADEMO_API AMobaStructureBase : public AActor,
 	void RefreshProtectionState();
 
   protected:
+	bool RestoreTower(float Health);
 	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> DestructionSound;
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Structure")
