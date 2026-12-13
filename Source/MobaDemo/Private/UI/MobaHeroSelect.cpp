@@ -9,6 +9,9 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "MobaGameplayTags.h"
+#include "EngineUtils.h"
+#include "Character/MobaSummonCharacter.h"
+#include "AbilitySystem/MobaAbilityCharges.h"
 
 void UMobaHUDWidget::SelectIndex(int32 Index)
 {
@@ -99,36 +102,46 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition &Definition, const
 {
 	FGameplayTag State;
 	FString Label;
+	int32 Count = 0;
 	if (Definition.HeroId == "LiuEr")
 	{
+		Count = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetEnergyAttribute()));
+		Label = FString::Printf(TEXT("心能 %d/60  ·  范围 +%.1f%%"), Count, Count * 25.f / 60);
 		if (ASC.HasMatchingGameplayTag(MobaTags::State_Buff_LiuErEnhancedAttack))
 		{
 			State = MobaTags::State_Buff_LiuErEnhancedAttack;
-			Label = TEXT("心魔棍势  ·  强化普攻");
+			Label += TEXT("  ·  四连击");
 		}
-		if (ASC.HasMatchingGameplayTag(MobaTags::State_Buff_LiuErCounter))
-			Label += TEXT("    反击疾行");
 	}
 	if (Definition.HeroId == "Hainuo")
 	{
 		const bool bMelee = ASC.HasMatchingGameplayTag(MobaTags::State_Form_Melee);
 		State = bMelee ? MobaTags::State_Form_Melee : MobaTags::State_Form_Ranged;
 		Label = bMelee ? TEXT("近战  ·  环扫") : TEXT("远程  ·  追芒");
+		Count = bMelee ? 1 : 0;
 		auto *Hero = Cast<AMobaHainuo>(ASC.GetAvatarActor());
-		Label += ASC.HasMatchingGameplayTag(MobaTags::State_Combat_Untargetable) ? TEXT("    正在回溯")
-				 : Hero && Hero->CanRecall()									 ? TEXT("    锚点已记录")
-																				 : TEXT("    无锚点");
+		Label += ASC.HasMatchingGameplayTag(MobaTags::State_Ability_HainuoDomain) ? TEXT("    正在回溯")
+		         : Hero && Hero->CanRecall()                                      ? TEXT("    锚点已记录")
+		                                                                          : TEXT("    无锚点");
 	}
 	if (Definition.HeroId == "Milady")
 	{
 		State = MobaTags::State_Ability_MiladyQActive;
+		if (auto *Avatar = ASC.GetAvatarActor())
+		{
+			for (TActorIterator<AMobaSummonCharacter> It(Avatar->GetWorld()); It; ++It)
+				if (It->SummonerActor.Get() == Avatar && !It->IsDead())
+					++Count;
+			const auto *Stock = Avatar->FindComponentByClass<UMobaAbilityCharges>();
+			Label = FString::Printf(TEXT("仆从 %d/5  ·  W %d/3"), Count, Stock ? Stock->State.Current : 0);
+		}
 		if (ASC.HasMatchingGameplayTag(State))
-			Label = TEXT("空中支援  ·  再按 Q 分裂");
+			Label += TEXT("  ·  Q 分裂");
 	}
 	const int32 Shield = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetShieldAttribute()));
 	if (Shield > 0)
 		Label += FString::Printf(TEXT("    护盾 %d"), Shield);
 	if (auto *Text = Cast<UTextBlock>(GetWidgetFromName("PassiveLabel")))
 		Text->SetText(FText::FromString(Label));
-	OnHeroPassiveOrFormUpdated(Definition.HeroId, State, State.IsValid() ? ASC.GetTagCount(State) : 0);
+	OnHeroPassiveOrFormUpdated(Definition.HeroId, State, Count);
 }

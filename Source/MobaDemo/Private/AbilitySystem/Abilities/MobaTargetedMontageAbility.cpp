@@ -204,6 +204,12 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		Source->ForceNetUpdate();
 	}
 	UAnimMontage* Montage=PrepareAttack(Source);
+	if (bAuthority && BeginSequence(Source))
+	{
+		if (Montage && IsActive())
+			GetAbilitySystemComponentFromActorInfo()->PlayMontage(this, CurrentActivationInfo, Montage, 1.f);
+		return;
+	}
 	if (!Montage)
 	{
 		OnMontageCompleted();
@@ -261,7 +267,8 @@ void UMobaTargetedMontageAbility::ResolveHitOnce()
 	const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	const auto* Unit = Cast<IMobaCombatUnitInterface>(Source);
 	if (IsValid(Source) && Unit && !Unit->IsUnitDead() && IsValid(ASC) && ASC->GetAvatarActor() == Source &&
-	    !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))
+	    !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun) &&
+	    !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne))
 	{
 		bHitResolved = true;
 		ResolveHit(Source);

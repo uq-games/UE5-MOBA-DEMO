@@ -8,6 +8,12 @@ class MOBADEMO_API AMobaSummonCharacter : public AMobaMinionCharacter
 	GENERATED_BODY()
   public:
 	AMobaSummonCharacter();
+	virtual void OnEvictedByCap()
+	{
+	}
+	virtual void OnMatchCleanup()
+	{
+	}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 	UPROPERTY(Replicated, BlueprintReadOnly) TWeakObjectPtr<AActor> SummonerActor;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) float InheritedAttackRatio = .45f;

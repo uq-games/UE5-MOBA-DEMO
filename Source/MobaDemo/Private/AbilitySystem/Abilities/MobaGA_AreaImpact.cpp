@@ -58,7 +58,8 @@ void UMobaGA_AreaImpact::ResolveHit_Implementation(AActor* Source)
 		        AdditionalEffectsBlockedUnitTypes))
 			continue;
 		UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Enemy);
-		if (!IsValid(SourceASC) || !IsValid(TargetASC) || TargetASC->GetAvatarActor() != Enemy)
+		if (!IsValid(SourceASC) || !IsValid(TargetASC) || TargetASC->GetAvatarActor() != Enemy ||
+		    !CanApplyCrowdControl(Enemy))
 		{
 			continue;
 		}

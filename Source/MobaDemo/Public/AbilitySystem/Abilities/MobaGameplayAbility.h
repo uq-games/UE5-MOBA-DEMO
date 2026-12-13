@@ -44,6 +44,31 @@ class MOBADEMO_API UMobaGameplayAbility : public UGameplayAbility
 
 public:
 	UMobaGameplayAbility();
+	static int32 GetSkillRankForHeroLevel(int32 Level, bool bUltimate)
+	{
+		return bUltimate ? (Level >= 12 ? 3 : (Level >= 8 ? 2 : 1)) : FMath::Clamp((Level + 1) / 2, 1, 6);
+	}
+	static bool CanApplyCrowdControl(const AActor *Target);
+	static int32 HeroLevel(const UAbilitySystemComponent *ASC);
+	int32 Rank(const UAbilitySystemComponent *ASC) const;
+	int32 Rank() const
+	{
+		return Rank(GetAbilitySystemComponentFromActorInfo());
+	}
+	virtual bool CheckCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                       FGameplayTagContainer *Tags = nullptr) const override;
+	virtual void ApplyCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                       FGameplayAbilityActivationInfo Activation) const override;
+	virtual void ApplyCooldown(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+	                           FGameplayAbilityActivationInfo Activation) const override;
+	UPROPERTY(EditDefaultsOnly)
+	float ManaBase = 0;
+	UPROPERTY(EditDefaultsOnly)
+	float ManaPerRank = 0;
+	UPROPERTY(EditDefaultsOnly)
+	float CooldownBase = 0;
+	UPROPERTY(EditDefaultsOnly)
+	float CooldownStep = 0;
 	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> ActivationSound;
 	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> ImpactSound;
 	virtual void CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -65,23 +90,26 @@ public:
 	virtual bool GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo& OutInfo) const;
 
 protected:
-	/** 根据当前攻击力与技能系数计算待结算伤害 */
-	UFUNCTION(BlueprintPure, Category = "Ability|Damage")
-	float CalculateSkillDamage() const;
+  bool ApplyBasicAttackDamage(AActor *Target, float Raw, bool bCanCrit = true, bool *OutWasCrit = nullptr) const;
+  bool ApplyBasicAttackDamageWithCrit(AActor *Target, float Raw, bool bForceCrit) const;
+  bool ApplyTaggedDamage(AActor *Target, float Amount, bool bBasic, bool bCrit, bool bMagic = false) const;
+  /** 根据当前攻击力与技能系数计算待结算伤害 */
+  UFUNCTION(BlueprintPure, Category = "Ability|Damage")
+  float CalculateSkillDamage() const;
 
-	/** 服务端构建 SetByCaller Damage Spec 并应用到目标，同时触发受击 GameplayCue */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Ability|Damage")
-	bool ApplyDamageToTarget(AActor* TargetActor, float DamageAmount) const;
+  /** 服务端构建 SetByCaller Damage Spec 并应用到目标，同时触发受击 GameplayCue */
+  UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Ability|Damage")
+  bool ApplyDamageToTarget(AActor *TargetActor, float DamageAmount) const;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
-	TSubclassOf<UGameplayEffect> DamageEffectClass;
+  UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
+  TSubclassOf<UGameplayEffect> DamageEffectClass;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
-	float BaseDamage = 0.0f;
+  UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
+  float BaseDamage = 0.0f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
-	float AttackDamageScale = 1.0f;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Ability|Damage")
-	float AbilityPowerScale = 0.f;
+  UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
+  float AttackDamageScale = 1.0f;
+  UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Damage")
+  float AbilityPowerScale = 0.f;
 
 };

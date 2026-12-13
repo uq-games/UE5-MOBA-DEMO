@@ -27,6 +27,13 @@ AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializ
 	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
 	HardMovementBlockedTags.AddTag(MobaTags::State_Dead);
 	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Stun);
+	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Root);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_CloudRecall);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_Recalling);
+	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Airborne);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErWCharging);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErUltStrikes);
+	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErUltChanneling);
 	AdditionalMoveCommandBlockedTags.AddTag(MobaTags::State_Combat_Casting);
 	OverheadHealthBarComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverheadHealthBarComponent"));
 	OverheadHealthBarComponent->SetupAttachment(RootComponent);
@@ -265,8 +272,12 @@ void AMobaCharacterBase::BindCombatStateCallbacks()
 	RefreshBush(MobaTags::State_InBush,ASC->GetTagCount(MobaTags::State_InBush));
 	DeadTagChangedHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_Dead, EGameplayTagEventType::NewOrRemoved)
 		.AddUObject(this, &AMobaCharacterBase::OnDeadTagChanged);
-	StunTagChangedHandle = ASC->RegisterGameplayTagEvent(MobaTags::State_CrowdControl_Stun, EGameplayTagEventType::NewOrRemoved)
-		.AddUObject(this, &AMobaCharacterBase::OnStunTagChanged);
+	AirborneHandle =
+	    ASC->RegisterGameplayTagEvent(MobaTags::State_CrowdControl_Airborne, EGameplayTagEventType::NewOrRemoved)
+	        .AddUObject(this, &AMobaCharacterBase::OnStunTagChanged);
+	StunTagChangedHandle =
+	    ASC->RegisterGameplayTagEvent(MobaTags::State_CrowdControl_Stun, EGameplayTagEventType::NewOrRemoved)
+	        .AddUObject(this, &AMobaCharacterBase::OnStunTagChanged);
 	OnDeadTagChanged(MobaTags::State_Dead, ASC->GetTagCount(MobaTags::State_Dead));
 	OnStunTagChanged(MobaTags::State_CrowdControl_Stun, ASC->GetTagCount(MobaTags::State_CrowdControl_Stun));
 }
@@ -278,7 +289,10 @@ void AMobaCharacterBase::UnbindCombatStateCallbacks()
 		ASC->UnregisterGameplayTagEvent(BushHandle,MobaTags::State_InBush,EGameplayTagEventType::NewOrRemoved);
 		BushHandle.Reset();
 		ASC->UnregisterGameplayTagEvent(DeadTagChangedHandle, MobaTags::State_Dead, EGameplayTagEventType::NewOrRemoved);
-		ASC->UnregisterGameplayTagEvent(StunTagChangedHandle, MobaTags::State_CrowdControl_Stun, EGameplayTagEventType::NewOrRemoved);
+		ASC->UnregisterGameplayTagEvent(AirborneHandle, MobaTags::State_CrowdControl_Airborne,
+		                                EGameplayTagEventType::NewOrRemoved);
+		ASC->UnregisterGameplayTagEvent(StunTagChangedHandle, MobaTags::State_CrowdControl_Stun,
+		                                EGameplayTagEventType::NewOrRemoved);
 	}
 	DeadTagChangedHandle.Reset();
 	StunTagChangedHandle.Reset();

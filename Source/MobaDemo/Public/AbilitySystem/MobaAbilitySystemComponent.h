@@ -17,6 +17,19 @@ class MOBADEMO_API UMobaAbilitySystemComponent : public UAbilitySystemComponent
 
 public:
 	UMobaAbilitySystemComponent();
+	void ModifyCooldownByTag(FGameplayTag Tag, float Seconds);
+	void RefundCooldownFraction(FGameplayTag Tag, float Fraction);
+	bool RollCrit() const;
+	UMobaGameplayAbility *ActiveInput(FGameplayTag Tag) const;
+#if !UE_BUILD_SHIPPING
+	enum class ECritOverride : uint8
+	{
+		None,
+		ForceCrit,
+		ForceNoCrit
+	};
+	ECritOverride CritOverride = ECritOverride::None;
+#endif
 
 	void GrantStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& StartupAbilities);
 	bool TryActivateAbilityByInputTag(const FGameplayTag& InputTag);

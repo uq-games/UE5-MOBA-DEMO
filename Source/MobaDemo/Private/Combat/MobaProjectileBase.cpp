@@ -121,9 +121,13 @@ void AMobaProjectileBase::Impact(AActor &Target)
 		auto Spec = SourceASC->MakeOutgoingSpec(Effect, 1.f, Context);
 		if (Spec.IsValid())
 		{
-			Spec.Data->SetSetByCallerMagnitude(MobaTags::Data_Damage, Amount);
-			if(SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC).WasSuccessfullyApplied())
- OnServerHit(Target,Amount);
+			const float Final = ImpactDamage(Target, Amount);
+			Spec.Data->SetSetByCallerMagnitude(MobaTags::Data_Damage, Final);
+			if (bMagic)
+				Spec.Data->AddDynamicAssetTag(MobaTags::Data_Damage_Magic);
+			if (IsSignal() ||
+			    SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC).WasSuccessfullyApplied())
+				OnServerHit(Target, Final);
 			if (ImpactCueTag.IsValid())
 				TargetASC->ExecuteGameplayCue(ImpactCueTag, FGameplayCueParameters(Context));
 		}

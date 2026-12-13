@@ -29,7 +29,26 @@ class MOBADEMO_API AMobaProjectileBase : public AActor
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
 
   protected:
-	virtual void OnServerHit(AActor& Target,float Damage) {}
+	virtual float ImpactDamage(AActor &Target, float Raw)
+	{
+		return Raw;
+	}
+	virtual bool IsSignal() const
+	{
+		return false;
+	}
+
+  public:
+	void SetMagic()
+	{
+		bMagic = true;
+	}
+
+  protected:
+	bool bMagic = false;
+	virtual void OnServerHit(AActor &Target, float Damage)
+	{
+	}
  virtual void BeginPlay() override;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Flight")
 	EMobaProjectileMode Mode = EMobaProjectileMode::HomingTarget;

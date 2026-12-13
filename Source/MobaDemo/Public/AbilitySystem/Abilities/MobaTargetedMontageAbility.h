@@ -28,7 +28,14 @@ protected:
  FVector CursorLocation=FVector::ZeroVector;
  virtual bool UsesCursorData() const {return false;}
  virtual bool ValidateCursor(AActor* Source) {return true;}
-	virtual UAnimMontage* PrepareAttack(AActor* Source) {return AttackMontage;}
+ virtual bool BeginSequence(AActor *Source)
+ {
+	 return false;
+ }
+ virtual UAnimMontage *PrepareAttack(AActor *Source)
+ {
+	 return AttackMontage;
+ }
 	UPROPERTY(EditDefaultsOnly,Category="Ability|Montage") float StrikeTime=0.f;
 	FTimerHandle StrikeTimer;
 	FVector GetAttackDirection() const { return AimDirection; }

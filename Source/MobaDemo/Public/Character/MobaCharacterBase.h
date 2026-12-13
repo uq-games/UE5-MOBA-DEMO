@@ -106,6 +106,7 @@ private:
 	void ResetDeathPresentation();
 
 	FDelegateHandle DeadTagChangedHandle;
+	FDelegateHandle AirborneHandle;
 	FDelegateHandle StunTagChangedHandle;
 	FActiveGameplayEffectHandle ActiveDeathEffect;
 	ECollisionResponse CapsulePawnResponse = ECR_Block;

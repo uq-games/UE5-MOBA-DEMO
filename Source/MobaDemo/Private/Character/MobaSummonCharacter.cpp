@@ -63,8 +63,13 @@ AMobaSummonCharacter *UMobaSummonManagerComponent::SpawnTrackedSummon(TSubclassO
 			break;
 		auto *Old = Active[Index].Get();
 		Active.RemoveAt(Index);
+		Old->OnEvictedByCap();
 		Old->Destroy();
-		--Count;
+		// Explosions can synchronously trigger more summon requests.
+		Count = 0;
+		for (const auto &Entry : Active)
+			if (Entry.IsValid() && !Entry->IsDead() && Entry->GetUnitTypeTag() == Type)
+				++Count;
 	}
 	auto *New = GetWorld()->SpawnActorDeferred<AMobaSummonCharacter>(
 		Class, Transform, Summoner, PS->GetPawn(), ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
@@ -83,7 +88,10 @@ void UMobaSummonManagerComponent::Clear()
 	auto Previous = MoveTemp(Active);
 	for (auto &Weak : Previous)
 		if (Weak.IsValid())
+		{
+			Weak->OnMatchCleanup();
 			Weak->Destroy();
+		}
 }
 void UMobaSummonManagerComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
