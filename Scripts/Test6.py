@@ -12,6 +12,12 @@ def sample6(w,p):
 def rematch(server,clients,pcs):
  b,r=pcs['Blue'],pcs['Red']
  blue,red=heroes(server)
+ # The additional wave and several passive mechs can destroy the tower
+ # before the siege section. Reserve HP for that test only, on the PIE server.
+ if globals().get('phase7'):
+  fixture=structs(server,T,'Red')
+  qa(fixture,'MaxHealth',25000)
+  qa(fixture,'Health',25000)
  yield .45
  for pc in (b,r):
   h=pc.get_controlled_pawn()
@@ -87,16 +93,16 @@ def rematch(server,clients,pcs):
  yield .57
  check('bush cuts remote actor and map marker',tagged(red,'State.InBush') and len(units(b,H))==len(markers(b))==1,(len(units(b,H)),len(markers(b))))
  yield from fire(r,'SkillQ',blue,.52)
- check('LiuEr Q reveals on minimap',len(markers(b))==2 and tagged(red,'Cooldown.Skill.Q') and attr(red,'Shield')>0)
+ check('LiuEr Q reveals on minimap',len(markers(b))==2 and tagged(red,'Cooldown.Skill.Q') and tagged(red,'State.Buff.LiuErEnhancedAttack'))
  goto(blue,-1100,480)
  goto(red,-820,480)
  yield .52
  yield from fire(r,'SkillW',around(red,410,0),.57)
- check('LiuEr dash and clone',any('Clone' in a.get_class().get_name() for a in units(server,cls('SummonCharacter'))))
+ check('LiuEr vault replaces clone',pos(red).x>-620 and not any('Clone' in a.get_class().get_name() for a in units(server,cls('SummonCharacter'))),str(pos(red)))
  goto(red,-820,480)
  yield .47
  yield from fire(r,'SkillE',blue,.66)
- check('LiuEr ultimate',tagged(blue,'State.CrowdControl.Stun') and tagged(red,'Cooldown.Skill.E'))
+ check('LiuEr ultimate',tagged(red,'State.Ability.LiuErUltChanneling') and tagged(red,'Cooldown.Skill.E'))
  yield 1.18
  yield from fire(b,'SkillQ',red,.45)
  check('Milady aircraft',len(drones(server))>0)
@@ -108,11 +114,17 @@ def rematch(server,clients,pcs):
  restorehero(blue)
  tower=structs(server,T,'Red')
  core=structs(server,N,'Red')
- goto(blue,pos(tower).x-710,pos(tower).y-30)
+ # The extra wave may occupy the centerline. Keep the same cast range
+ # while trying adjacent clear positions on the approach arc.
+ origin=pos(tower)
+ for lateral in (-30,-210,210,-340,340):
+  offset=(710**2+30**2-lateral**2)**.5
+  if blue.teleport(u.Vector(origin.x-offset,origin.y+lateral,115),u.Rotator()):break
+ else:raise AssertionError('No clear siege position on tower approach')
  yield .65
  before=hp(tower)
  yield from fire(b,'SkillW',around(tower,-385,0),.72)
- yield from fire(b,'SkillE',around(tower,0,0)+u.Vector(0,0,150),.55)
+ yield from fire(b,'SkillE',around(tower,0,0)+u.Vector(0,0,150),1.05)
  check('Milady mechs and E lock tower',ult(tower) and charges(blue)<3 and mechs(server) and tagged(blue,'Cooldown.Skill.E'))
  yield 1.28
  check('summons damage turret',hp(tower)<before and tagged(core,'State.Structure.Protected'),(before,hp(tower)))
@@ -167,7 +179,7 @@ def roundtwo():
  yield 1.2
  blue,red=heroes(server)
  check('Hainuo vs LiuEr round two',all('IN_PROGRESS' in result(w) for w in ws) and 'Hainuo' in red.get_class().get_name() and 'LiuEr' in blue.get_class().get_name())
- check('fresh abilities, mana and no cooldowns',all(len(asc(h).get_all_abilities())==4 and attr(h,'Mana')==attr(h,'MaxMana') and all(not tagged(h,'Cooldown.Skill.'+k) for k in 'QWE') for h in (blue,red,b.get_controlled_pawn(),r.get_controlled_pawn())))
+ check('fresh abilities, mana and no cooldowns',all(len(asc(h).get_all_abilities())==5 and attr(h,'Mana')==attr(h,'MaxMana') and all(not tagged(h,'Cooldown.Skill.'+k) for k in 'QWE') for h in (blue,red,b.get_controlled_pawn(),r.get_controlled_pawn())))
  yield 5
  check('one initial wave, one income timer',len(units(server,M))==6 and not units(server,cls('NeutralCreepCharacter')) and 515<=gold(blue)<=521,(len(units(server,M)),gold(blue)))
  goto(blue,-990,440)

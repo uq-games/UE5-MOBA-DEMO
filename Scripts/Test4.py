@@ -56,12 +56,12 @@ def vision(server,clients,pcs):
   put(blue,mark(35,-depth-42))
   yield .52
   check('reentry '+str(i)+' health snapshot, color and collision',seen() and accurate(found(r,'Blue')[0],blue) and not tagged(blue) and not veil(b.get_controlled_pawn()) and found(r,'Blue')[0].get_actor_enable_collision(),(len(units(r,H)),hp(blue)))
- put(blue,bp)
+ put(blue,mark(120,-depth+100) if globals().get('phase7') else bp)
  yield .4
  before=hp(red)
  aim(b,pos(red))
  started=G.get_time_seconds(server)
- press(b,'SkillE' if globals().get('selection') else 'SkillQ')
+ press(b,'SkillE' if globals().get('selection') and not globals().get('phase7') else 'SkillQ')
  yield .1
  reveal=False
  hit=False
@@ -73,7 +73,7 @@ def vision(server,clients,pcs):
   if reveal and hit and hp(red)<before and seen():break
   yield .05
  check('reveal reaches red within 0.5s',latency is not None and latency-started<=.5,latency-started if latency else None)
- check(('E' if globals().get('selection') else 'Q')+' commit and hit reveal caster, damage cue on victim',reveal and seen() and hp(red)<before and hit,(reveal,seen(),before,hp(red),hit))
+ check(('E' if globals().get('selection') and not globals().get('phase7') else 'Q')+' commit and hit reveal caster, damage cue on victim',reveal and seen() and hp(red)<before and hit,(reveal,seen(),before,hp(red),hit))
  u.SystemLibrary.execute_console_command(b,'Shot SHOWUI filename=MobaReveal.png -nosuffix',b)
  yield 1
  check('still revealed at 1s',tagged(blue,'State.Revealed') and seen())
@@ -119,6 +119,13 @@ def vision(server,clients,pcs):
   yield .1
  assert not red.is_dead()
  yield .5
+ # Keep allied minion sight out of the crab test when waves meet near the compact arena's bushes.
+ if globals().get('phase7'):
+  for i,pawn in enumerate(units(server,M)):
+   if side(pawn)=='Red' and not pawn.is_dead():
+    pawn.get_component_by_class(u.CharacterMovementComponent).disable_movement()
+    pawn.set_actor_location(u.Vector(2350+95*i,500,110),False,True)
+  yield .35
  check('neutral culled for distant viewers',not units(b,neutral) and not units(r,neutral))
  for i in range(2):
   put(red,u.Vector(0,1080,95))
@@ -127,7 +134,7 @@ def vision(server,clients,pcs):
   check('only nearby crab visible, bar restored '+str(i),len(local)==1 and 'River' in local[0].get_name() and accurate(local[0],next(a for a in units(server,neutral) if 'River' in a.get_name())),(len(local),hp(red),str(pos(red)),[str(pos(c)) for c in units(server,neutral)]))
   put(red,homes[1])
   yield .45
-  check('crab removed again '+str(i),not units(r,neutral))
+  check('crab removed again '+str(i),not units(r,neutral),(str(pos(red)),[str(pos(c)) for c in units(r,neutral)]))
  # The actual four bushes are outside turret range. Move one only in the DS test world.
  tower=structs(server,T,'Red')
  location=pos(tower)+u.Vector(-530,170,10)

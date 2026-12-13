@@ -5,6 +5,14 @@ root=Path(__file__).resolve().parents[1]
 phase=sys.argv[1]
 out=root/'Saved'/f'Phase{phase}_Verification'
 log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
+if phase=='7' and len(sys.argv)==2:
+    assembly=(out/'AssetAssembly.log').read_text(encoding='utf8',errors='replace')
+    assert 'ASSEMBLY COMPLETE HeroCatalog=3' in assembly
+    assert 'PHASE7 RELOAD HeroCatalog 3 / startup 15 / GCN 6 / required references OK' in log
+    assert not re.search(r'LogBlueprint: Error|LogLinker: Warning:.*?/Game/Blueprints/',log)
+    assert not re.search(r'C4996|deprecated|error [A-Z]+\d+', (out/'EditorBuild.log').read_text(encoding='utf8',errors='replace'),re.I)
+    sys.argv.extend('energy=19 vault=11 rush=31 home=10 fate=14 forms=23 caps=10 tower7=12 planes=16 army=16 field=16 tempo=11 rewards=13 vision=42 economy=30 rematch=48'.split())
+    sys.argv.extend(name+'.png' for name in sorted(set(re.findall(r'Tracing Screenshot "(\w+)" taken',log))))
 if '--veil-review' in sys.argv:
     sys.argv.remove('--veil-review')
     review=(out/'VeilReview.log').read_text(encoding='utf8',errors='replace')

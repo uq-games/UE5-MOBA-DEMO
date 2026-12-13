@@ -259,6 +259,8 @@ def mirror_run(server,clients,pcs):
   check(s+' HUD when red destroys blue core',panel.get_visibility()==u.SlateVisibility.HIT_TEST_INVISIBLE and 'Red' in result.winning_team_tag.export_text())
 if globals().get('selection'):
  exec((folder/'Test5A.py').read_text(encoding='utf8'))
+if globals().get('phase7'):
+ exec((folder/'Test7.py').read_text(encoding='utf8'))
 if case=='vision':
  exec((folder/'Test4.py').read_text(encoding='utf8'))
 if case=='economy':

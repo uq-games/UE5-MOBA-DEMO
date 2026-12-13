@@ -9,7 +9,7 @@ def modifiers(values):
     out=[]
     for name,value in values.items():
         prop='/Script/MobaDemo.MobaAttributeSet'
-        op='MultiplyAdditive' if name=='MoveSpeed' and value<2 else 'AddBase'
+        op='MultiplyAdditive' if name=='MoveSpeed' and value<=2 else 'AddBase'
         m=u.GameplayModifierInfo()
         m.import_text(f"""(Attribute=(AttributeName="{name}",Attribute={prop}:{name},AttributeOwner="/Script/CoreUObject.Class'{prop}'"),ModifierOp={op},ModifierMagnitude=(MagnitudeCalculationType=ScalableFloat,ScalableFloatMagnitude=(Value={value})))""")
         out.append(m)
