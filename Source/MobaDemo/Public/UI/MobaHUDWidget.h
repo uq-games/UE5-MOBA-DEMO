@@ -54,6 +54,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
   public:
 	void ToggleShop();
 	UFUNCTION() void BuyRecommended();
+	UFUNCTION() void Solo();
 	void RefreshDock();
 	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
 	void Label9(FName Id, const FString& Value);

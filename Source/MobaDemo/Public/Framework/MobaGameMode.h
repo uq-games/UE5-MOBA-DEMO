@@ -21,21 +21,24 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaGameMode();
 	virtual void BeginPlay() override;
 	void PayIncome();
 	void RequestRematch();
-	UPROPERTY(EditDefaultsOnly, Category="Match", meta=(ClampMin="0.1")) float RematchDelay = 1.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "Match", meta = (ClampMin = "0.1")) float RematchDelay = 1.5f;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* Player) override;
 	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* Controller) override;
 	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
 	void TryStartBattle();
+	void StartSolo(APlayerController* Player, FName Enemy);
+	void AutoSolo();
+	TWeakObjectPtr<class AMobaHeroAIController> Opponent;
 	void SelectionTimeout();
-	UPROPERTY(EditDefaultsOnly,Category="Selection") bool bAutoStartInPIE=false;
-	UPROPERTY(EditDefaultsOnly,Category="Selection") float SelectionSeconds=30;
+	UPROPERTY(EditDefaultsOnly, Category = "Selection") bool bAutoStartInPIE = false;
+	UPROPERTY(EditDefaultsOnly, Category = "Selection") float SelectionSeconds = 30;
 	FTimerHandle SelectionTimer;
-	bool bSelectionExpired=false;
+	bool bSelectionExpired = false;
 	FTimerHandle IncomeTimer;
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
@@ -49,7 +52,7 @@ public:
 	virtual void HandleUnitDied(AActor& Victim, AActor* KillerActor) override;
 	virtual void Logout(AController* Exiting) override;
 
-protected:
+  protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Match|Team")
@@ -58,7 +61,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Combat|Respawn", meta = (ClampMin = "0.1"))
 	float RespawnDelay = 5.0f;
 
-private:
+  private:
 	void RestartArena();
 	FTimerHandle RematchTimer;
 	bool bFirstBlood = false;

@@ -277,7 +277,8 @@ def tick(_):
   if time.monotonic()-state['start']>340:raise RuntimeError('PIE timeout')
   if 'script' not in state:
    ws=[w for w in u.EditorLevelLibrary.get_pie_worlds(True) if w]
-   if len(ws)!=3:return
+   count=1 if globals().get('solo9') else 2
+   if len(ws)!=count+1:return
    sv=next((w for w in ws if G.get_game_state(w) and G.get_game_state(w).has_authority()),None)
    if not sv:return
    clients=[w for w in ws if w!=sv]
@@ -287,7 +288,7 @@ def tick(_):
     h=(p.get_editor_property('player_state') if globals().get('selection') else p.get_controlled_pawn()) if p else None
     if not h or (not globals().get('selection') and not h.get_attribute_set()) or 'Team.' not in h.get_team_tag().export_text():return
     pcs[side(h)]=p
-   if len(pcs)!=2:return
+   if len(pcs)!=count:return
    state.update(script=(select_run if globals().get('selection') else testcase)(sv,clients,pcs),server=sv)
   now=time.monotonic() if state.get('travel') else G.get_time_seconds(state['server'])
   if now>=state['due']:state['due']=now+next(state['script'])
@@ -301,6 +302,6 @@ def tick(_):
   done()
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 settings=L.get_play_settings()
-settings.set_editor_properties(dict(play_net_mode=u.PlayNetMode.PIE_CLIENT,play_number_of_clients=2,run_under_one_process=True))
+settings.set_editor_properties(dict(play_net_mode=u.PlayNetMode.PIE_CLIENT,play_number_of_clients=1 if globals().get('solo9') else 2,run_under_one_process=True))
 L.editor_request_begin_play_with_settings(settings)
 state['handle']=u.register_slate_post_tick_callback(tick)

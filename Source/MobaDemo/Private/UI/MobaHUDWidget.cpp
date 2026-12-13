@@ -17,9 +17,16 @@
 #include "GameFramework/PlayerController.h"
 #include "MobaGameplayTags.h"
 
+void UMobaHUDWidget::Solo()
+{
+	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+		PC->Server_StartSoloBotMatch(NAME_None);
+}
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	if (auto* B = Cast<UButton>(GetWidgetFromName("SoloButton")))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::Solo);
 	if (auto* B = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::BuyRecommended);
 	if (RematchButton)
@@ -61,7 +68,8 @@ void UMobaHUDWidget::NativeDestruct()
 	BoundGameState.Reset();
 	UnbindRoster();
 	UnbindPlayerState();
-	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("QuickBuyButton"), FName("LockHeroButton")})
+	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("SoloButton"), FName("QuickBuyButton"),
+	                 FName("LockHeroButton")})
 		if (auto* B = Cast<UButton>(GetWidgetFromName(Id)))
 			B->OnClicked.RemoveAll(this);
 	Super::NativeDestruct();

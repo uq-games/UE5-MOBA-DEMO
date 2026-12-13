@@ -61,6 +61,8 @@ void UMobaHUDWidget::RefreshSelection()
 			Text->SetText(FText::FromString(Value));
 	};
 	int32 Time = FMath::Max(0, FMath::CeilToInt(GS->HeroSelectEndTime - GS->GetServerWorldTimeSeconds()));
+	if (auto* SoloEntry = GetWidgetFromName("SoloButton"))
+		SoloEntry->SetIsEnabled(GS->PlayerArray.Num() == 1);
 	bool bOpponent = false;
 	for (const auto& Player : GS->PlayerArray)
 		if (auto* Other = Cast<AMobaPlayerState>(Player); Other && Other != PS)

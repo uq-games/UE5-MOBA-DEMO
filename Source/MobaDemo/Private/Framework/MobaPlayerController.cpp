@@ -57,6 +57,13 @@ void AMobaPlayerController::Server_SelectHero_Implementation(FName HeroId)
 	    GS->MatchResult.Phase == EMobaMatchPhase::HeroSelect && GS->Hero(HeroId))
 		PS->Choose(HeroId, false);
 }
+void AMobaPlayerController::Server_StartSoloBotMatch_Implementation(FName DesiredEnemyHeroId)
+{
+	auto* PS = GetPlayerState<AMobaPlayerState>();
+	auto* Mode = GetWorld()->GetAuthGameMode<AMobaGameMode>();
+	if (HasAuthority() && PS && PS->GetOwner() == this && Mode)
+		Mode->StartSolo(this, DesiredEnemyHeroId);
+}
 void AMobaPlayerController::Server_LockInHero_Implementation()
 {
 	auto* PS = GetPlayerState<AMobaPlayerState>();

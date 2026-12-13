@@ -1,5 +1,6 @@
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaPlayerController.h"
+#include "AI/MobaHeroAIController.h"
 #include "Vision/MobaVision.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
@@ -123,6 +124,7 @@ AActor* AMobaGameMode::ChoosePlayerStart_Implementation(AController* Player)
 void AMobaGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+	GetWorldTimerManager().SetTimerForNextTick(this, &AMobaGameMode::AutoSolo);
 	if (auto* GS = GetGameState<AMobaGameState>())
 	{
 		GS->HeroSelectEndTime = GS->GetServerWorldTimeSeconds() + FMath::Max(1.f, SelectionSeconds);
@@ -130,6 +132,49 @@ void AMobaGameMode::BeginPlay()
 		                                FMath::Max(1.f, SelectionSeconds), false);
 		TryStartBattle();
 	}
+}
+
+void AMobaGameMode::AutoSolo()
+{
+	const bool Requested = UGameplayStatics::ParseOption(OptionsString, TEXT("Bot")) == "1" ||
+	                       FParse::Param(FCommandLine::Get(), TEXT("SoloBot"));
+	if (!Requested || UGameplayStatics::ParseOption(OptionsString, TEXT("Draft")) == "1")
+		return;
+	if (auto* PC = GetWorld()->GetFirstPlayerController())
+		StartSolo(PC, FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("EnemyHero"))));
+}
+void AMobaGameMode::StartSolo(APlayerController* Player, FName Enemy)
+{
+	auto* GS = GetGameState<AMobaGameState>();
+	auto* PS = Player ? Player->GetPlayerState<AMobaPlayerState>() : nullptr;
+	if (!HasAuthority() || !PS || !GS || GS->MatchResult.Phase != EMobaMatchPhase::HeroSelect || Opponent.IsValid() ||
+	    GetWorld()->GetNumPlayerControllers() != 1 || PS->IsOnlyASpectator() || !PS->GetTeamTag().IsValid() ||
+	    (!Enemy.IsNone() && !GS->Hero(Enemy)))
+		return;
+	FName Pick = PS->SelectedHeroId;
+	if (Pick.IsNone())
+		Pick = FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("BlueHero")));
+	if (!GS->Hero(Pick))
+		Pick = "LiuEr";
+	if (Enemy.IsNone())
+		Enemy = Pick == "LiuEr" ? "Hainuo" : "LiuEr";
+	if (!GS->Hero(Pick) || !GS->Hero(Enemy))
+		return;
+	auto* AI = GetWorld()->SpawnActor<AMobaHeroAIController>();
+	auto* Bot = AI ? AI->GetPlayerState<AMobaPlayerState>() : nullptr;
+	if (!Bot)
+	{
+		if (AI)
+			AI->Destroy();
+		UE_LOG(LogTemp, Error, TEXT("Solo missing MobaPlayerState"));
+		return;
+	}
+	Opponent = AI;
+	Bot->SetIsABot(true);
+	Bot->SetTeamTag(PS->GetTeamTag() == MobaTags::Team_Blue ? MobaTags::Team_Red : MobaTags::Team_Blue);
+	Bot->Choose(Enemy, true);
+	PS->Choose(Pick, true);
+	TryStartBattle();
 }
 
 void AMobaGameMode::HandleStartingNewPlayer_Implementation(APlayerController* PC)
@@ -212,13 +257,18 @@ void AMobaGameMode::TryStartBattle()
 			return;
 		Players.Add(PC);
 	}
-	if (Players.IsEmpty() || (Players.Num() < 2 && !bSelectionExpired))
+	if (Players.IsEmpty() || (Players.Num() < 2 && !bSelectionExpired && !Opponent.IsValid()))
 		return;
 	GetWorldTimerManager().ClearTimer(SelectionTimer);
 	GS->StartBattle();
 	for (auto* PC : Players)
 		if (!PC->GetPawn())
 			RestartPlayer(PC);
+	if (auto* AI = Opponent.Get())
+	{
+		RestartPlayer(AI);
+		UE_LOG(LogTemp, Display, TEXT("Solo battle %s"), *GetNameSafe(AI->GetPawn()));
+	}
 	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It)
 		It->StartSpawning();
 	for (TActorIterator<AMobaNeutralCampSpawner> It(GetWorld()); It; ++It)
@@ -241,7 +291,9 @@ void AMobaGameMode::RestartArena()
 	const FString Map = UGameplayStatics::GetCurrentLevelName(this, true);
 	const FString Package = FPackageName::GetLongPackagePath(GetWorld()->GetOutermost()->GetName()) / Map;
 	// PIE shares the client process. Relative travel retains GameInstance's Listen option and PIE port.
-	if (!GetWorld()->ServerTravel(Package + TEXT("?listen?SkipHeroSelect=0"), false))
+	if (!GetWorld()->ServerTravel(
+	        Package + (Opponent.IsValid() ? TEXT("?Bot=0?Draft=1?SkipHeroSelect=0") : TEXT("?listen?SkipHeroSelect=0")),
+	        false))
 		UE_LOG(LogTemp, Error, TEXT("Rematch travel rejected for %s"), *Package);
 }
 
