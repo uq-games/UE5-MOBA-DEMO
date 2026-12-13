@@ -7,7 +7,7 @@ case='keyboard'
 stage='6'
 phase7=selection=fog=True
 expected=dict(Move='RightMouseButton',StopMove='S',Zoom='MouseWheelAxis',
-              SkillQ='Q',SkillW='W',SkillE='E',Shop='B',Recall='T',BasicAttack='A',
+              SkillQ='Q',SkillW='W',SkillE='E',Shop='B',QuickBuy='G',Recall='T',BasicAttack='A',
               ToggleCameraLock='Y',RecenterCamera='SpaceBar',CameraPan='Right Left Up Down')
 def audit_keys():
     imc=u.load_asset('/Game/Blueprints/Player/IMC_MobaDefault')

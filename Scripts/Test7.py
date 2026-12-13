@@ -60,11 +60,11 @@ def energy(server,clients,pcs):
  qa(x,'Energy',0)
  qa(x,'Health',160)
  events(z,True)
- yield from cast(b,'Q',z,.23)
+ yield from cast(b,'Q',z,.30)  # Q contacts at 0.15 s, then stuns for 0.5 s.
  values('Q crit, heal, lifesteal, mana, energy and cd',events(z)+[hp(x),attr(x,'Mana'),attr(x,'Energy'),probe(x,'Q').z],[241.5,160+81+48.3,255,15,7.5])
- check('Q immediate stun and sunk',tagged(z,'State.CrowdControl.Stun') and tagged(z,'State.Debuff.LiuErSunk') and near(attr(z,'MoveSpeed'),445*.65),attr(z,'MoveSpeed'))
+ check('Q contact stun and sunk',tagged(z,'State.CrowdControl.Stun') and tagged(z,'State.Debuff.LiuErSunk') and near(attr(z,'MoveSpeed'),445*.65),attr(z,'MoveSpeed'))
  shot(b,'Moba7Sunk')
- yield .47
+ yield .50
  check('Q stun removed, sunk still active',not tagged(z,'State.CrowdControl.Stun') and tagged(z,'State.Debuff.LiuErSunk'))
  yield .52
  check('Q slow expired, combo ready',not tagged(z,'State.Debuff.LiuErSunk') and tagged(x,'State.Buff.LiuErEnhancedAttack'))
@@ -113,7 +113,7 @@ def vault(server,clients,pcs):
  yield from clear(x,'W')
  events(z,True)
  yield from hold(b,'SkillW',pos(z),.36)
- yield .28
+ yield .39  # Allow the 0.24 s leap and the release to reach the server.
  check('release executes early',events(z)==[260] and not tagged(x,'State.Ability.LiuErWCharging') and dist(x,z)<230,events(z))
 def rush(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,210)
@@ -142,7 +142,7 @@ def rush(server,clients,pcs):
    check('cancelled rush no displacement or spend '+amount,pos(x).x<-90 and attr(x,'Energy')>=30 and not tagged(x,channel),(attr(x,'Energy'),str(pos(x))))
    yield .5
    continue
-  yield .61
+  yield .78  # 0.45 s charge, 0.18 s travel, then observe knockback.
   values('four strikes then graded finisher '+str(amount),events(z),[46]*4+[160*(1+amount/120)])
   check('dash and energy consumed '+str(amount),pos(x).x>-90 and attr(x,'Energy')==0,(str(pos(x)),attr(x,'Energy')))
   check('knockback / airborne '+str(amount),(pos(z).x>125)==(amount>0) and tagged(z,'State.CrowdControl.Airborne')==(amount==60) and not any(tagged(z,'State.CrowdControl.'+k) for k in ('Stun','Root')),(str(pos(z)),tagged(z,'State.CrowdControl.Airborne')))
@@ -241,7 +241,7 @@ def forms(server,clients,pcs):
  press(b,'Move')
  yield from cast(r,'A',x,.38)
  values('domain takes ordinary AA damage',events(x),[60*.55/1.15])
- yield from cast(r,'Q',x,.21)
+ yield from cast(r,'Q',x,.31)  # The enemy's new slam contacts 0.15 s into its windup.
  check('root stops move, blocks enemy stun',not tagged(x,'State.CrowdControl.Stun') and (pos(x)-spot).length()<10 and len(events(x))==2,events(x))
  values('domain mitigates basic and skill',events(x),[60*.55/1.15,161*.55/1.15])
  yield .04

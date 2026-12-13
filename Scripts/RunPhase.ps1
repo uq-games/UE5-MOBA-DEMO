@@ -13,12 +13,13 @@ if ($Action -eq 'Build'){
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
- if ($scriptPath.EndsWith('/Test8VFX.py')) {
+ if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
+ if ($scriptPath.EndsWith('/Test9.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE9 SHOWCASE PASS 12/12')) {throw "Phase 9 checks or gallery failed"}
  if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}
  if ($scriptPath.EndsWith('/TestKeyboard.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'LogPython: KEYBOARD PASS')) {
   throw "Keyboard mapping or gameplay check failed. See $out\$Action.log"

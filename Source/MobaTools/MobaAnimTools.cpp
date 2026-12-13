@@ -247,3 +247,55 @@ void UMobaAnimTools::PlayShowcase(ULevelEditorPlaySettings* Settings)
 	Params.EditorPlaySettings = Settings;
 	GUnrealEd->RequestPlaySession(Params);
 }
+
+#include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerController.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Widgets/SViewport.h"
+#include "Widgets/SWindow.h"
+#include "ImageUtils.h"
+#include "Misc/FileHelper.h"
+// Account for the PIE window chrome without cropping or resampling game pixels.
+void UMobaAnimTools::SizeShowcase(APlayerController* Player)
+{
+	auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
+	if (!Local || !Local->ViewportClient || Player->GetWorld()->WorldType != EWorldType::PIE)
+		return;
+	auto Window = Local->ViewportClient->GetWindow();
+	auto Viewport = Local->ViewportClient->GetGameViewportWidget();
+	if (Window && Viewport)
+	{
+		const FVector2D Current(Viewport->GetCachedGeometry().GetDrawSize());
+		const FVector2D Target(1920, 1080);
+		if (Current.X > 0 && Current.Y > 0 && !Current.Equals(Target, .01))
+		{
+			// Resize() would add the title and border a second time.
+			const FVector2D Outer(Window->GetSizeInScreen());
+			Window->ReshapeWindow(Window->GetPositionInScreen(), Outer + Target - Current);
+		}
+	}
+}
+bool UMobaAnimTools::CaptureGame(APlayerController* Player, const FString& Name)
+{
+	auto* Local = Player ? Player->GetLocalPlayer() : nullptr;
+	if (!Local || !Local->ViewportClient || FPaths::GetCleanFilename(Name) != Name)
+		return false;
+	auto Viewport = Local->ViewportClient->GetGameViewportWidget();
+	TArray<FColor> Pixels;
+	FIntVector Size;
+	if (!Viewport || !FSlateApplication::Get().TakeScreenshot(Viewport.ToSharedRef(), Pixels, Size) ||
+	    Pixels.Num() == 0 || Pixels.Num() != Size.X * Size.Y)
+		return false;
+	for (auto& Pixel : Pixels)
+		Pixel.A = 255;
+	const FString Path = FPaths::ProjectSavedDir() / "Screenshots/WindowsEditor" / (Name + ".png");
+	// Keep PNG compression off the game thread during sub-second movement samples.
+	Async(EAsyncExecution::ThreadPool, [Path, Size, Pixels = MoveTemp(Pixels)]() {
+		TArray64<uint8> Bytes;
+		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, Bytes);
+		if (!FFileHelper::SaveArrayToFile(Bytes, *Path))
+			UE_LOG(LogTemp, Error, TEXT("Cannot save %s"), *Path);
+	});
+	return true;
+}

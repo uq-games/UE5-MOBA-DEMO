@@ -22,7 +22,7 @@ for f in sorted((root/'Source').rglob('*')):
             depth+=(code[i]=='{')-(code[i]=='}')
             i+=1
         calls.setdefault(fn[1],set()).update(re.findall(r'\b(\w+)\s*\(',code[fn.end():i]))
-if sys.argv[1] in ('7','VFX','8_VFX'):
+if sys.argv[1] in ('7','VFX','8_VFX','9'):
     # Match a reflected field to its declaring class, including headers with several UCLASS blocks.
     src=root/'Source'
     runtime='\n'.join(f.read_text(encoding='utf-8-sig') for f in src.rglob('*.cpp'))
@@ -41,6 +41,19 @@ if sys.argv[1] in ('7','VFX','8_VFX'):
         body=f.read_text(encoding='utf-8-sig')
         if 'DOREPLIFETIME' in body and 'Net/UnrealNetwork.h' not in body:
             errors.append('Missing replication header '+f.name)
+if sys.argv[1]=='9':
+    ai=(src/'MobaDemo/Private/AI/MobaHeroAIController.cpp').read_text(encoding='utf8')
+    for unit in ('Candidate','Building'):
+        gate='UMobaVisionSubsystem::CanSee(Self, '+unit+')'
+        access=unit+'->'
+        scan=ai.split('auto* '+unit+' = *It;',1)[-1]
+        if gate not in scan or scan.find(gate)>scan.find(access):
+            errors.append('AI reads '+unit+' before visibility')
+    if 'UMobaVisionSubsystem::CanSee(GetPawn(), Candidate)' not in ai or 'MoveToActor(' in ai:
+        errors.append('AI does not revalidate aim or tracks hidden targets')
+    for path in src.rglob('*.h'):
+        if re.search(r'TObjectPtr<[^>]*USoundBase>\s+(ActivationSound|ImpactSound|DeathSound|DestructionSound|HitSound)',path.read_text(encoding='utf-8-sig')):
+            errors.append('Hard combat sound reference '+path.name)
 visited=set()
 def visit(name):
     if name in visited:return
@@ -49,7 +62,8 @@ def visit(name):
 for name in calls:
     if 'Tick' in name:visit(name)
 errors.extend('Tick -> '+name for name in visited&rpcs)
-report=(['Reflected UObject fields / DOREPLIFETIME registrations / replication includes'] if sys.argv[1] in ('7','VFX','8_VFX') else [])+['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Project checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
+report=(['Reflected UObject fields / DOREPLIFETIME registrations / replication includes'] if sys.argv[1] in ('7','VFX','8_VFX','9') else [])+['Reliable RPCs '+str(sorted(rpcs)),'Tick roots '+str(sorted(n for n in calls if 'Tick' in n)), 'Project checks: ConstructorHelpers / SNew / RebuildWidget / NetMulticast / deprecated APIs / reverse includes / Tick -> Reliable',*errors, 'Violations = '+str(len(errors))]
+if sys.argv[1]=='9':report.insert(1,'AI visibility guards, aim revalidation, location-only paths, soft combat sounds')
 (out/'Audit.txt').write_text('\n'.join(report),encoding='utf8')
 print(*report,sep='\n')
 sys.exit(bool(errors))

@@ -8,6 +8,11 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
   public:
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static void SizeShowcase(class APlayerController* Player);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool CaptureGame(class APlayerController* Player, const FString& Name);
+
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static void PlayShowcase(class ULevelEditorPlaySettings* Settings);
 
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")

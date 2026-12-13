@@ -6,7 +6,8 @@ import traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase8_VFX_Verification'
+import os
+out=Path(os.environ.get('MOBA_VFX_ARCHIVE') or folder.parent/'Saved/Phase8_VFX_Verification')
 out.mkdir(parents=True,exist_ok=True)
 extra=out/'Sequence'
 extra.mkdir(exist_ok=True)
