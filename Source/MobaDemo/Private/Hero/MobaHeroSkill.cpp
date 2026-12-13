@@ -41,6 +41,7 @@ void UMobaHeroSkill::Impact(FGameplayTag Cue, FVector Position, float Radius) co
 	auto *ASC = GetAbilitySystemComponentFromActorInfo();
 	FGameplayCueParameters Params(ASC->MakeEffectContext());
 	Params.Location = Position;
+	Params.Normal = GetAttackDirection();
 	Params.RawMagnitude = Radius;
 	ASC->ExecuteGameplayCue(Cue, Params);
 }
@@ -204,14 +205,17 @@ void UMobaGA_LiuEr::ResolveHit_Implementation(AActor *Source)
 	if (StartupInputTag == Ability_Attack_Basic && !bEnhanced)
 		if (auto *Target = PickTarget(Source, GetCastRangeFor(*Hero->GetAbilitySystemComponent())))
 			if (ApplyBasicAttackDamage(Target, CalculateSkillDamage()))
+			{
+				Impact(GameplayCue_LiuEr_Strike, Target->GetActorLocation(), 80);
 				Hero->AddEnergy(2);
+			}
 }
 void UMobaGA_LiuEr::Slash(AMobaLiuErCharacter &Hero, bool bVault)
 {
 	float Scale = Hero.GetEnergyRangeScale();
 	float Distance = bVault ? 0 : Preview.ForwardOffset * Scale;
 	float Radius = Preview.Radius * Scale;
-	Impact(GameplayCue_LiuEr_Slam, GetAttackCenter(Hero, Distance), Radius);
+	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, GetAttackCenter(Hero, Distance), Radius);
 	const float AD = Hero.GetAttributeSet()->GetAttackDamage();
 	const float Damage = bVault ? 170 + 34 * (Rank() - 1) + 1.5f * AD : CalculateSkillDamage() + 25 * (Rank() - 1);
 	float Heal = 0;
@@ -290,17 +294,24 @@ void UMobaGA_LiuEr::Advance()
 		if (Step == 4)
 		{
 			const FVector Dir = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
+			const FVector Before = Hero->GetActorLocation();
 			SafeDash(*Hero, FMath::Clamp<double>(Distance - 5., 0., 210.), Dir);
+			Impact(GameplayCue_LiuEr_Finisher, (Before + Target->GetActorLocation()) * .5,
+				FVector::Dist2D(Before, Target->GetActorLocation()) * .5f + 55.f);
 			if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Target) <= GetCastRangeFor(*ASC) &&
 			    ApplyBasicAttackDamage(Target, 1.25f * CalculateSkillDamage()))
 				Hero->AddEnergy(2);
 			Complete();
 		}
 		else if (Distance <= GetCastRangeFor(*ASC) &&
-		         ApplyBasicAttackDamageWithCrit(Target, CalculateSkillDamage() / 3.f, bComboCrit) && !bAwarded)
+		         ApplyBasicAttackDamageWithCrit(Target, CalculateSkillDamage() / 3.f, bComboCrit))
 		{
-			Hero->AddEnergy(2);
-			bAwarded = true;
+			Impact(GameplayCue_LiuEr_Strike, Target->GetActorLocation(), 70);
+			if (!bAwarded)
+			{
+				Hero->AddEnergy(2);
+				bAwarded = true;
+			}
 		}
 		return;
 	}
@@ -345,6 +356,7 @@ void UMobaGA_LiuEr::FinishRush(AMobaLiuErCharacter &Hero)
 	FGameplayCueParameters Trail(ASC->MakeEffectContext());
 	Trail.Location = Start + Path * .5;
 	Trail.Normal = Path.GetSafeNormal2D();
+	Trail.NormalizedMagnitude = Tier == 2 ? 1.f : 0.f;
 	Trail.RawMagnitude = FMath::Max(1.f, float(Path.Size2D() * .5));
 	ASC->ExecuteGameplayCue(GameplayCue_LiuEr_Rush, Trail);
 	for (auto *Target : Candidates)

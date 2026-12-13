@@ -40,10 +40,11 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	}
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
+	Spawn.Owner = Target;
 	if (AMobaSkillImpact* Impact = World->SpawnActor<AMobaSkillImpact>(ImpactActorClass,
 		Ground.ImpactPoint + FVector(0.0, 0.0, GroundZOffset), FRotator(0, Parameters.Normal.Rotation().Yaw, 0), Spawn))
 	{
-		Impact->PlayImpact(Parameters.RawMagnitude, bHostile, Parameters.MatchedTagName);
+		Impact->PlayImpact(Parameters.RawMagnitude, bHostile, Parameters.MatchedTagName, Parameters.NormalizedMagnitude >= 1.f);
 		return true;
 	}
 	return false;

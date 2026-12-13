@@ -86,9 +86,7 @@ ml='Milady'
 missile=asset_class(combat+'BP_MiladyMissile')
 setup(load(combat+'BP_MiladyDrone'),missile=missile,slow=effect('Milady_Slow50',1.5,'State.Debuff.MiladySlow State.Debuff.Slow',MoveSpeed=.5))
 device=bp(combat+'BP_MiladySignalDevice','MobaSignalDevice')
-trail=comp(defaults(device),'trail')
-trail.set_template(comp(defaults(load(combat+'BP_MiladyMissile')),'trail').get_editor_property('template'))
-trail.set_relative_scale3d(u.Vector(.76,.76,.76))
+setup(device,trail_template=defaults(load(combat+'BP_MiladyMissile')).get_editor_property('trail_template'),trail_scale=.76)
 signal=setup(device,speed=1200,slow=effect('Milady_UltSlow30',3,'State.Debuff.MiladyUltSlow State.Debuff.Slow',MoveSpeed=.7),
              stun_effect=effect('Milady_UltStun',.75,'State.CrowdControl.Stun','GameplayCue.Status.Stun'),
              frenzy=effect('Milady_MechFrenzy',3,'State.Buff.MechFrenzy',MoveSpeed=2))

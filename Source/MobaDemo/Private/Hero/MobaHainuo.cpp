@@ -19,6 +19,10 @@
 #include "MobaGameplayTags.h"
 
 #include "Components/DecalComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "CascadeFunctionLibrary.h"
 #include "Presentation/MobaCuePalette.h"
 #include "Combat/MobaTeamAgentInterface.h"
 #include "Engine/GameInstance.h"
@@ -77,11 +81,7 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 	}
 	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
 	const auto* Style = Palette ? Palette->Styles.Find(Params.MatchedTagName) : nullptr;
-	if (Ribbon)
-	{
-		Ribbon->DestroyComponent();
-		Ribbon = nullptr;
-	}
+	StopLayers();
 	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetRelativeScale3D(FVector::OneVector);
 	if (Style && Style->Ground)
@@ -97,17 +97,37 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 		if (Params.MatchedTagName == GameplayCue_Milady_Drone && IsValid(Target->GetOwner()))
 			Source = Target->GetOwner();
 		const bool bEnemy = Viewer && IMobaTeamAgentInterface::AreHostile(Viewer->GetPawn(), Source);
-		const auto Tint = bEnemy ? FLinearColor::LerpUsingHSV(Style->Tint, FLinearColor(1.f,.065f,.02f), .76f) : Style->Tint;
-		Ribbon = Palette->AddRibbon(*this, *Style, Radius, Z, Tint, false);
+		ActiveStyle = Params.MatchedTagName;
+		Carrier = Target;
+		RingStart = GetWorld()->GetTimeSeconds();
+		NextPulse = Style->RepeatInterval;
+		PulseIndex = 0;
+		Accent = Palette->AddAccent(*this, *Style, Radius, Z);
+		const FVector Offset = Style->ParticleOffset + FVector(0,0,Z);
+		auto AddLayer = [&](UParticleSystem* Template)
+		{
+			if (auto* FX = Palette->Emit(*this, Template, Offset, Style->ParticleScale))
+				Particles.Add(FX);
+		};
+		if (ActiveStyle == GameplayCue_LiuEr_Enhanced && Pawn && Pawn->GetMesh()->DoesSocketExist(TEXT("hand_r")))
+		{
+			if (auto* FX = Palette->Emit(*this, Style->LoopParticle, FVector::ZeroVector, Style->ParticleScale,
+				Pawn->GetMesh(), TEXT("hand_r")))
+				Particles.Add(FX);
+		}
+		else
+			AddLayer(Style->LoopParticle);
+		AddLayer(Style->BurstParticle);
+		for (auto& Layer : Style->Layers) AddLayer(Layer);
+		GetWorldTimerManager().SetTimer(VisualTimer, this, &AMobaGCN_Sigil::UpdateVisuals, .033f, true);
 		OuterRing->SetVisibility(false);
 		Inner->DecalSize = FVector(240, Radius / .96f, Radius / .96f);
 		Inner->SetDecalMaterial(Style->Ground);
 		if (auto* Material = Inner->CreateDynamicMaterialInstance())
 		{
-			Material->SetVectorParameterValue(TEXT("Tint"), Tint);
-			Material->SetScalarParameterValue(TEXT("Born"), GetWorld()->GetTimeSeconds());
-			Material->SetScalarParameterValue(TEXT("Seconds"), CountdownSeconds > 0 ? CountdownSeconds : Style->Seconds);
+			Style->Apply(*Material, bEnemy, RingStart);
 			Inner->SetVisibility(true);
+			UpdateVisuals();
 			return true;
 		}
 	}
@@ -130,6 +150,63 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor *Target, const FGameplayC
 	}
 	return true;
 }
+void AMobaGCN_Sigil::StopLayers()
+{
+	GetWorldTimerManager().ClearTimer(VisualTimer);
+	for (auto& FX : Particles)
+		if (IsValid(FX))
+		{
+			FX->DeactivateSystem();
+			FX->DestroyComponent();
+		}
+	Particles.Reset();
+	if (IsValid(Accent)) Accent->DestroyComponent();
+	Accent = nullptr;
+	Carrier.Reset();
+	ActiveStyle = {};
+}
+
+void AMobaGCN_Sigil::UpdateVisuals()
+{
+	auto* Target = Carrier.Get();
+	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
+	const auto* Style = Palette ? Palette->Styles.Find(ActiveStyle) : nullptr;
+	auto* Unit = Cast<IMobaCombatUnitInterface>(Target);
+	if (!Target || !Style || (Unit && Unit->IsUnitDead()))
+	{
+		ClearSigil();
+		return;
+	}
+	const auto* Bar = Unit && Unit->GetUnitTypeTag().MatchesTag(Unit_Structure)
+		? Target->FindComponentByClass<UWidgetComponent>() : nullptr;
+	const bool bVisible = !Target->IsHidden() && (!Bar || Bar->IsVisible());
+	Inner->SetVisibility(bVisible);
+	for (auto& FX : Particles)
+		if (IsValid(FX)) FX->SetVisibility(bVisible);
+	const float Age = GetWorld()->GetTimeSeconds() - RingStart;
+	if (Accent)
+	{
+		Accent->SetVisibility(bVisible);
+		if (bVisible) Accent->SetRelativeRotation(FRotator(12, Age*32, 0));
+	}
+	if (!bVisible || Style->RepeatInterval <= 0 || Age < NextPulse || Particles.IsEmpty()) return;
+	NextPulse = Age + Style->RepeatInterval;
+	++PulseIndex;
+	if (ActiveStyle == GameplayCue_LiuEr_UltClones)
+	{
+		if (PulseIndex > 3) return;
+		for (int32 i = 0; i < Particles.Num(); ++i)
+			if (auto* FX = Particles[i].Get(); IsValid(FX))
+			{
+				const float Angle = 45.f + (PulseIndex - i)*90.f;
+				FX->SetRelativeLocation(FRotator(0,Angle,0).Vector()*175 + FVector(0,0,-65));
+				FX->ActivateSystem(true);
+			}
+	}
+	else if (IsValid(Particles[0]))
+		Particles[0]->ActivateSystem(true);
+}
+
 void AMobaGCN_Sigil::ShrinkRing()
 {
 	const float Fraction = FMath::Clamp(1. - (GetWorld()->GetTimeSeconds() - RingStart) / CountdownSeconds, .05, 1.);
@@ -160,15 +237,21 @@ bool AMobaGCN_Sigil::Recycle()
 void AMobaGCN_Sigil::ClearSigil()
 {
 	RestoreMesh();
-	if (IsValid(Ribbon))
-		Ribbon->DestroyComponent();
-	Ribbon = nullptr;
+	StopLayers();
 	GetWorldTimerManager().ClearTimer(RingTimer);
 	Inner->SetVisibility(false);
 	OuterRing->SetVisibility(false);
 }
-bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *, const FGameplayCueParameters &)
+bool AMobaGCN_Sigil::OnRemove_Implementation(AActor *Target, const FGameplayCueParameters &)
 {
+	if (Carrier.IsValid() && Target == Carrier.Get() && !Target->IsHidden() && Inner->IsVisible())
+	{
+		const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
+		const auto* Style = Palette ? Palette->Styles.Find(ActiveStyle) : nullptr;
+		if (Style && Style->ExitParticle)
+			UCascadeFunctionLibrary::SpawnEmitterAtLocation(this, Style->ExitParticle, Target->GetActorLocation(),
+				FRotator::ZeroRotator, FVector(Style->ParticleScale), true, EPSCPoolMethod::AutoRelease);
+	}
 	ClearSigil();
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	return true;
@@ -475,7 +558,9 @@ void UMobaGA_Hainuo::ResolveHit_Implementation(AActor *Source)
 	if (StartupInputTag == Ability_Skill_W)
 	{
 		Hero->Record();
+		Impact(GameplayCue_Hainuo_PortalIn, Hero->GetActorLocation(), 120);
 		SafeDash(*Hero, 450);
+		Impact(GameplayCue_Hainuo_PortalOut, Hero->GetActorLocation(), 120);
 		bool Close = false;
 		for (auto *Enemy : FindActorsInAimSphere(0, 550))
 			if (Enemy->IsA<AMobaHeroCharacter>() && CanHit(Hero, Enemy) && UMobaVisionSubsystem::CanSee(Hero, Enemy) &&
@@ -500,8 +585,7 @@ void UMobaGA_Hainuo::ResolveHit_Implementation(AActor *Source)
 	const float AP = Stats->GetAbilityPower();
 	if (Melee)
 	{
-		if (!Basic)
-			Impact(GameplayCue_Hainuo_Sweep, Hero->GetActorLocation(), 300.f);
+		Impact(GameplayCue_Hainuo_Sweep, Hero->GetActorLocation(), Basic ? 260.f : 300.f);
 		int32 Marked = 0;
 		for (auto *Enemy : FindActorsInAimSphere(0, Basic ? 260 : 300))
 		{

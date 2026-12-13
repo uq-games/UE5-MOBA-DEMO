@@ -7,7 +7,7 @@ out=root/'Saved'/f'Phase{phase}_Verification'
 log=(out/'PIE.log').read_text(encoding='utf8',errors='replace')
 if phase=='VFX' and len(sys.argv)==2:
     assembly=(out/'AssetAssembly.log').read_text(encoding='utf8',errors='replace')
-    assert 'FX READY 18 styles' in assembly
+    assert 'PHASE8 READY 28 styles' in assembly or 'FX READY 18 styles' in assembly
     assert not re.search(r'Failed to compile Material .*CombatFX|LogBlueprint: Error|LogLinker: Warning:.*?/Game/Blueprints/',log)
     assert not re.search(r'C4996|deprecated|error [A-Z]+\d+', (out/'EditorBuild.log').read_text(encoding='utf8',errors='replace'),re.I)
     for name,minimum in dict(forms=24,vault=12,field=18,rush=33,tower7=12,home=10,planes=16,army=16).items():

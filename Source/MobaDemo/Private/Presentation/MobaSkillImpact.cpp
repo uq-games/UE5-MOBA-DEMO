@@ -28,7 +28,7 @@ AMobaSkillImpact::AMobaSkillImpact()
 	ImpactParticles->SetAutoActivate(false);
 }
 
-void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue)
+void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue, bool bEmpowered)
 {
 	const UWorld* World = GetWorld();
 	if (!World || World->GetNetMode() == NM_DedicatedServer || !FMath::IsFinite(Radius) || Radius <= 0.0f)
@@ -41,13 +41,18 @@ void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue)
 	const auto* Palette = UMobaCuePalette::ForWorld(World);
 	const auto* Style = Palette ? Palette->Styles.Find(Cue) : nullptr;
 	const bool bStyled = Style && Style->Ground;
-	const auto Tint = bHostile ? HostileTint : (bStyled ? Style->Tint : FriendlyTint);
+	const auto Tint = bHostile ? HostileTint : FriendlyTint;
 	if (bStyled)
 	{
 		RingDuration = FMath::Max(Style->Seconds, .05f);
 		ImpactLifeSpan = FMath::Max(ImpactLifeSpan, RingDuration + .05f);
 		ImpactRing->SetDecalMaterial(Style->Ground);
-		Palette->AddRibbon(*this, *Style, Radius, 0.f, Tint, true);
+		const float Scale = Style->ParticleScale * (bEmpowered ? 1.35f : 1.f);
+		Palette->Emit(*this, Style->BurstParticle, Style->ParticleOffset, Scale);
+		for (auto& Particle : Style->Layers)
+			Palette->Emit(*this, Particle, Style->ParticleOffset, Scale);
+		if (bEmpowered)
+			Palette->Emit(*this, Style->ExitParticle, Style->ParticleOffset, Scale);
 	}
 	else if (RingMaterial)
 		ImpactRing->SetDecalMaterial(RingMaterial);
@@ -62,17 +67,22 @@ void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue)
 			ImpactRing->DecalSize = FVector(DecalDepth, 150.f / .96f, (Radius + 150.f) / .96f);
 			DynamicRingMaterial->SetScalarParameterValue(TEXT("Aspect"), (Radius + 150.f) / 150.f);
 		}
-		DynamicRingMaterial->SetVectorParameterValue(TintParameter, Tint);
+		if (bStyled && (Cue == MobaTags::GameplayCue_LiuEr_Cleave || Cue == MobaTags::GameplayCue_LiuEr_Finisher))
+			ImpactRing->DecalSize.Y *= Cue == MobaTags::GameplayCue_LiuEr_Cleave ? .64f : .36f;
+		if (bStyled)
+			Style->Apply(*DynamicRingMaterial, bHostile, World->GetTimeSeconds());
+		else
+			DynamicRingMaterial->SetVectorParameterValue(TintParameter, Tint);
 		DynamicRingMaterial->SetScalarParameterValue(StrengthParameter, 1.0f);
 		ImpactRing->SetVisibility(true);
 		ImpactRing->MarkRenderStateDirty();
 		SetActorTickEnabled(true);
 	}
-	if (ImpactParticleTemplate)
+	if (!bStyled && ImpactParticleTemplate)
 	{
 		ImpactParticles->SetTemplate(ImpactParticleTemplate);
 	}
-	if (ImpactParticles->Template)
+	if (!bStyled && ImpactParticles->Template)
 	{
 		ImpactParticles->SetRelativeScale3D(FVector(FMath::Clamp(Radius / FMath::Max(ParticleReferenceRadius, 0.01f), 0.3f, 2.0f)));
 		ImpactParticles->Activate(true);

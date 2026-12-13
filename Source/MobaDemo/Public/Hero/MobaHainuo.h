@@ -24,7 +24,15 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	void RestoreMesh();
 	void ClearSigil();
 	virtual bool Recycle() override;
-	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Ribbon;
+	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Accent;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UParticleSystemComponent>> Particles;
+	TWeakObjectPtr<AActor> Carrier;
+	FGameplayTag ActiveStyle;
+	FTimerHandle VisualTimer;
+	float NextPulse = 0;
+	int32 PulseIndex = 0;
+	void UpdateVisuals();
+	void StopLayers();
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> Phantoms;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();

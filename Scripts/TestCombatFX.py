@@ -2,18 +2,18 @@
 fx_tests={
     'vault':('SunSigil','SunImpact'),
     'rush':('SunSigil','SunImpact','SunRush'),
-    'forms':('TideSigil','TideImpact'),
+    'forms':('TideSigil','Sweep'),
     'field':('VoltSigil','VoltImpact'),
-    'home':('TideSigil','SunSigil'),
+    'home':('TideSigil','Cloud'),
     'tower7':('TideSigil','TideImpact'),
-    'planes':('VoltSigil',),
+    'planes':('VoltLock',),
     'army':('VoltImpact',),
 }
 original_test=globals()[case]
 def fx_run(server,clients,pcs):
     palette=G.get_game_state(server).get_editor_property('combat_effects')
     styles=palette.get_editor_property('styles')
-    check('FX palette loaded',len(styles)==18 and all(v.get_editor_property('ground') for v in styles.values()))
+    check('FX palette loaded',len(styles)>=28 and all(v.get_editor_property('ground') for v in styles.values()))
     active=cls('GCN_Sigil')
     burst=cls('SkillImpact')
     seen=[set(),set(),set()]
@@ -39,10 +39,9 @@ def fx_run(server,clients,pcs):
                         if age>(1.3 if case=='field' and name=='VoltSigil' else .095):
                             shot(pcs['Blue'],'FX_'+case+'_'+name)
                             photos.add(name)
-                for c in actor.get_components_by_class(u.StaticMeshComponent):
-                    mat=c.get_material(0)
-                    if isinstance(mat,u.MaterialInstanceDynamic) and c.is_visible():
-                        seen[index].add(mat.get_editor_property('parent').get_name().removeprefix('M_'))
+                for c in actor.get_components_by_class(u.ParticleSystemComponent):
+                    p=c.get_editor_property('template')
+                    if p and c.is_visible():seen[index].add(p.get_name())
     for delay in original_test(server,clients,pcs):
         end=now(server)+delay
         sample()
@@ -59,16 +58,17 @@ def fx_run(server,clients,pcs):
     check('FX no visuals on dedicated server',not seen[2])
     for name in fx_tests[case]:
         check('FX owner '+name,name in seen[0])
-    bands={'vault':'SunRibbon','rush':'SunRibbon','forms':'TideRibbon','home':'SunRibbon','field':'VoltRibbon'}
-    if case in bands:
-        check('FX local ribbon '+bands[case],bands[case] in seen[0])
+    layers={'vault':'P_Wukong_GreatSage_Toggle_StaffSwirls','rush':'p_StaffExtend_Shockwave',
+            'forms':'P_Gideon_Ultimate_Undertow','home':'P_Wukong_GreatSage_DJE_CloudStep','field':'P_Turret_DamageFX'}
+    if case in layers:
+        check('FX local particle '+layers[case],layers[case] in seen[0])
     if case in ('rush','forms','field'):
-        check('FX opposing client sees '+bands[case],bands[case] in seen[1])
+        check('FX opposing client sees '+layers[case],layers[case] in seen[1])
     if case=='tower7':
         check('FX restored tower effect on client','BP_FX_Hainuo_TurretRewind_C' in seen[0])
         check('FX no hidden tower rewind at enemy fountain','BP_FX_Hainuo_TurretRewind_C' not in seen[1])
     if case=='planes':
-        check('FX drone on owner and opponent',all('GCN_Milady_Drone_C' in s and 'VoltSigil' in s for s in seen[:2]))
+        check('FX drone on owner and opponent',all('GCN_Milady_Drone_C' in s and 'VoltLock' in s for s in seen[:2]))
     if case=='forms':
         check('FX anchor on owner and visible opponent',all('GCN_Hainuo_Anchor_C' in s for s in seen[:2]))
         check('FX sweep and domain on client',{'BP_FX_Hainuo_Sweep_C','GCN_Hainuo_Domain_C'}<=seen[0])
@@ -78,7 +78,7 @@ def fx_run(server,clients,pcs):
            'field':'Milady_UltMark','home':'LiuEr_CloudRecall','tower7':'Hainuo_Domain','planes':'Milady_Drone'}
     if case in names:
         def cleaned(w):
-            return not any(a.get_components_by_class(u.StaticMeshComponent) or
+            return not any(a.get_components_by_class(u.StaticMeshComponent) or a.get_components_by_class(u.ParticleSystemComponent) or
                            any(d.is_visible() for d in a.get_components_by_class(u.DecalComponent))
                            for a in units(w,active) if names[case] in a.get_class().get_name())
         check('FX expired cue cleared on both clients',all(cleaned(w) for w in clients))

@@ -14,11 +14,21 @@ struct MOBADEMO_API FMobaCueStyle
 	GENERATED_BODY()
 
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> Ground;
-	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> Ribbon;
-	UPROPERTY(EditAnywhere) FLinearColor Tint = FLinearColor::White;
-	UPROPERTY(EditAnywhere, meta=(ClampMin="0")) float Height = 0;
-	UPROPERTY(EditAnywhere, meta=(ClampMin="0")) float Seconds = 0;
-	UPROPERTY(EditAnywhere, meta=(ClampMin="0", ClampMax="1")) float RimScale = 0.9f;
+	UPROPERTY(EditAnywhere) FLinearColor DarkRimColor = FLinearColor(.02f,.07f,.16f);
+	UPROPERTY(EditAnywhere) FLinearColor PrimaryColor = FLinearColor(.06f,.62f,.94f);
+	UPROPERTY(EditAnywhere) FLinearColor CoreColor = FLinearColor(1,.82f,.38f);
+	UPROPERTY(EditAnywhere) TObjectPtr<class UParticleSystem> LoopParticle;
+	UPROPERTY(EditAnywhere) TObjectPtr<UParticleSystem> BurstParticle;
+	UPROPERTY(EditAnywhere) TArray<TObjectPtr<UParticleSystem>> Layers;
+	UPROPERTY(EditAnywhere) TObjectPtr<UParticleSystem> ExitParticle;
+	UPROPERTY(EditAnywhere) float ParticleScale = 1;
+	UPROPERTY(EditAnywhere) FVector ParticleOffset = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere) float RepeatInterval = 0;
+	UPROPERTY(EditAnywhere) float Seconds = 0;
+	UPROPERTY(EditAnywhere) TObjectPtr<UStaticMesh> AccentMesh;
+	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> AccentMeshMaterial;
+
+	void Apply(class UMaterialInstanceDynamic& Material, bool bHostile, float Start) const;
 };
 
 // The game state class supplies a shared palette. Each client owns its own instances and clock.
@@ -28,11 +38,11 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere) TObjectPtr<UStaticMesh> Shell;
 	UPROPERTY(EditAnywhere) TMap<FGameplayTag, FMobaCueStyle> Styles;
 
 	static void DisplayActorCue(class UAbilitySystemComponent* ASC, const class UGameplayEffect* Cosmetic, bool bActive);
 	static const UMobaCuePalette* ForWorld(const UWorld* World);
-	UStaticMeshComponent* AddRibbon(AActor& Owner, const FMobaCueStyle& Style, float Radius,
-		float BaseZ, FLinearColor Tint, bool bBurst) const;
+	static class UParticleSystemComponent* Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset,
+		float Scale, USceneComponent* Parent = nullptr, FName Socket = NAME_None);
+	static UStaticMeshComponent* AddAccent(AActor& Owner, const FMobaCueStyle& Style, float Radius, float Z);
 };

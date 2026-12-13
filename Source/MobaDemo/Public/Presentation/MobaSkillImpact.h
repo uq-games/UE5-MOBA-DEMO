@@ -17,7 +17,7 @@ class MOBADEMO_API AMobaSkillImpact : public AActor
 
 public:
 	AMobaSkillImpact();
-	void PlayImpact(float Radius, bool bHostile, FGameplayTag Cue);
+	void PlayImpact(float Radius, bool bHostile, FGameplayTag Cue, bool bEmpowered);
 
 protected:
 	virtual void Tick(float DeltaSeconds) override;

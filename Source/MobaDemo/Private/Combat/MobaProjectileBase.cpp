@@ -7,7 +7,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Particles/ParticleSystemComponent.h"
-#include "CascadeFunctionLibrary.h"
+#include "Presentation/MobaCuePalette.h"
+#include "Particles/ParticleSystem.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
 
@@ -21,9 +22,6 @@ AMobaProjectileBase::AMobaProjectileBase()
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	Body->SetupAttachment(RootComponent);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Trail = CreateDefaultSubobject<UParticleSystemComponent>(TEXT("Trail"));
-	Trail->SetupAttachment(RootComponent);
-	Trail->bAutoActivate = false;
 }
 AMobaProjectileBase *AMobaProjectileBase::Launch(AActor &Source, TSubclassOf<AMobaProjectileBase> Class,
 												 const FVector &Origin, const FVector &Direction, AActor *Target,
@@ -51,7 +49,9 @@ void AMobaProjectileBase::BeginPlay()
 		SetLifeSpan(MaxRange / FMath::Max(1.f, Speed) + 1.f);
 	if (GetNetMode() != NM_DedicatedServer && !bImpacted)
 	{
-		Trail->Activate(true);
+		for (auto* Template : {TrailTemplate.Get(), SecondaryTrail.Get()})
+			if (auto* FX = UMobaCuePalette::Emit(*this, Template, FVector::ZeroVector, TrailScale))
+				FlightFX.Add(FX);
 		OnProjectileLaunched();
 	}
 }
@@ -143,9 +143,10 @@ void AMobaProjectileBase::OnRep_Impact()
 	if (GetNetMode() == NM_DedicatedServer)
 		return;
 	Body->SetVisibility(false);
-	Trail->Deactivate();
-	if (ImpactParticles)
-		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), ImpactParticles, GetActorTransform());
+	for (auto& FX : FlightFX)
+		if (IsValid(FX)) FX->DestroyComponent();
+	FlightFX.Reset();
+	UMobaCuePalette::Emit(*this, ImpactParticles, FVector::ZeroVector, .68f);
 	OnProjectileImpacted(GetActorLocation());
 }
 void AMobaProjectileBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const

@@ -3,6 +3,8 @@
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "Engine/StaticMesh.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Engine/World.h"
 #include "Framework/MobaGameState.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -26,35 +28,48 @@ const UMobaCuePalette* UMobaCuePalette::ForWorld(const UWorld* World)
 	return State ? State->CombatEffects.Get() : nullptr;
 }
 
-UStaticMeshComponent* UMobaCuePalette::AddRibbon(AActor& Owner, const FMobaCueStyle& Style, float Radius,
-	float BaseZ, FLinearColor Tint, bool bBurst) const
+void FMobaCueStyle::Apply(UMaterialInstanceDynamic& Material, bool bHostile, float Start) const
 {
-	if (!Shell || !Style.Ribbon || Style.Height <= 0 || !Owner.GetRootComponent() || Owner.GetNetMode() == NM_DedicatedServer)
-		return nullptr;
-	const float Width = Radius * Style.RimScale;
-	const auto Extent = Shell->GetBounds().BoxExtent;
-	if (Width <= 0 || Extent.GetMin() <= 0)
-		return nullptr;
-	auto* Material = UMaterialInstanceDynamic::Create(Style.Ribbon, &Owner);
-	if (!Material)
-		return nullptr;
-	Material->SetVectorParameterValue(TEXT("Tint"), Tint);
-	Material->SetScalarParameterValue(TEXT("Born"), Owner.GetWorld()->GetTimeSeconds());
-	Material->SetScalarParameterValue(TEXT("Height"), Style.Height);
-	Material->SetScalarParameterValue(TEXT("Seconds"), Style.Seconds);
-	Material->SetScalarParameterValue(TEXT("Burst"), bBurst ? 1.f : 0.f);
+	Material.SetVectorParameterValue(TEXT("DarkRimColor"), bHostile ? FLinearColor(.14f,.01f,.03f) : DarkRimColor);
+	Material.SetVectorParameterValue(TEXT("PrimaryColor"), PrimaryColor);
+	Material.SetVectorParameterValue(TEXT("CoreColor"), CoreColor);
+	Material.SetScalarParameterValue(TEXT("Birth"), Start);
+	Material.SetScalarParameterValue(TEXT("Span"), Seconds);
+}
 
-	auto* Band = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
-	Band->SetCanEverAffectNavigation(false);
-	Band->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Band->SetGenerateOverlapEvents(false);
-	Band->SetCastShadow(false);
-	Band->SetReceivesDecals(false);
-	Band->SetStaticMesh(Shell);
-	Band->SetMaterial(0, Material);
-	Band->SetupAttachment(Owner.GetRootComponent());
-	Band->SetRelativeLocation(FVector(0, 0, BaseZ + Style.Height * .5f));
-	Band->SetRelativeScale3D(FVector(Width, Width, Style.Height * .5f) / Extent);
-	Band->RegisterComponent();
-	return Band;
+UParticleSystemComponent* UMobaCuePalette::Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset,
+	float Scale, USceneComponent* Parent, FName Socket)
+{
+	if (!Particle || Owner.GetNetMode() == NM_DedicatedServer || !Owner.GetRootComponent()) return nullptr;
+	auto* FX = NewObject<UParticleSystemComponent>(&Owner, NAME_None, RF_Transient);
+	FX->SetAutoActivate(false);
+	FX->SetCanEverAffectNavigation(false);
+	FX->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FX->SetCastShadow(false);
+	FX->SetupAttachment(Parent ? Parent : Owner.GetRootComponent(), Socket);
+	FX->SetRelativeLocation(Offset);
+	FX->SetRelativeScale3D(FVector(Scale));
+	FX->SetTemplate(Particle);
+	FX->RegisterComponent();
+	FX->ActivateSystem(true);
+	return FX;
+}
+
+UStaticMeshComponent* UMobaCuePalette::AddAccent(AActor& Owner, const FMobaCueStyle& Style, float Radius, float Z)
+{
+	if (!Style.AccentMesh || !Style.AccentMeshMaterial || Owner.GetNetMode() == NM_DedicatedServer)
+		return nullptr;
+	auto* Ring = NewObject<UStaticMeshComponent>(&Owner, NAME_None, RF_Transient);
+	Ring->SetCanEverAffectNavigation(false);
+	Ring->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ring->SetGenerateOverlapEvents(false);
+	Ring->SetCastShadow(false);
+	Ring->SetReceivesDecals(false);
+	Ring->SetStaticMesh(Style.AccentMesh);
+	Ring->SetMaterial(0, Style.AccentMeshMaterial);
+	Ring->SetupAttachment(Owner.GetRootComponent());
+	Ring->SetRelativeLocation(FVector(0, 0, Z + 66));
+	Ring->SetRelativeScale3D(FVector(Radius / FMath::Max(1., Style.AccentMesh->GetBounds().BoxExtent.GetMax())));
+	Ring->RegisterComponent();
+	return Ring;
 }

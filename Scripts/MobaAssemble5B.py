@@ -26,9 +26,8 @@ recall=timed(path+'Recall',1.5,'State.Combat.Untargetable','GameplayCue.Hainuo.R
 def bolt(name,speed,linear=False,**options):
     b=bp(combat+'BP_Hainuo'+name,'MobaHainuoBolt')
     obj=defaults(b)
-    vfx=comp(obj,'trail')
-    vfx.set_template(load('/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Primary/FX/P_Gideon_Primary_Projectile'))
-    vfx.set_relative_scale3d(u.Vector(.86,.49,.49) if linear else u.Vector(.45,.45,.45))
+    obj.set_editor_properties(dict(trail_template=load('/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Primary/FX/P_Gideon_Primary_Projectile'),
+                                   trail_scale=.49 if linear else .45))
     body=comp(obj,'body')
     body.set_static_mesh(load('/Engine/BasicShapes/Sphere'))
     body.set_relative_scale3d(u.Vector(.88,.10,.10) if name!='Orb' else u.Vector(.21,.21,.21))
