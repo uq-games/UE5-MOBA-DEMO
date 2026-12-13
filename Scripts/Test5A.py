@@ -30,7 +30,9 @@ def select_run(server,clients,pcs):
   if case=='liuer':shot(b,'MobaSelection')
   yield .18
   press_button(b,'LockHeroButton')
-  yield .25
+  for _ in range(15):
+   if ps(b).get_editor_property('hero_locked_in'):break
+   yield .05
   check('one locked, selection remains',ps(b).get_editor_property('hero_locked_in') and empty())
   press_button(r,'LockHeroButton')
  for i in range(65):
@@ -38,7 +40,7 @@ def select_run(server,clients,pcs):
   yield .1
  state['battle']=G.get_time_seconds(server)
  yield .3
- check('both locked, selected pawns at fountains',all('IN_PROGRESS' in phase(w) for w in [server,*clients]) and all(ps(pc).get_editor_property('hero_locked_in') and pick(pc)==h and 'BP_Hero_'+h in pc.get_controlled_pawn().get_class().get_name() and sign*pos(pc.get_controlled_pawn()).x>6000 for pc,h,sign in zip((b,r),choices,(-1,1))),[phase(server),str(pos(b.get_controlled_pawn())),str(pos(r.get_controlled_pawn()))])
+ check('both locked, selected pawns at fountains',all('IN_PROGRESS' in phase(w) for w in [server,*clients]) and all(ps(pc).get_editor_property('hero_locked_in') and pick(pc)==h and 'BP_Hero_'+h in pc.get_controlled_pawn().get_class().get_name() and abs(pos(pc.get_controlled_pawn()).x-sign*5735)<45 for pc,h,sign in zip((b,r),choices,(-1,1))),[phase(server),str(pos(b.get_controlled_pawn())),str(pos(r.get_controlled_pawn()))])
  state['pre']=state['pass']
  if case=='timeout':return
  yield from (globals().get(case) or testcase)(server,clients,pcs)

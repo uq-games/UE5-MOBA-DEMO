@@ -21,7 +21,8 @@ def economy(server,clients,pcs):
  pc=pcs['Blue']
  blue,red=[next(h for h in units(server,H) if side(h)==s) for s in ('Blue','Red')]
  start=pos(blue)
- red.teleport(u.Vector(-6940,0,120),u.Rotator())
+ other_start=pos(red)
+ red.teleport(start+u.Vector(810,0,20),u.Rotator())
  yield .6
  check('500 gold, level one, empty bag',500<=gold(blue)<=509 and level(blue)==1 and not bag(blue),wallet(blue).export_text())
  hooks=[]
@@ -42,7 +43,7 @@ def economy(server,clients,pcs):
  dmg(red,blue,70*factor)
  check('shield breaks, 30 HP lost once',attr(blue,'Shield')==0 and approx(hp(blue),hp0-30) and hooks==[(True,True,60),(True,True,40)],(hp0,hp(blue),hooks))
  delegate.remove_callable(absorb)
- red.teleport(u.Vector(7750,0,150),u.Rotator())
+ red.teleport(other_start,u.Rotator())
  mp=attr(blue,'Mana')
  yield .75
  check('own fountain heals both',hp(blue)==hp0 and attr(blue,'Mana')>mp,(hp(blue),attr(blue,'Mana')))
@@ -127,7 +128,7 @@ def economy(server,clients,pcs):
  def cue(w):
   return [a for a in units(w,cls('GCN_Neutral')) if not a.get_editor_property('hidden') and a.get_editor_property('aura').is_active()]
  if globals().get('fog'):
-  red.teleport(home+u.Vector(680,-160,20),u.Rotator())
+  red.teleport(home+u.Vector(220,-485,20),u.Rotator())
   yield .5
  for creep,bonus,exp,values in [(crab,80,90,{'MoveSpeed':45}),(elite,140,150,{'AttackDamage':20,'AbilityPower':35})]:
   old=level(blue)

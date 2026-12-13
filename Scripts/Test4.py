@@ -5,6 +5,8 @@ def vision(server,clients,pcs):
  blue,red=[next(h for h in units(server,H) if side(h)==s) for s in ('Blue','Red')]
  bush=next(x for x in units(server,cls('BushVolume')) if x.get_editor_property('bush_id')==1)
  bp=pos(bush)
+ depth=bush.get_editor_property("region").get_scaled_box_extent().y
+ homes=[pos(blue),pos(red)]
  def mark(x,y):return bp+u.Vector(x,y,0)
  def put(a,p):assert a.teleport(p,u.Rotator()),(str(a),str(p))
  def found(w,s):return [h for h in units(w,H) if side(h)==s]
@@ -29,7 +31,7 @@ def vision(server,clients,pcs):
   q=[sample(p,pos(h)) for h in ([blue,red] if s=='Blue' else [red,blue])]
   q.extend(sample(p,pos(structs(server,T,team))) for team in ([s,'Red'] if s=='Blue' else [s,'Blue']))
   check(s+' fog: own hero and tower only',q[0]>.8 and q[1]<.1 and q[2]>.8 and q[3]<.1,q)
- probe=u.Vector(-820,0,90)
+ probe=u.Vector(-430,0,90)
  dark=sample(b,probe)
  b.server_purchase_item('Item_IronSword')
  yield .35
@@ -37,8 +39,8 @@ def vision(server,clients,pcs):
  while G.get_time_seconds(server)<12+state.get('battle',0) and sample(b,probe)<.75:yield .45
  bright=sample(b,probe)
  check('advancing minions lift fog',dark<.1 and bright>.7,(dark,bright))
- put(red,mark(0,-325))
- put(blue,mark(0,-170))
+ put(red,mark(240,-depth-90))
+ put(blue,mark(0,-depth-40))
  yield .55
  check('visible outside grass',seen() and len(found(b,'Red'))==1 and not tagged(blue))
  dmg(red,blue,50)
@@ -51,7 +53,7 @@ def vision(server,clients,pcs):
   if i==0:
    u.SystemLibrary.execute_console_command(b,'Shot SHOWUI filename=MobaBush.png -nosuffix',b)
    yield .2
-  put(blue,mark(35,-172))
+  put(blue,mark(35,-depth-42))
   yield .52
   check('reentry '+str(i)+' health snapshot, color and collision',seen() and accurate(found(r,'Blue')[0],blue) and not tagged(blue) and not veil(b.get_controlled_pawn()) and found(r,'Blue')[0].get_actor_enable_collision(),(len(units(r,H)),hp(blue)))
  put(blue,bp)
@@ -91,8 +93,9 @@ def vision(server,clients,pcs):
  yield .45
  check('target lost clears target, timer and path',hidden() and not move.is_chasing() and red.get_velocity().length()<10,(hidden(),move.is_chasing(),str(red.get_velocity())))
  # Verify visibility re-entry of a non-player ASC. Keep the lane pawn away from attack range.
- put(blue,u.Vector(-7750,0,150))
- put(red,mark(-290,-550))
+ put(blue,homes[0])
+ # Keep the observer clear of the nearer blue tower during the minion visibility probes.
+ put(red,mark(355,-depth-48))
  while not any(side(m)=='Blue' and hp(m)>0 for m in units(server,M)):yield .3
  m=next(m for m in units(server,M) if side(m)=='Blue' and hp(m)>0)
  m.get_component_by_class(u.CharacterMovementComponent).disable_movement()
@@ -102,22 +105,27 @@ def vision(server,clients,pcs):
  yield .6
  check('minion hidden in brush',tagged(m) and not replicas(m,r))
  for i in range(2):
-  put(m,mark(120,-180))
+  put(m,mark(120,-depth-50))
   yield .55
   copies=replicas(m,r)
   check('minion re-enters with mesh and bar '+str(i),len(copies)==1 and accurate(copies[0],m) and copies[0].get_editor_property('mesh').get_material(0)==m.get_editor_property('mesh').get_material(0),len(copies))
   put(m,bp)
   yield .4
  neutral=cls('NeutralCreepCharacter')
- put(red,u.Vector(7750,0,150))
+ # A dead viewer has no sight. Reset at the fountain between the lane and camp scenarios.
+ put(red,homes[1])
+ for _ in range(60):
+  if not red.is_dead():break
+  yield .1
+ assert not red.is_dead()
  yield .5
  check('neutral culled for distant viewers',not units(b,neutral) and not units(r,neutral))
  for i in range(2):
   put(red,u.Vector(0,1080,95))
   yield .5
   local=units(r,neutral)
-  check('only nearby crab visible, bar restored '+str(i),len(local)==1 and 'River' in local[0].get_name() and accurate(local[0],next(a for a in units(server,neutral) if 'River' in a.get_name())),len(local))
-  put(red,u.Vector(7750,0,150))
+  check('only nearby crab visible, bar restored '+str(i),len(local)==1 and 'River' in local[0].get_name() and accurate(local[0],next(a for a in units(server,neutral) if 'River' in a.get_name())),(len(local),hp(red),str(pos(red)),[str(pos(c)) for c in units(server,neutral)]))
+  put(red,homes[1])
   yield .45
   check('crab removed again '+str(i),not units(r,neutral))
  # The actual four bushes are outside turret range. Move one only in the DS test world.
@@ -134,14 +142,14 @@ def vision(server,clients,pcs):
  check('tower reacquires with vision',tower.get_locked_target()==blue)
  # Kill outside of red's vision and reintroduce the dead avatar before respawn.
  put(blue,u.Vector(-1300,-500,95))
- put(red,u.Vector(7750,0,150))
+ put(red,homes[1])
  yield .45
  check('red has no avatar reference before unseen death',hidden())
  dmg(red,blue,9999)
  yield .4
- put(red,u.Vector(-1300,-790,95))
+ put(red,u.Vector(-1300,-710,95))
  yield .55
  check('re-entering dead avatar takes the dead snapshot',seen() and found(r,'Blue')[0].is_dead())
- put(red,u.Vector(-6940,0,120))
+ put(red,homes[0]+u.Vector(810,0,20))
  yield 5.2
  check('respawn re-enters alive with full health',seen() and accurate(found(r,'Blue')[0],blue) and hp(blue)==attr(blue,'MaxHealth'))

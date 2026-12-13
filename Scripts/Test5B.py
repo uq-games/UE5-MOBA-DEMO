@@ -73,9 +73,9 @@ def hainuo(server,clients,pcs):
  # Isolate the second target. Teleporting restores walking on this pawn, so stop its lane AI as well.
  minion.get_controller().un_possess()
  minion.get_component_by_class(u.CharacterMovementComponent).disable_movement()
- goto(blue,-1270,610)
- goto(red,-800,610)
- goto(minion,-920,990)
+ goto(blue,-1270,362)
+ goto(red,-800,362)
+ goto(minion,-920,742)
  yield .6
  castat(b,'Move',minion)
  yield 1.15
@@ -93,8 +93,9 @@ def hainuo(server,clients,pcs):
   echo=echo or bool(bolts('Echo'))
  check('linear spear plus homing echo on other marked enemy',spear and echo and marks(red) and hp(red)<before and hp(minion)<secondary,(spear,echo,before,hp(red),secondary,hp(minion)))
  # Keep the next anchor clear of units and force a tower shot while returning.
- goto(blue,760,-525)
- goto(red,1380,-525)
+ tower_x=pos(structs(server,T,"Red")).x
+ goto(blue,tower_x-1590,-525)
+ goto(red,tower_x-970,-525)
  restorehero(blue)
  dmg(red,blue,57.5)
  yield .45
@@ -104,7 +105,7 @@ def hainuo(server,clients,pcs):
  yield .66
  check('pre-dash anchor location and health',len(anchors(server))==1 and (pos(anchors(server)[0])-origin).length()<25 and approx(anchors(server)[0].get_editor_property('recorded_health'),high),(str(origin),[str(pos(a)) for a in anchors(server)],high))
  goto(red,origin.x+180,origin.y)
- goto(blue,1675,-80)
+ goto(blue,tower_x-675,-80)
  dmg(red,blue,(hp(blue)+attr(blue,'Shield')-150)*(1+attr(blue,'Armor')*.01))
  tower=structs(server,T,'Red')
  def towerbolts():return [a for a in units(server,P) if a.get_owner()==tower]

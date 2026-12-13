@@ -13,8 +13,9 @@ def liuer(server,clients,pcs):
   t.import_text('(GameplayTags=((TagName="Cooldown.Skill.W")))')
   asc(blue).remove_active_effects_with_granted_tags(t)
  def buff(k):return tagged(blue,'State.Buff.LiuEr'+k)
- at(blue,-1650,470)
- at(red,-1350,470)
+ # Hold the 300 cm range test between the two beds, clear of the earlier minion wave.
+ at(blue,-150,1000)
+ at(red,150,1000)
  yield .6
  check('4 granted skills per hero, ABP and QWE HUD',all(len(asc(h).get_all_abilities())==4 and 'ABP_MobaLiuEr' in h.get_editor_property('mesh').get_anim_instance().get_class().get_name() for h in (blue,red,b.get_controlled_pawn(),r.get_controlled_pawn())) and all(str(widget(ui(pc),u.TextBlock,'Slot'+k).get_text()).startswith(k) for pc in (b,r) for k in 'QWE'))
  ad=attr(blue,'AttackDamage')
@@ -82,8 +83,8 @@ def liuer(server,clients,pcs):
  check('clone expires without reward',not clones() and xp(red)==prev)
  bush=next(a for a in units(server,cls('BushVolume')) if a.get_editor_property('bush_id')==1)
  bp=pos(bush)
- at(blue,bp.x,bp.y-190)
- at(red,bp.x+640,bp.y-290)
+ at(blue,bp.x,bp.y-330)
+ at(red,bp.x+640,bp.y-430)
  reset()
  yield .5
  cast('SkillW',around(blue,-450,0))
@@ -94,7 +95,7 @@ def liuer(server,clients,pcs):
  clone.teleport(bp,u.Rotator())
  yield .42
  check('clone disappears in grass',not clones(r) and tagged(clone,'State.InBush') and clones(b))
- clone.teleport(bp+u.Vector(0,-190,0),u.Rotator())
+ clone.teleport(bp+u.Vector(0,-330,0),u.Rotator())
  yield .42
  check('clone re-enters on exit',len(clones(r))==1 and not tagged(clone,'State.InBush'),(str(pos(red)),hp(red),str(pos(clone)),len(clones(r)),tagged(clone,'State.InBush')))
  tower=structs(server,T,'Blue')

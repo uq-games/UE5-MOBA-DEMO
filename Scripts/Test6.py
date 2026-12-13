@@ -77,8 +77,9 @@ def rematch(server,clients,pcs):
  restorehero(blue)
  bush=next(a for a in units(server,cls('BushVolume')) if a.get_editor_property('bush_id')==1)
  bp=pos(bush)
- goto(blue,bp.x,bp.y-322)
- goto(red,bp.x,bp.y-172)
+ depth=bush.get_editor_property("region").get_scaled_box_extent().y
+ goto(blue,bp.x,bp.y-depth-192)
+ goto(red,bp.x,bp.y-depth-42)
  yield .64
  check('both heroes visible on map',len(markers(b))==len(markers(r))==2,[len(markers(pc)) for pc in (b,r)])
  dark=sample6(b,pos(structs(server,N,'Red')))
@@ -169,8 +170,8 @@ def roundtwo():
  check('fresh abilities, mana and no cooldowns',all(len(asc(h).get_all_abilities())==4 and attr(h,'Mana')==attr(h,'MaxMana') and all(not tagged(h,'Cooldown.Skill.'+k) for k in 'QWE') for h in (blue,red,b.get_controlled_pawn(),r.get_controlled_pawn())))
  yield 5
  check('one initial wave, one income timer',len(units(server,M))==6 and not units(server,cls('NeutralCreepCharacter')) and 515<=gold(blue)<=521,(len(units(server,M)),gold(blue)))
- goto(blue,-1400,440)
- goto(red,-890,440)
+ goto(blue,-990,440)
+ goto(red,-480,440)
  yield .66
  yield from fire(r,'SkillQ',blue,1.19)
  check('second round combat live',hp(blue)<attr(blue,'MaxHealth') and tagged(red,'Cooldown.Skill.Q'))

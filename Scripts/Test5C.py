@@ -56,8 +56,8 @@ def swarm(server,clients,pcs):
  check('W starts at three, AP item purchased',charges(blue)==charges(b.get_controlled_pawn())==3 and attr(blue,'AbilityPower')==75)
  while G.get_time_seconds(server)<state['battle']+5.3:yield .2
  enemies=[a for a in units(server,M) if side(a)=='Red']
- goto(blue,-920,-750)
- goto(enemies[0],-1120,-750)
+ goto(blue,-920,-675)
+ goto(enemies[0],-1120,-675)
  dmg(blue,enemies[0],5000)
  yield .28
  oldest=mechs(server)[0]
@@ -72,7 +72,7 @@ def swarm(server,clients,pcs):
  text=str(widget(ui(b),u.TextBlock,'SlotW').get_text())
  check('sixth evicts oldest, one of three with next recharge HUD',len(mechs(server))==5 and not u.SystemLibrary.is_valid(oldest) and charges(blue)==1 and '1/3' in text and 's' in text,(len(mechs(server)),str(oldest),text))
  shot(b,'MiladySquad')
- goto(blue,-1650,-1380)
+ goto(blue,-1210,-1380)
  yield .43
  prior=set(a.get_name() for a in mechs(server))
  yield from fire(b,'SkillW',around(blue,0,-1000),.6)
@@ -86,7 +86,7 @@ def swarm(server,clients,pcs):
  cohort=[a.get_name() for a in mechs(server)]
  for bot in mechs(server):
   if bot.get_controller():bot.get_controller().un_possess()
-  goto(bot,-4300,-520+105*cohort.index(bot.get_name()))
+  goto(bot,-4680,-370+140*cohort.index(bot.get_name()))
  prev=xp(red)
  yield 2.1
  check('recharges first layer in background',charges(blue)==charges(b.get_controlled_pawn())==1,charges(blue))
