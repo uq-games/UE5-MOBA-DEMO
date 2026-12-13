@@ -86,6 +86,14 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		NextPulse = Style->RepeatInterval;
 		PulseIndex = 0;
 		Accent = Palette->AddAccent(*this, *Style, Radius, Z);
+		if (Accent)
+		{
+			AccentSize = Accent->GetRelativeScale3D();
+			AccentOffset = Accent->GetRelativeLocation();
+			Star = Accent->CreateDynamicMaterialInstance(0);
+			for (int i = 1; i < Accent->GetNumMaterials(); ++i)
+				Accent->SetMaterial(i, Star);
+		}
 		const FVector Offset = Style->ParticleOffset + FVector(0, 0, Z);
 		auto AddLayer = [&](UParticleSystem* Template) {
 			if (auto* FX = Palette->Emit(*this, Template, Offset, Style->ParticleScale))
@@ -146,6 +154,7 @@ void AMobaGCN_Sigil::StopLayers()
 	if (IsValid(Accent))
 		Accent->DestroyComponent();
 	Accent = nullptr;
+	Star = nullptr;
 	Carrier.Reset();
 	ActiveStyle = {};
 }
@@ -187,8 +196,15 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (Accent)
 	{
 		Accent->SetVisibility(bVisible);
-		if (bVisible)
-			Accent->SetRelativeRotation(FRotator(68, Age * 32, 0));
+		auto* Mage = Cast<AMobaHainuo>(Target->GetOwner());
+		const bool Close = Mage && Mage->GetAbilitySystemComponent() &&
+		                   Mage->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Form_Ranged) &&
+		                   FVector::Dist2D(Mage->GetActorLocation(), Target->GetActorLocation()) < 120;
+		Accent->SetRelativeRotation(FRotator(Close ? 0 : 68, Age * 32, 0));
+		Accent->SetRelativeScale3D(AccentSize * (Close ? .45f : 1.f));
+		Accent->SetRelativeLocation(Close ? FVector(0, 0, -78) : AccentOffset);
+		if (Star)
+			Star->SetScalarParameterValue("Opacity", Close ? .30f : 1.f);
 	}
 	if (!bVisible || Style->RepeatInterval <= 0 || Age < NextPulse || Particles.IsEmpty())
 		return;

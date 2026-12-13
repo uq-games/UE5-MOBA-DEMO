@@ -32,8 +32,8 @@ void AMobaCameraRig::FollowPawn(const APawn* Target, float DeltaSeconds, bool bS
 
 	const FVector TargetLocation = Target->GetActorLocation();
 	const FVector CurrentLocation = GetActorLocation();
-	const bool bCut = bSnap || FollowedPawn.Get() != Target
-		|| FVector::DistSquared(CurrentLocation, TargetLocation) > FMath::Square(FollowCutDistance);
+	const bool bCut = bSnap || FollowedPawn.Get() != Target ||
+	                  FVector::DistSquared(CurrentLocation, TargetLocation) > FMath::Square(FollowCutDistance);
 	FollowedPawn = Target;
 
 	const float FollowAlpha = bCut ? 1.0f : 1.0f - FMath::Exp(-FollowResponse * DeltaSeconds);
@@ -55,7 +55,8 @@ void AMobaCameraRig::Pan(FVector2D ScreenDirection, float DeltaSeconds)
 
 void AMobaCameraRig::AdjustZoom(float AxisValue)
 {
-	CameraBoom->TargetArmLength = FMath::Clamp(CameraBoom->TargetArmLength - AxisValue * ZoomStep, MinZoomLength, FMath::Max(MinZoomLength, MaxZoomLength));
+	CameraBoom->TargetArmLength = FMath::Clamp(CameraBoom->TargetArmLength - AxisValue * ZoomStep, MinZoomLength,
+	                                           FMath::Max(MinZoomLength, MaxZoomLength));
 }
 
 void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
@@ -63,4 +64,16 @@ void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
 	FRotator Rotation = CameraBoom->GetRelativeRotation();
 	Rotation.Yaw = BlueViewYaw + (bRedTeam ? OppositeTeamYawOffset : 0.f);
 	CameraBoom->SetRelativeRotation(Rotation);
+}
+
+void AMobaCameraRig::ImpactKick()
+{
+	KickStart = GetWorld()->GetTimeSeconds();
+}
+void AMobaCameraRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	float A = (GetWorld()->GetTimeSeconds() - KickStart) / .14f;
+	if (A >= 0 && A < 1)
+		OutResult.Location.Z += 7.5f * (1 - A) * FMath::Sin(4 * PI * A);
 }

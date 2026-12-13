@@ -14,7 +14,7 @@ AMobaDamageNumber::AMobaDamageNumber()
 	NumberWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
-void AMobaDamageNumber::ShowDamage(float Damage)
+void AMobaDamageNumber::ShowDamage(float Damage, EMobaNumberStyle Style)
 {
 	if (GetNetMode() == NM_DedicatedServer)
 	{
@@ -30,7 +30,7 @@ void AMobaDamageNumber::ShowDamage(float Damage)
 	if (UMobaDamageNumberWidget* Widget = Cast<UMobaDamageNumberWidget>(NumberWidget->GetUserWidgetObject()))
 	{
 		Widget->SetVisibility(ESlateVisibility::HitTestInvisible);
-		Widget->Present(Damage);
+		Widget->Present(Damage, Style);
 		SetLifeSpan(FMath::Max(DisplayDuration, 0.01f));
 		SetActorTickEnabled(!FMath::IsNearlyZero(RiseDistance));
 	}

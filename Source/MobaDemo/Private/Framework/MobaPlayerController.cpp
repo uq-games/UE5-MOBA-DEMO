@@ -28,6 +28,9 @@
 #include "Framework/MobaCheatManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Presentation/MobaDamageNumber.h"
+#include "CascadeFunctionLibrary.h"
+#include "Particles/ParticleSystem.h"
 
 void AMobaPlayerController::Server_RequestRematch_Implementation()
 {
@@ -43,10 +46,30 @@ void AMobaPlayerController::Client_Announce_Implementation(FGameplayTag Event, F
 		BattleHUD->Announce(Event, Team);
 }
 
-void AMobaPlayerController::Client_PlayFeedback_Implementation(USoundBase* Sound)
+void AMobaPlayerController::Client_PlayFeedback_Implementation(FSoftObjectPath Clip)
 {
-	if (IsLocalController() && Sound)
-		UGameplayStatics::PlaySound2D(this, Sound);
+	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer || Clip.IsNull())
+		return;
+	if (auto* Sound = Cast<USoundBase>(Clip.TryLoad()))
+		UGameplayStatics::PlaySound2D(this, Sound, .55f);
+}
+void AMobaPlayerController::Client_Reward_Implementation(FVector_NetQuantize Location, int32 Gold, bool Leveled)
+{
+	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer)
+		return;
+	if (RewardNumber && Gold > 0)
+		if (auto* Number =
+		        GetWorld()->SpawnActor<AMobaDamageNumber>(RewardNumber, FVector(Location), FRotator::ZeroRotator))
+			Number->ShowDamage(Gold, EMobaNumberStyle::Gold);
+	if (Leveled && GetPawn())
+	{
+		if (auto* Sound = LevelSound.LoadSynchronous())
+			UGameplayStatics::PlaySound2D(this, Sound);
+		if (LevelBurst)
+			UCascadeFunctionLibrary::SpawnEmitterAtLocation(
+			    this, LevelBurst, GetPawn()->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator,
+			    FVector(.75f), true, EPSCPoolMethod::AutoRelease);
+	}
 }
 
 void AMobaPlayerController::Server_SelectHero_Implementation(FName HeroId)
@@ -174,8 +197,8 @@ void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
 	{
 		const int32 Before = PS->Inventory->EquippedItems.Num();
 		PS->Inventory->Purchase(ItemId);
-		if (PS->PurchaseSound && PS->Inventory->EquippedItems.Num() > Before)
-			Client_PlayFeedback(PS->PurchaseSound);
+		if (!ShopSound.IsNull() && PS->Inventory->EquippedItems.Num() > Before)
+			Client_PlayFeedback(ShopSound.ToSoftObjectPath());
 	}
 }
 

@@ -10,6 +10,10 @@
 #include "Net/UnrealNetwork.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimInstance.h"
+#include "Presentation/MobaDamageNumber.h"
+#include "Framework/MobaPlayerController.h"
+#include "Vision/MobaVision.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 
 AMobaHeroCharacter::AMobaHeroCharacter()
 {
@@ -98,6 +102,13 @@ void AMobaHeroCharacter::DetachAbilitySystem()
 		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
 		    .Remove(MoveSpeedChangedDelegateHandle);
 	}
+	if (ASC)
+	{
+		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute()).Remove(HealthChanged);
+		ASC->AbilityCommittedCallbacks.Remove(CastCommitted);
+	}
+	HealthChanged.Reset();
+	CastCommitted.Reset();
 	MoveSpeedChangedDelegateHandle.Reset();
 	AbilitySystemComponent.Reset();
 	AttributeSet.Reset();
@@ -111,6 +122,11 @@ void AMobaHeroCharacter::BindAttributeCallbacks()
 		return;
 	}
 
+	if (GetNetMode() != NM_DedicatedServer)
+		HealthChanged = ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetHealthAttribute())
+		                    .AddUObject(this, &AMobaHeroCharacter::HealthFeedback);
+	if (HasAuthority())
+		CastCommitted = ASC->AbilityCommittedCallbacks.AddUObject(this, &AMobaHeroCharacter::CastFeedback);
 	MoveSpeedChangedDelegateHandle =
 	    ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
 	        .AddUObject(this, &AMobaHeroCharacter::OnMoveSpeedChanged);
@@ -238,4 +254,27 @@ void AMobaHeroCharacter::FinishKinetic(bool Success)
 	StopKinetic();
 	if (Callback)
 		Callback();
+}
+
+void AMobaHeroCharacter::HealthFeedback(const FOnAttributeChangeData& Data)
+{
+	const float Amount = Data.NewValue - Data.OldValue;
+	if (Amount < 1 || Data.OldValue <= 0 || IsDead() || !RecoveryNumber || IsHidden() ||
+	    GetNetMode() == NM_DedicatedServer)
+		return;
+	if (auto* Number = GetWorld()->SpawnActor<AMobaDamageNumber>(
+	        RecoveryNumber, GetActorLocation() + FVector(0, 0, 110), FRotator::ZeroRotator))
+		Number->ShowDamage(Amount, EMobaNumberStyle::Healing);
+}
+void AMobaHeroCharacter::CastFeedback(UGameplayAbility* Ability)
+{
+	auto* Skill = Cast<UMobaGameplayAbility>(Ability);
+	if (!HasAuthority() || !Skill || Skill->ActivationSound.IsNull())
+		return;
+	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		auto* PC = Cast<AMobaPlayerController>(It->Get());
+		if (PC && PC->GetPawn() != this && UMobaVisionSubsystem::CanSee(PC->GetPawn(), this))
+			PC->Client_PlayFeedback(Skill->ActivationSound.ToSoftObjectPath());
+	}
 }

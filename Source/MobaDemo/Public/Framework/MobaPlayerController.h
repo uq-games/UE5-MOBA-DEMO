@@ -24,7 +24,13 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	AMobaPlayerController();
 	UFUNCTION(Server, Reliable) void Server_RequestRematch();
 	UFUNCTION(Client, Unreliable) void Client_Announce(FGameplayTag Event, FGameplayTag Team);
-	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(class USoundBase* Sound);
+	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(FSoftObjectPath Clip);
+	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> ShopSound;
+	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> LevelSound;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UParticleSystem> LevelBurst;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaDamageNumber> RewardNumber;
+	UFUNCTION(Client, Unreliable) void Client_Reward(FVector_NetQuantize Location, int32 Gold, bool Leveled);
+
 	UFUNCTION(Server, Reliable) void Server_DemoCommand(uint8 Action, int32 Value);
 	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_SelectHero(FName HeroId);
 	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_LockInHero();

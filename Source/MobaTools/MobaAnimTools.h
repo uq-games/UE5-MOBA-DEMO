@@ -8,6 +8,9 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
   public:
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static void PlayShowcase(class ULevelEditorPlaySettings* Settings);
+
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool SequenceMontage(class UAnimMontage* Montage, const TArray<UAnimSequence*>& Clips,
 	                            const TArray<float>& Times, bool Loop);
 

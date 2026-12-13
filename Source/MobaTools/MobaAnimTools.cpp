@@ -230,3 +230,20 @@ bool UMobaAnimTools::SequenceMontage(UAnimMontage* Montage, const TArray<UAnimSe
 	Montage->PostEditChange();
 	return FMath::IsNearlyEqual(Montage->GetPlayLength(), At, .01f);
 }
+
+#include "Editor.h"
+#include "Editor/UnrealEdEngine.h"
+#include "UnrealEdGlobals.h"
+#include "Settings/LevelEditorPlaySettings.h"
+void UMobaAnimTools::PlayShowcase(ULevelEditorPlaySettings* Settings)
+{
+	if (!Settings || !GUnrealEd)
+		return;
+	Settings->NewWindowWidth = 1920;
+	Settings->NewWindowHeight = 1080;
+	Settings->SetClientWindowSize(FIntPoint(1920, 1080));
+	FRequestPlaySessionParams Params;
+	Params.WorldType = EPlaySessionWorldType::PlayInEditor;
+	Params.EditorPlaySettings = Settings;
+	GUnrealEd->RequestPlaySession(Params);
+}

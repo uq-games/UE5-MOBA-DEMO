@@ -24,10 +24,18 @@ class MOBADEMO_API AMobaTurretActor : public AMobaStructureBase
 	void SampleHealth();
 
   public:
-	UFUNCTION(BlueprintPure, Category="Attack") AActor* GetLockedTarget() const { return CurrentTarget; }
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
+	UFUNCTION(BlueprintPure, Category = "Attack") AActor* GetLockedTarget() const
+	{
+		return CurrentTarget;
+	}
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	virtual void Tick(float DeltaSeconds) override;
 	void StopAttacking();
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UDecalComponent> RangeRingDecal;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> RangeRingMaterial;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Ring;
+	FTimerHandle RangeCheck;
+	void UpdateWarning();
 
   protected:
 	virtual void BeginPlay() override;
@@ -47,16 +55,16 @@ class MOBADEMO_API AMobaTurretActor : public AMobaStructureBase
 	UPROPERTY(VisibleAnywhere, Category = "Visual")
 	TObjectPtr<UStaticMeshComponent> TargetBeam;
 	UFUNCTION(BlueprintImplementableEvent)
-	void OnTurretTargetChanged(AActor *NewTarget, bool bIsTargetingLocalPlayer);
+	void OnTurretTargetChanged(AActor* NewTarget, bool bIsTargetingLocalPlayer);
 
   private:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentTarget)
 	TObjectPtr<AActor> CurrentTarget;
 	UFUNCTION()
 	void OnRep_CurrentTarget();
-	void SetTarget(AActor *NewTarget);
+	void SetTarget(AActor* NewTarget);
 	void Scan();
-	void OnDamage(AActor &Victim, AActor *Attacker, float Damage);
+	void OnDamage(AActor& Victim, AActor* Attacker, float Damage);
 	FTimerHandle ScanTimer;
 	double NextShot = 0;
 };

@@ -3,6 +3,13 @@
 #include "GameFramework/Actor.h"
 #include "MobaDamageNumber.generated.h"
 
+enum class EMobaNumberStyle : uint8
+{
+	Damage,
+	Critical,
+	Healing,
+	Gold
+};
 class UMobaDamageNumberWidget;
 class UWidgetComponent;
 
@@ -11,11 +18,11 @@ class MOBADEMO_API AMobaDamageNumber : public AActor
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaDamageNumber();
-	void ShowDamage(float Damage);
+	void ShowDamage(float Damage, EMobaNumberStyle Style = EMobaNumberStyle::Damage);
 
-protected:
+  protected:
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Damage Number")

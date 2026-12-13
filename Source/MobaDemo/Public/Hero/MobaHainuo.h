@@ -27,6 +27,8 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Accent;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UParticleSystemComponent>> Particles;
 	TWeakObjectPtr<AActor> Carrier;
+	FVector AccentSize, AccentOffset;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Star;
 	FGameplayTag ActiveStyle;
 	FTimerHandle VisualTimer;
 	float NextPulse = 0;

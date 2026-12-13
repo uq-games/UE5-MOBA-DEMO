@@ -157,6 +157,8 @@ void AMobaGameMode::StartSolo(APlayerController* Player, FName Enemy)
 	if (!GS->Hero(Pick))
 		Pick = "LiuEr";
 	if (Enemy.IsNone())
+		Enemy = FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("EnemyHero")));
+	if (Enemy.IsNone())
 		Enemy = Pick == "LiuEr" ? "Hainuo" : "LiuEr";
 	if (!GS->Hero(Pick) || !GS->Hero(Enemy))
 		return;
@@ -377,7 +379,12 @@ void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplay
 	    PS->GetTeamTag() == IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim))
 		return;
 	if (const auto* Reward = GS->Economy->Rewards.Find(UnitType))
+	{
+		const int32 Before = PS->Inventory->Wallet.Level;
 		PS->Inventory->Award(Reward->Gold, Reward->Experience);
+		if (auto* PC = Cast<AMobaPlayerController>(PS->GetOwner()))
+			PC->Client_Reward(Victim.GetActorLocation(), Reward->Gold, PS->Inventory->Wallet.Level > Before);
+	}
 	if (auto* Creep = Cast<AMobaNeutralCreepCharacter>(&Victim))
 	{
 		if (auto* ASC = PS->GetAbilitySystemComponent())

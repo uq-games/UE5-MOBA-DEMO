@@ -15,31 +15,31 @@ UMobaAttributeSet::UMobaAttributeSet()
 	InitCritDamage(1.5f);
 }
 
-void UMobaAttributeSet::OnRep_CritChance(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_CritChance(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, CritChance, Previous);
 }
-void UMobaAttributeSet::OnRep_CritDamage(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_CritDamage(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, CritDamage, Previous);
 }
-void UMobaAttributeSet::OnRep_Energy(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_Energy(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, Energy, Previous);
 }
-void UMobaAttributeSet::OnRep_MaxEnergy(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_MaxEnergy(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, MaxEnergy, Previous);
 }
-void UMobaAttributeSet::OnRep_DamageReduction(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_DamageReduction(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, DamageReduction, Previous);
 }
-void UMobaAttributeSet::OnRep_LifeSteal(const FGameplayAttributeData &Previous)
+void UMobaAttributeSet::OnRep_LifeSteal(const FGameplayAttributeData& Previous)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UMobaAttributeSet, LifeSteal, Previous);
 }
-void UMobaAttributeSet::PostAttributeChange(const FGameplayAttribute &Attribute, float OldValue, float NewValue)
+void UMobaAttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)
 {
 	Super::PostAttributeChange(Attribute, OldValue, NewValue);
 	if (Attribute == GetMaxEnergyAttribute() && GetEnergy() > NewValue && GetOwningAbilitySystemComponent() &&
@@ -58,7 +58,6 @@ void UMobaAttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, LifeSteal, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, Shield, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, AbilityPower, COND_None, REPNOTIFY_Always);
-
 
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, Health, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UMobaAttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
@@ -99,7 +98,8 @@ void UMobaAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	{
 		NewValue = FMath::Max(NewValue, 0.0f);
 	}
-	else if (Attribute == GetMoveSpeedAttribute() || Attribute == GetShieldAttribute() || Attribute == GetAbilityPowerAttribute())
+	else if (Attribute == GetMoveSpeedAttribute() || Attribute == GetShieldAttribute() ||
+	         Attribute == GetAbilityPowerAttribute())
 	{
 		NewValue = FMath::Max(NewValue, 0.0f);
 	}
@@ -108,7 +108,7 @@ void UMobaAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
-	const auto &Changed = Data.EvaluatedData.Attribute;
+	const auto& Changed = Data.EvaluatedData.Attribute;
 	if (Changed == GetCritChanceAttribute())
 		SetCritChance(FMath::Clamp(GetCritChance(), 0.f, 1.f));
 	if (Changed == GetLifeStealAttribute())
@@ -128,7 +128,8 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 		SetIncomingDamage(0.0f);
 
 		const AActor* Owner = Data.Target.GetOwner();
-		if (!IsValid(Owner) || !Owner->HasAuthority() || !FMath::IsFinite(LocalIncomingDamage) || LocalIncomingDamage <= 0.0f)
+		if (!IsValid(Owner) || !Owner->HasAuthority() || !FMath::IsFinite(LocalIncomingDamage) ||
+		    LocalIncomingDamage <= 0.0f)
 		{
 			return;
 		}
@@ -140,8 +141,9 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			return;
 		}
 
-		#if !UE_BUILD_SHIPPING
-		if (Data.Target.HasMatchingGameplayTag(MobaTags::State_Debug_God)) return;
+#if !UE_BUILD_SHIPPING
+		if (Data.Target.HasMatchingGameplayTag(MobaTags::State_Debug_God))
+			return;
 #endif
 		const float PreviousHealth = GetHealth();
 		const float MitigatedDamage = FMath::Min(
@@ -149,8 +151,10 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 		                                      (100.0f / (100.0f + FMath::Max(GetArmor(), 0.0f))));
 		const float Absorbed = FMath::Min(GetShield(), MitigatedDamage);
 		const float HealthDamage = MitigatedDamage - Absorbed;
-		if (Absorbed > 0) SetShield(GetShield() - Absorbed);
-		if (HealthDamage > 0) SetHealth(FMath::Max(0.f, PreviousHealth - HealthDamage));
+		if (Absorbed > 0)
+			SetShield(GetShield() - Absorbed);
+		if (HealthDamage > 0)
+			SetHealth(FMath::Max(0.f, PreviousHealth - HealthDamage));
 		AActor* Attacker = Data.EffectSpec.GetEffectContext().GetEffectCauser();
 		if (!Cast<IMobaCombatUnitInterface>(Attacker))
 		{
@@ -175,8 +179,8 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			if (Data.EffectSpec.GetDynamicAssetTags().HasTagExact(MobaTags::Data_Damage_BasicAttack) &&
 			    !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure) && IsValid(Attacker) && Victim != Attacker)
 			{
-				auto *Source = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Attacker);
-				const auto *Stats = Source ? Source->GetSet<UMobaAttributeSet>() : nullptr;
+				auto* Source = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Attacker);
+				const auto* Stats = Source ? Source->GetSet<UMobaAttributeSet>() : nullptr;
 				if (Stats && Stats->GetHealth() > 0 && Stats->GetLifeSteal() > 0 &&
 				    !Source->HasMatchingGameplayTag(MobaTags::State_Dead))
 					Source->SetNumericAttributeBase(
@@ -185,6 +189,8 @@ void UMobaAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			}
 			FGameplayCueParameters Cue(Data.EffectSpec.GetEffectContext());
 			Cue.RawMagnitude = HealthDamage;
+			if (Data.EffectSpec.GetDynamicAssetTags().HasTagExact(MobaTags::Data_Damage_Crit))
+				Cue.AggregatedSourceTags.AddTag(MobaTags::Data_Damage_Crit);
 			if (IsValid(Victim))
 			{
 				Cue.Location = Victim->GetActorLocation();

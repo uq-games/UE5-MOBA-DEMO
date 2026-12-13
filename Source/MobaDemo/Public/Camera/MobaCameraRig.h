@@ -13,19 +13,22 @@ class MOBADEMO_API AMobaCameraRig : public AActor
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaCameraRig();
 
+	void ImpactKick();
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
+	double KickStart = -1;
 	void ApplyTeamView(bool bRedTeam);
- void FollowPawn(const APawn* Target, float DeltaSeconds, bool bSnap = false);
+	void FollowPawn(const APawn* Target, float DeltaSeconds, bool bSnap = false);
 	void Pan(FVector2D ScreenDirection, float DeltaSeconds);
 	void AdjustZoom(float AxisValue);
 
-protected:
- UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Team View")
- float BlueViewYaw = -45.f;
- UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Team View")
- float OppositeTeamYawOffset = 180.f;
+  protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Team View")
+	float BlueViewYaw = -45.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera|Team View")
+	float OppositeTeamYawOffset = 180.f;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 
@@ -50,6 +53,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
 	float ZoomStep = 120.0f;
 
-private:
+  private:
 	TWeakObjectPtr<const APawn> FollowedPawn;
 };

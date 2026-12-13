@@ -30,11 +30,14 @@ rim=1-smoothstep(7.,11.+fw,edge);
 ink=max(1-smoothstep(2.,3.+fw,edge),pulse*.86*step(border,0.));
 gold=(1-smoothstep(.4,1.9+fw,edge))*step(LengthCm-head,x);
 wash=Fill*step(border,0.)*(.86+.14*x/max(1.,LengthCm));
-float fork=abs(y-(x-.52*LengthCm)*SplitSlope);
-float dash=step(.01,SplitSlope)*step(.54*LengthCm,x)*step(.35,frac(x/42.));
+float along=x-.50*LengthCm;
+float fork=abs(y-max(0.,along)*SplitSlope)/sqrt(1.+SplitSlope*SplitSlope);
+float dash=step(.01,SplitSlope)*step(0.,along)*step(.27,frac(along/43.+.31));
+if(SplitSlope>.01 && along>0.) {rim*=.32;ink*=.3;gold*=.28;}
 rim=max(rim,dash*(1-smoothstep(6.,10.+fw,fork)));
 gold=max(gold,dash*(1-smoothstep(1.,3.+fw,fork)));
 inside=step(abs(p.x),1.)*step(.025,x/max(1.,LengthCm));
+if(SplitSlope>.01) inside*=1.-smoothstep(.957,.972,length(float2(x,y))/LengthCm);
 """, LengthCm=500, WidthCm=200, RailWidth=120, SplitSlope=0)
 
 target = decal(root+'TargetAoE', """

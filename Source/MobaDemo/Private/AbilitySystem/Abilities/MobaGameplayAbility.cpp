@@ -12,12 +12,13 @@
 #include "Sound/SoundBase.h"
 
 void UMobaGameplayAbility::CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-	FGameplayAbilityActivationInfo ActivationInfo)
+                                         FGameplayAbilityActivationInfo ActivationInfo)
 {
 	Super::CommitExecute(Handle, ActorInfo, ActivationInfo);
-	if (ActivationSound && ActorInfo && ActorInfo->IsLocallyControlled() && ActorInfo->AvatarActor.IsValid() &&
-		ActorInfo->AvatarActor->GetNetMode() != NM_DedicatedServer)
-		UGameplayStatics::PlaySound2D(ActorInfo->AvatarActor.Get(), ActivationSound);
+	if (!ActivationSound.IsNull() && ActorInfo && ActorInfo->IsLocallyControlled() &&
+	    ActorInfo->AvatarActor.IsValid() && ActorInfo->AvatarActor->GetNetMode() != NM_DedicatedServer)
+		if (auto* Sound = ActivationSound.LoadSynchronous())
+			UGameplayStatics::PlaySound2D(ActorInfo->AvatarActor.Get(), Sound, .66f);
 }
 
 UMobaGameplayAbility::UMobaGameplayAbility()
@@ -62,19 +63,19 @@ bool UMobaGameplayAbility::ApplyDamageToTarget(AActor* TargetActor, float Damage
 	return ApplyTaggedDamage(TargetActor, DamageAmount, false, false);
 }
 
-bool UMobaGameplayAbility::ApplyTaggedDamage(AActor *TargetActor, float DamageAmount, bool bBasic, bool bCrit,
+bool UMobaGameplayAbility::ApplyTaggedDamage(AActor* TargetActor, float DamageAmount, bool bBasic, bool bCrit,
                                              bool bMagic) const
 {
-	if (!IsActive() || !HasAuthority(&CurrentActivationInfo) || !IsValid(TargetActor) || !IsValid(DamageEffectClass)
-		|| !FMath::IsFinite(DamageAmount) || DamageAmount <= 0.0f)
+	if (!IsActive() || !HasAuthority(&CurrentActivationInfo) || !IsValid(TargetActor) || !IsValid(DamageEffectClass) ||
+	    !FMath::IsFinite(DamageAmount) || DamageAmount <= 0.0f)
 	{
 		return false;
 	}
 
 	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
 	UAbilitySystemComponent* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(TargetActor);
-	if (!IsValid(SourceASC) || SourceASC->GetAvatarActor() != GetAvatarActorFromActorInfo()
-		|| !IsValid(TargetASC) || TargetASC->GetAvatarActor() != TargetActor)
+	if (!IsValid(SourceASC) || SourceASC->GetAvatarActor() != GetAvatarActorFromActorInfo() || !IsValid(TargetASC) ||
+	    TargetASC->GetAvatarActor() != TargetActor)
 	{
 		return false;
 	}
@@ -95,52 +96,51 @@ bool UMobaGameplayAbility::ApplyTaggedDamage(AActor *TargetActor, float DamageAm
 	return SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC).WasSuccessfullyApplied();
 }
 
-bool UMobaGameplayAbility::CanApplyCrowdControl(const AActor *Target)
+bool UMobaGameplayAbility::CanApplyCrowdControl(const AActor* Target)
 {
-	auto *Unit = Cast<IMobaCombatUnitInterface>(Target);
-	auto *ASC = IsValid(Target)
-	                ? UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(const_cast<AActor *>(Target))
-	                : nullptr;
+	auto* Unit = Cast<IMobaCombatUnitInterface>(Target);
+	auto* ASC = IsValid(Target) ? UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(const_cast<AActor*>(Target))
+	                            : nullptr;
 	return ASC && Unit && Unit->IsTargetableForCombat() &&
 	       !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure) &&
 	       !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Unstoppable);
 }
-bool UMobaGameplayAbility::ApplyBasicAttackDamage(AActor *Target, float Raw, bool bCanCrit, bool *OutWasCrit) const
+bool UMobaGameplayAbility::ApplyBasicAttackDamage(AActor* Target, float Raw, bool bCanCrit, bool* OutWasCrit) const
 {
-	const auto *ASC = Cast<UMobaAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const auto* ASC = Cast<UMobaAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	const bool Crit = bCanCrit && ASC && ASC->RollCrit();
 	if (OutWasCrit)
 		*OutWasCrit = Crit;
 	return ApplyBasicAttackDamageWithCrit(Target, Raw, Crit);
 }
-bool UMobaGameplayAbility::ApplyBasicAttackDamageWithCrit(AActor *Target, float Raw, bool bForceCrit) const
+bool UMobaGameplayAbility::ApplyBasicAttackDamageWithCrit(AActor* Target, float Raw, bool bForceCrit) const
 {
-	auto *ASC = GetAbilitySystemComponentFromActorInfo();
+	auto* ASC = GetAbilitySystemComponentFromActorInfo();
 	const float Scale = bForceCrit && ASC
 	                        ? FMath::Max(1.f, ASC->GetNumericAttribute(UMobaAttributeSet::GetCritDamageAttribute()))
 	                        : 1.f;
 	return ApplyTaggedDamage(Target, Raw * Scale, true, bForceCrit);
 }
-int32 UMobaGameplayAbility::HeroLevel(const UAbilitySystemComponent *ASC)
+int32 UMobaGameplayAbility::HeroLevel(const UAbilitySystemComponent* ASC)
 {
-	const auto *Owner = ASC ? ASC->GetOwner() : nullptr;
-	const auto *Inv = Owner ? Owner->FindComponentByClass<UMobaInventoryComponent>() : nullptr;
+	const auto* Owner = ASC ? ASC->GetOwner() : nullptr;
+	const auto* Inv = Owner ? Owner->FindComponentByClass<UMobaInventoryComponent>() : nullptr;
 	return Inv ? Inv->Wallet.Level : 1;
 }
-int32 UMobaGameplayAbility::Rank(const UAbilitySystemComponent *ASC) const
+int32 UMobaGameplayAbility::Rank(const UAbilitySystemComponent* ASC) const
 {
 	return GetSkillRankForHeroLevel(HeroLevel(ASC), StartupInputTag == MobaTags::Ability_Skill_E);
 }
-bool UMobaGameplayAbility::CheckCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
-                                     FGameplayTagContainer *Tags) const
+bool UMobaGameplayAbility::CheckCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
+                                     FGameplayTagContainer* Tags) const
 {
 	if (ManaBase <= 0)
 		return Super::CheckCost(H, Info, Tags);
-	auto *ASC = Info ? Info->AbilitySystemComponent.Get() : nullptr;
+	auto* ASC = Info ? Info->AbilitySystemComponent.Get() : nullptr;
 	return ASC &&
 	       ASC->GetNumericAttribute(UMobaAttributeSet::GetManaAttribute()) >= ManaBase + ManaPerRank * (Rank(ASC) - 1);
 }
-void UMobaGameplayAbility::ApplyCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+void UMobaGameplayAbility::ApplyCost(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
                                      FGameplayAbilityActivationInfo Activation) const
 {
 	if (ManaBase <= 0)
@@ -153,7 +153,7 @@ void UMobaGameplayAbility::ApplyCost(FGameplayAbilitySpecHandle H, const FGamepl
 	Spec.Data->SetSetByCallerMagnitude(MobaTags::Data_Mana, -ManaBase - ManaPerRank * (Rank() - 1));
 	ApplyGameplayEffectSpecToOwner(H, Info, Activation, Spec);
 }
-void UMobaGameplayAbility::ApplyCooldown(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo *Info,
+void UMobaGameplayAbility::ApplyCooldown(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
                                          FGameplayAbilityActivationInfo Activation) const
 {
 	if (CooldownBase <= 0)

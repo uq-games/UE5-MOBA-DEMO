@@ -65,5 +65,8 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
 	void RefreshMovementSpeed();
 
-	FDelegateHandle MoveSpeedChangedDelegateHandle;
+	FDelegateHandle MoveSpeedChangedDelegateHandle, HealthChanged, CastCommitted;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaDamageNumber> RecoveryNumber;
+	void HealthFeedback(const FOnAttributeChangeData& Data);
+	void CastFeedback(UGameplayAbility* Ability);
 };

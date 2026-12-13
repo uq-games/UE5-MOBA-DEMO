@@ -27,7 +27,7 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	AMobaCharacterBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
 	//~ Begin IAbilitySystemInterface
@@ -39,7 +39,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Team")
 	virtual FGameplayTag GetTeamTag() const;
-	virtual FGameplayTag GetMobaTeamTag_Implementation() const override { return GetTeamTag(); }
+	virtual FGameplayTag GetMobaTeamTag_Implementation() const override
+	{
+		return GetTeamTag();
+	}
 
 	UFUNCTION(BlueprintPure, Category = "Team")
 	bool IsHostileTo(const AActor* OtherActor) const;
@@ -47,28 +50,38 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	virtual bool IsDead() const;
 
-	virtual bool IsNetRelevantFor(const AActor* RealViewer,const AActor* ViewTarget,const FVector& SrcLocation) const override;
-	UPROPERTY(VisibleAnywhere,BlueprintReadOnly,Category="Vision") TObjectPtr<class UMobaVisionComponent> Vision;
+	virtual bool IsNetRelevantFor(const AActor* RealViewer, const AActor* ViewTarget,
+	                              const FVector& SrcLocation) const override;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vision") TObjectPtr<class UMobaVisionComponent> Vision;
 	UFUNCTION(BlueprintImplementableEvent) void OnBushStateChanged(bool bInBush);
 	bool IsHardMovementBlocked() const;
 	bool IsMoveCommandBlocked() const;
 
-	virtual bool IsUnitDead() const override { return IsDead(); }
-	virtual void HandleUnitDeath(AActor* Killer) override { HandleDeath(Killer); }
+	virtual bool IsUnitDead() const override
+	{
+		return IsDead();
+	}
+	virtual void HandleUnitDeath(AActor* Killer) override
+	{
+		HandleDeath(Killer);
+	}
 	virtual float GetCombatRadius() const override;
-	virtual FGameplayTag GetUnitTypeTag() const override { return UnitTypeTag; }
+	virtual FGameplayTag GetUnitTypeTag() const override
+	{
+		return UnitTypeTag;
+	}
 	virtual bool IsTargetableForCombat() const override;
 	virtual void HandleDeath(AActor* KillerActor);
 	bool RespawnAt(const AActor& Start);
 
-protected:
+  protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat")
 	FGameplayTag UnitTypeTag;
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	void BindCombatStateCallbacks();
-	void RefreshBush(FGameplayTag Tag,int32 Count);
+	void RefreshBush(FGameplayTag Tag, int32 Count);
 	FDelegateHandle BushHandle;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInterface>> PreviousMaterials;
 	void UnbindCombatStateCallbacks();
@@ -91,6 +104,7 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat|Presentation")
 	TObjectPtr<UAnimMontage> DeathMontage;
+	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> DeathSound;
 
 	// 使用弱引用指向实际所属的 ASC / AttributeSet：
 	// - 英雄由 AMobaPlayerState 持有强引用
@@ -98,7 +112,7 @@ protected:
 	TWeakObjectPtr<UMobaAbilitySystemComponent> AbilitySystemComponent;
 	TWeakObjectPtr<UMobaAttributeSet> AttributeSet;
 
-private:
+  private:
 	bool HasExternalDeathTag(const UMobaAbilitySystemComponent& ASC) const;
 	void OnDeadTagChanged(const FGameplayTag Tag, int32 Count);
 	void OnStunTagChanged(const FGameplayTag Tag, int32 Count);

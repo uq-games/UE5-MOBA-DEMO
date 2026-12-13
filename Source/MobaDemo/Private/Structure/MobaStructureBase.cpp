@@ -19,8 +19,8 @@
 AMobaStructureBase::AMobaStructureBase()
 {
 	bReplicates = true;
-	Vision=CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
-	Vision->VisionRadius=1050.f;
+	Vision = CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
+	Vision->VisionRadius = 1050.f;
 	bAlwaysRelevant = true;
 	Collision = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Collision"));
 	SetRootComponent(Collision);
@@ -56,7 +56,7 @@ void AMobaStructureBase::BeginPlay()
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		HealthBar->InitWidget();
-		if (auto *Widget = Cast<UMobaHealthBarWidget>(HealthBar->GetUserWidgetObject()))
+		if (auto* Widget = Cast<UMobaHealthBarWidget>(HealthBar->GetUserWidgetObject()))
 			Widget->BindToAbilitySystem(ASC, Attributes);
 	}
 }
@@ -65,7 +65,7 @@ void AMobaStructureBase::OnRep_TeamTag()
 	if (GetNetMode() != NM_DedicatedServer)
 		OnTeamTagUpdated(TeamTag);
 }
-UAbilitySystemComponent *AMobaStructureBase::GetAbilitySystemComponent() const
+UAbilitySystemComponent* AMobaStructureBase::GetAbilitySystemComponent() const
 {
 	return ASC;
 }
@@ -76,19 +76,19 @@ float AMobaStructureBase::GetCombatRadius() const
 bool AMobaStructureBase::IsTargetableForCombat() const
 {
 	return !bDestroyed && !ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected) &&
-		   !ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
+	       !ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
 }
 void AMobaStructureBase::RefreshProtectionState()
 {
 	if (!HasAuthority())
 		return;
 	const bool bLocked = PrerequisiteStructures.ContainsByPredicate(
-		[](const AMobaStructureBase *S) { return IsValid(S) && !S->IsUnitDead(); });
+	    [](const AMobaStructureBase* S) { return IsValid(S) && !S->IsUnitDead(); });
 	if (bLocked && !ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
 	{
 		if (ProtectedEffectClass)
 			Protection =
-				ASC->ApplyGameplayEffectToSelf(ProtectedEffectClass.GetDefaultObject(), 1.f, ASC->MakeEffectContext());
+			    ASC->ApplyGameplayEffectToSelf(ProtectedEffectClass.GetDefaultObject(), 1.f, ASC->MakeEffectContext());
 		if (!ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
 		{
 			bLooseProtection = true;
@@ -109,7 +109,7 @@ void AMobaStructureBase::RefreshProtectionState()
 		}
 	}
 }
-void AMobaStructureBase::HandleUnitDeath(AActor *Killer)
+void AMobaStructureBase::HandleUnitDeath(AActor* Killer)
 {
 	if (!HasAuthority() || !IsTargetableForCombat())
 		return;
@@ -119,7 +119,7 @@ void AMobaStructureBase::HandleUnitDeath(AActor *Killer)
 	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Structure_Destroyed);
 	OnRep_Destroyed();
 	ForceNetUpdate();
-	if (auto *Listener = Cast<IMobaUnitDeathListener>(GetWorld()->GetAuthGameMode()))
+	if (auto* Listener = Cast<IMobaUnitDeathListener>(GetWorld()->GetAuthGameMode()))
 		Listener->HandleUnitDied(*this, Killer);
 }
 bool AMobaStructureBase::RestoreTower(float Health)
@@ -140,7 +140,7 @@ bool AMobaStructureBase::RestoreTower(float Health)
 void AMobaStructureBase::OnRep_Destroyed()
 {
 	Collision->SetCollisionEnabled(bDestroyed ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
-	for (AActor *Visual : MapVisuals)
+	for (AActor* Visual : MapVisuals)
 	{
 		if (!IsValid(Visual))
 			continue;
@@ -153,12 +153,13 @@ void AMobaStructureBase::OnRep_Destroyed()
 	StructureMesh->SetVisibility(!bDestroyed);
 	if (!bDestroyed)
 		return;
-	if (DestructionSound) UGameplayStatics::PlaySoundAtLocation(this, DestructionSound, GetActorLocation());
+	if (auto* Sound = DestructionSound.LoadSynchronous())
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
 	if (DestructionBurst)
 		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), DestructionBurst, GetActorTransform());
 	OnStructureDestroyed();
 }
-void AMobaStructureBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+void AMobaStructureBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaStructureBase, TeamTag);

@@ -17,15 +17,15 @@ class UParticleSystem;
 
 UCLASS(Abstract, Blueprintable)
 class MOBADEMO_API AMobaStructureBase : public AActor,
-										public IAbilitySystemInterface,
-										public IMobaTeamAgentInterface,
-										public IMobaCombatUnitInterface
+                                        public IAbilitySystemInterface,
+                                        public IMobaTeamAgentInterface,
+                                        public IMobaCombatUnitInterface
 {
 	GENERATED_BODY()
   public:
 	AMobaStructureBase();
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly,Category="Vision") TObjectPtr<class UMobaVisionComponent> Vision;
-	virtual UAbilitySystemComponent *GetAbilitySystemComponent() const override;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Vision") TObjectPtr<class UMobaVisionComponent> Vision;
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	virtual FGameplayTag GetMobaTeamTag_Implementation() const override
 	{
 		return TeamTag;
@@ -34,19 +34,19 @@ class MOBADEMO_API AMobaStructureBase : public AActor,
 	{
 		return bDestroyed;
 	}
-	virtual void HandleUnitDeath(AActor *Killer) override;
+	virtual void HandleUnitDeath(AActor* Killer) override;
 	virtual bool IsTargetableForCombat() const override;
 	virtual float GetCombatRadius() const override;
 	virtual FGameplayTag GetUnitTypeTag() const override
 	{
 		return UnitTypeTag;
 	}
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &Out) const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
 	void RefreshProtectionState();
 
   protected:
 	bool RestoreTower(float Health);
-	UPROPERTY(EditDefaultsOnly, Category="Audio") TObjectPtr<class USoundBase> DestructionSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Audio") TSoftObjectPtr<class USoundBase> DestructionSound;
 	virtual void BeginPlay() override;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Structure")
 	TObjectPtr<UCapsuleComponent> Collision;

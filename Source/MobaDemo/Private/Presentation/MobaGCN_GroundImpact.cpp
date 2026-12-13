@@ -9,6 +9,7 @@
 #include "Presentation/MobaSkillImpact.h"
 #include "Presentation/MobaActionFX.h"
 #include "MobaGameplayTags.h"
+#include "Camera/MobaCameraRig.h"
 
 bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGameplayCueParameters& Parameters) const
 {
@@ -50,6 +51,15 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 		if (Bar && !Bar->IsVisible())
 			return false;
 	}
+	const auto Tag = Parameters.MatchedTagName;
+	const bool Heavy = (Tag == MobaTags::GameplayCue_LiuEr_Slam && Parameters.NormalizedMagnitude == 0) ||
+	                   (Tag == MobaTags::GameplayCue_LiuEr_Rush && Parameters.NormalizedMagnitude >= 1) ||
+	                   Tag == MobaTags::GameplayCue_Hainuo_TurretRewind ||
+	                   Tag == MobaTags::GameplayCue_Milady_UltDetonate;
+	if (Heavy && LocalViewer && LocalViewer->IsLocalController())
+		if (auto* Rig = Cast<AMobaCameraRig>(LocalViewer->GetViewTarget());
+		    Rig && FVector::Dist2D(Center, Rig->GetActorLocation()) < 1050)
+			Rig->ImpactKick();
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
 	Spawn.Owner = Target;
