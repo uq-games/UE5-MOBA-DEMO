@@ -71,7 +71,7 @@
 
 ## Phase 5C：英雄「米莱狄」（机械仆从军团 + 分裂飞行器 + 拆塔大招）
 
-- **状态**　`[PASSED]`。
+- **状态**　`[PASSED]` 本地提交 64bb4a9。
 - **代码**　Hero/MobaMilady、MobaMiladyDrone、MobaMiladyMech、AbilitySystem/MobaAbilityCharges。扩展 CombatAimInterface、TargetedMontageAbility、PlayerController、GameMode、LaneSpawner、MinionAIController、MinionCharacter、MobaHainuo 内的通用 GCN、GameplayTags 和 HUD。
 - **资产**　/Game/Blueprints/Heroes/DA_Hero_Milady 注册到 BP_MobaGameState，Character/BP_Hero_Milady、ABP_MobaMilady、Milady 动作，Combat/BP_MiladyDrone、BP_MiladyMissile，Minions/BP_Summon_MiladyMech 和 M_MechAlloy，AbilitySystem/Milady 下的 GA/GE、GameplayCues/GCN_Milady_*。沿用现有三槽 HUD，显示 W 充能和 Q 二次施放提示。
 - **契约**　UMobaAbilityCharges 在所属连接同步层数和下一层截止时间。仅使用光标数据的技能延迟到 TargetData 校验后提交，服务端重投影 W 并复核 E。子机共享弱引用命中记录。AI 控制器接管会改写 Owner，奖励在广播前经 SummonerActor 解析。集火监听 OnUnitDamaged，计入实际损血的 35%，死亡、引爆或结算清理。5 只上限，8 秒寿命，W 每 5 秒恢复一层。
