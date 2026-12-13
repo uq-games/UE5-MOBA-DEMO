@@ -126,6 +126,20 @@ void UMobaHUDWidget::RefreshDock()
 	auto* Def = GS->Hero(PS->SelectedHeroId);
 	if (!Def)
 		return;
+	if (TooltipHero != Def->HeroId)
+	{
+		TooltipHero = Def->HeroId;
+		for (const auto& Pair : Def->AbilityDisplayMap)
+		{
+			const FString Key = Pair.Key == MobaTags::Ability_Utility_Recall ? TEXT("T") : Pair.Key.ToString().Right(1);
+			if (auto* Frame = GetWidgetFromName(*(TEXT("SkillFrame") + Key)))
+			{
+				Frame->SetVisibility(ESlateVisibility::Visible);
+				Frame->SetToolTipText(FText::FromString(Key + TEXT("    ") + Pair.Value.Name.ToString() +
+				                                       TEXT("\n") + Pair.Value.Description.ToString()));
+			}
+		}
+	}
 	Picture("HeroPortrait", Def->HeroPortrait);
 	auto* Stats = PS->GetAttributeSet();
 	for (int32 i = 0; i < 6; i++)
@@ -172,4 +186,52 @@ void UMobaHUDWidget::RefreshDock()
 		BattleNews->SetRenderOpacity(Alpha);
 	if (auto* Banner = GetWidgetFromName("NewsFrame"))
 		Banner->SetRenderOpacity(Alpha);
+}
+
+void UMobaHUDWidget::ShowScoreboard(bool Show)
+{
+	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
+	if (auto* Panel = GetWidgetFromName("ScoreboardPanel"))
+	{
+		const bool Active = Show && GS && GS->MatchResult.Phase == EMobaMatchPhase::InProgress;
+		Panel->SetVisibility(Active ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		if (Active)
+			UpdateScoreboard();
+	}
+}
+
+void UMobaHUDWidget::UpdateScoreboard()
+{
+	const auto* Panel = GetWidgetFromName("ScoreboardPanel");
+	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
+	if (!Panel || !Panel->IsVisible() || !GS)
+		return;
+	for (const bool Blue : {true, false})
+	{
+		const auto Team = Blue ? MobaTags::Team_Blue.GetTag() : MobaTags::Team_Red.GetTag();
+		const AMobaPlayerState* PS = nullptr;
+		for (const APlayerState* State : GS->PlayerArray)
+			if (const auto* Candidate = Cast<AMobaPlayerState>(State); Candidate && Candidate->GetTeamTag() == Team)
+				PS = Candidate;
+		const auto* Hero = PS ? GS->Hero(PS->SelectedHeroId) : nullptr;
+		const auto* Bag = PS ? PS->Inventory.Get() : nullptr;
+		const auto* Rules = Bag ? Bag->Config() : nullptr;
+		const FString Prefix = Blue ? TEXT("BoardBlue") : TEXT("BoardRed");
+		auto Id = [&](const FString& Field) { return FName(*(Prefix + Field)); };
+		Picture(Id(TEXT("Portrait")), Hero ? Hero->HeroPortrait.Get() : nullptr);
+		Label9(Id(TEXT("Name")), Hero && Bag ? FString::Printf(TEXT("%s   Lv.%d"), *Hero->DisplayName.ToString(),
+		                                                     Bag->Wallet.Level) : FString());
+		Label9(Id(TEXT("KDA")), PS ? FString::Printf(TEXT("%d / %d / 0"), PS->GetKills(), PS->GetDeaths()) : FString());
+		Label9(Id(TEXT("CS")), PS ? FString::FromInt(PS->LastHits) : FString());
+		// Net worth is current cash plus the catalog value of equipment still held.
+		int32 Value = Bag ? Bag->Wallet.Gold : 0;
+		for (int32 Index = 0; Index < 6; ++Index)
+		{
+			const auto* Item = Rules && Bag->EquippedItems.IsValidIndex(Index) ? Rules->Find(Bag->EquippedItems[Index]) : nullptr;
+			if (Item)
+				Value += Item->Cost;
+			Picture(Id(FString::Printf(TEXT("Item%d"), Index)), Item ? Item->Icon.Get() : nullptr);
+		}
+		Label9(Id(TEXT("Gold")), Bag ? FString::Printf(TEXT("%d G"), Value) : FString());
+	}
 }

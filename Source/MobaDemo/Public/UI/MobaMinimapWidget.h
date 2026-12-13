@@ -12,6 +12,8 @@ struct MOBADEMO_API FMobaMinimapMarker
 	UPROPERTY(BlueprintReadOnly) FVector2D UV = FVector2D::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) bool bFriendly = false;
 	UPROPERTY(BlueprintReadOnly) bool bAlive = true;
+	UPROPERTY(BlueprintReadOnly) TObjectPtr<class UTexture2D> Portrait;
+	TWeakObjectPtr<AActor> Source;
 };
 
 UCLASS(Abstract, Blueprintable)
@@ -22,6 +24,8 @@ class MOBADEMO_API UMobaMinimapWidget : public UUserWidget
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-6500, -2600);
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMax = FVector2D(6500, 2600);
 	UPROPERTY(BlueprintReadOnly, Transient) TArray<FMobaMinimapMarker> Markers;
+	UPROPERTY(BlueprintReadOnly, Transient) bool bHasLocalAnchor = false;
+	UPROPERTY(BlueprintReadOnly, Transient) FVector2D AnchorUV = FVector2D::ZeroVector;
 	UFUNCTION(BlueprintPure) FVector2D WorldToMinimapUV(const FVector &WorldPos, FGameplayTag LocalTeamTag) const;
 	UFUNCTION(BlueprintCallable) void PanCameraToMinimapUV(const FVector2D &NormalizedUV);
 	UFUNCTION(BlueprintImplementableEvent) void OnMinimapMarkersUpdated(const TArray<FMobaMinimapMarker> &Snapshot);

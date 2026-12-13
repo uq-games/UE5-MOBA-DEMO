@@ -9,6 +9,12 @@
 #include "MobaGameplayTags.h"
 #include "EngineUtils.h"
 #include "TimerManager.h"
+#include "Hero/MobaHainuo.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "Presentation/MobaStatusTimeline.h"
+#include "Engine/Texture2D.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Rendering/DrawElements.h"
 
 void UMobaMinimapWidget::NativeConstruct()
 {
@@ -24,6 +30,7 @@ void UMobaMinimapWidget::NativeDestruct()
 	if (UWorld *World = GetWorld())
 		World->GetTimerManager().ClearTimer(Timer);
 	Markers.Reset();
+	bHasLocalAnchor = false;
 	Super::NativeDestruct();
 }
 
@@ -76,6 +83,7 @@ FReply UMobaMinimapWidget::NativeOnMouseButtonUp(const FGeometry &Geo, const FPo
 void UMobaMinimapWidget::UpdateMarkers()
 {
 	Markers.Reset();
+	bHasLocalAnchor = false;
 	auto *PC = GetOwningPlayer();
 	const auto *PS = PC && PC->IsLocalController() ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
 	auto *GS = GetWorld()->GetGameState<AMobaGameState>();
@@ -87,6 +95,12 @@ void UMobaMinimapWidget::UpdateMarkers()
 	}
 	SetVisibility(ESlateVisibility::Visible);
 	LocalTeam = PS->GetTeamTag();
+	if (const auto* Sea = Cast<AMobaHainuo>(PC->GetPawn());
+	    Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
+	{
+		bHasLocalAnchor = true;
+		AnchorUV = WorldToMinimapUV(Sea->Anchor->GetActorLocation(), LocalTeam);
+	}
 	if (auto *Rig = PC->GetViewTarget())
 		CameraUV = WorldToMinimapUV(Rig->GetActorLocation(), LocalTeam);
 	// Same world-local registry and source radii as the fog pass. Buildings remain relevant under fog.
@@ -117,7 +131,15 @@ void UMobaMinimapWidget::UpdateMarkers()
 			if (!Visible)
 				continue;
 		}
+		const auto* Hero = Cast<AMobaHeroCharacter>(A);
+		if (Hero && !Friendly && (!UMobaStatusTimeline::Visible(A) || !UMobaVisionSubsystem::CanSee(PC->GetPawn(), A)))
+			continue;
 		auto &M = Markers.AddDefaulted_GetRef();
+		M.Source = A;
+		if (Hero)
+			if (const auto* OwnerPS = Hero->GetPlayerState<AMobaPlayerState>())
+				if (const auto* Def = GS->Hero(OwnerPS->SelectedHeroId))
+					M.Portrait = Def->HeroPortrait;
 		M.UnitType = Unit->GetUnitTypeTag();
 		M.Team = V->Team();
 		M.bFriendly = Friendly;
@@ -160,13 +182,36 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs &Args, const FGeometry &G
 		Line(P - D, P - R, Color, 2);
 	};
 	Rect(Size * .5f, Size * .5f - FVector2D(2, 2), FLinearColor(.35f, .29f, .16f));
+	Rect(CameraUV * Size, Size * FVector2D(.088f, .059f), FLinearColor(1, 1, 1, .68f));
 	for (bool Heroes : {false, true})
 		for (const auto &M : Markers)
 		{
 			if (M.UnitType.MatchesTag(MobaTags::Unit_Hero) != Heroes)
 				continue;
-			const FVector2D P = M.UV * Size;
+			// Relevance can close between the marker timer and paint.
+			if (!M.Source.IsValid() || (Heroes && !M.bFriendly && !UMobaStatusTimeline::Visible(M.Source.Get())))
+				continue;
+			FVector2D P = M.UV * Size;
 			const FLinearColor Color = M.Team == MobaTags::Team_Neutral ? Gold : (M.bFriendly ? Cyan : Red);
+			if (Heroes && M.Portrait)
+			{
+				// Keep both faces readable in melee without changing the underlying map coordinates.
+				for (const auto& Other : Markers)
+					if (&Other != &M && Other.Portrait && Other.Source.IsValid())
+					{
+						const FVector2D Gap = (M.UV - Other.UV) * Size;
+						const FVector2D Axis = Gap.IsNearlyZero() ? FVector2D(M.bFriendly ? -1 : 1, 0) : Gap.GetSafeNormal();
+						P += Axis * FMath::Max(0., (29. - Gap.Size()) * .5);
+					}
+				const FVector2f Extent(26, 26);
+				FSlateRoundedBoxBrush Brush(FLinearColor::White, 13.f, Extent);
+				Brush.SetResourceObject(M.Portrait);
+				FSlateDrawElement::MakeBox(Elements, ++C.MaxLayer,
+				    Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(FVector2f(P) - Extent * .5f)), &Brush);
+				Ring(P, 14, Ink, 32, 4);
+				Ring(P, 14, Color, 32, 2);
+				continue;
+			}
 			const bool Building = M.UnitType.MatchesTag(MobaTags::Unit_Structure);
 			const double R = Heroes ? 9. : (Building ? 7. : (M.UnitType.MatchesTag(MobaTags::Unit_Minion) ? 3. : 4.5f));
 			const int N = Heroes ? 14 : 4;
@@ -175,6 +220,15 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs &Args, const FGeometry &G
 			if (Heroes)
 				Ring(P, R, FLinearColor::White, N, 1.7f);
 		}
-	Rect(CameraUV * Size, Size * FVector2D(.088f, .059f), FLinearColor(1, 1, 1, .85f));
+	if (bHasLocalAnchor)
+	{
+		const auto* PC = GetOwningPlayer();
+		const auto* Sea = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
+		if (Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
+		{
+			Ring(AnchorUV * Size, 7, Ink, 4, 5);
+			Ring(AnchorUV * Size, 7, Cyan, 4, 2.5f);
+		}
+	}
 	return C.MaxLayer;
 }

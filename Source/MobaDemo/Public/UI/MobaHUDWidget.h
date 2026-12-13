@@ -57,6 +57,9 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	UFUNCTION() void BuyRecommended();
 	UFUNCTION() void Solo();
 	void RefreshDock();
+	void ShowScoreboard(bool Show);
+	void UpdateScoreboard();
+	FName TooltipHero;
 	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
 	void Label9(FName Id, const FString& Value);
 	// Save the designer's numeric style only while a slot is showing a status.

@@ -20,7 +20,11 @@
 void UMobaHUDWidget::Solo()
 {
 	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+	{
+		if (const auto* Def = PC->LocalHeroDefinition())
+			PC->PlayLocalEffect(Def->LockSound);
 		PC->Server_StartSoloBotMatch(NAME_None);
+	}
 }
 void UMobaHUDWidget::NativeConstruct()
 {
@@ -91,7 +95,10 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 			{
 				for (const FGameplayAttribute& Attribute :
 				     {UMobaAttributeSet::GetHealthAttribute(), UMobaAttributeSet::GetMaxHealthAttribute(),
-				      UMobaAttributeSet::GetManaAttribute(), UMobaAttributeSet::GetMaxManaAttribute()})
+				      UMobaAttributeSet::GetManaAttribute(), UMobaAttributeSet::GetMaxManaAttribute(),
+				      UMobaAttributeSet::GetAttackDamageAttribute(), UMobaAttributeSet::GetAbilityPowerAttribute(),
+				      UMobaAttributeSet::GetArmorAttribute(), UMobaAttributeSet::GetMoveSpeedAttribute(),
+				      UMobaAttributeSet::GetCritChanceAttribute()})
 				{
 					AttributeBindings.Emplace(Attribute,
 					                          ASC->GetGameplayAttributeValueChangeDelegate(Attribute).AddUObject(
@@ -124,6 +131,7 @@ void UMobaHUDWidget::UnbindPlayerState()
 	}
 	AttributeBindings.Reset();
 	AbilityTagBinding.Reset();
+	TooltipHero = NAME_None;
 	OwnASC.Reset();
 	OwnState.Reset();
 }
@@ -232,6 +240,10 @@ void UMobaHUDWidget::RefreshAttributes()
 	}
 	Label9("HPValue", FString::Printf(TEXT("%.0f / %.0f"), Health, MaxHealth));
 	Label9("MPValue", FString::Printf(TEXT("%.0f / %.0f"), Mana, MaxMana));
+	if (Attributes)
+		Label9("StatsBar", FString::Printf(TEXT("攻  %.0f     法  %.0f     护  %.0f     速  %.0f     暴  %.0f%%"),
+		       Attributes->GetAttackDamage(), Attributes->GetAbilityPower(), Attributes->GetArmor(),
+		       Attributes->GetMoveSpeed(), Attributes->GetCritChance() * 100.f));
 	OnAttributesUpdated(Health, MaxHealth, Mana, MaxMana);
 	RefreshTimers();
 }
@@ -241,8 +253,16 @@ void UMobaHUDWidget::OnAttributeChanged(const FOnAttributeChangeData&)
 	RefreshAttributes();
 }
 
-void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag, int32)
+void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag Tag, int32 Count)
 {
+	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+		if (const auto* Def = PC->LocalHeroDefinition())
+		{
+			if (Tag == MobaTags::State_Ability_Recalling && Count > 0)
+				PC->PlayLocalEffect(Def->RecallSound);
+			else if (Tag == MobaTags::State_Dead && Count == 0 && !bDisplayedResult)
+				PC->PlayLocalEffect(Def->ReviveSound);
+		}
 	RefreshTimers();
 }
 
@@ -252,6 +272,7 @@ void UMobaHUDWidget::RefreshTimers()
 		BattleNews->SetVisibility(ESlateVisibility::Collapsed);
 	RefreshSelection();
 	RefreshDock();
+	UpdateScoreboard();
 	RefreshMatchResult();
 	const AGameStateBase* GameState = BoundGameState.Get();
 	if (GameState && !GameState->IsA<AMobaGameState>() && ScorePlayers.Num() != GameState->PlayerArray.Num())
@@ -346,9 +367,13 @@ void UMobaHUDWidget::RefreshMatchResult()
 	    !Player->GetTeamTag().IsValid() || !Match->MatchResult.WinningTeamTag.IsValid())
 		return;
 	bDisplayedResult = true;
+	ShowScoreboard(false);
 	if (ShopPanel)
 		ShopPanel->SetVisibility(ESlateVisibility::Collapsed);
 	const bool bWon = Player->GetTeamTag() == Match->MatchResult.WinningTeamTag;
+	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+		if (const auto* Def = PC->LocalHeroDefinition())
+			PC->PlayLocalEffect(bWon ? Def->VictorySound : Def->DefeatSound);
 	UWidget* Panel = bWon ? VictoryPanel.Get() : DefeatPanel.Get();
 	if (ResultBackdrop)
 		ResultBackdrop->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -490,6 +515,7 @@ void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 			}
 		}
 		RefreshDock();
+	UpdateScoreboard();
 	}
 	OnMatchAnnouncement(EventType, TeamTag);
 }

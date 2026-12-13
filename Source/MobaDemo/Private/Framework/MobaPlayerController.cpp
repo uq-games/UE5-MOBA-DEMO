@@ -29,6 +29,8 @@
 #include "Framework/MobaCheatManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "AbilitySystem/MobaAbilityCharges.h"
 #include "Presentation/MobaDamageNumber.h"
 #include "CascadeFunctionLibrary.h"
 #include "Particles/ParticleSystem.h"
@@ -41,10 +43,58 @@ void AMobaPlayerController::Server_RequestRematch_Implementation()
 			Mode->RequestRematch();
 }
 
+const UMobaHeroDefinition* AMobaPlayerController::LocalHeroDefinition() const
+{
+	const auto* State = GetPlayerState<AMobaPlayerState>();
+	const auto* Match = GetWorld() ? GetWorld()->GetGameState<AMobaGameState>() : nullptr;
+	return Match && State ? Match->Hero(State->SelectedHeroId) : nullptr;
+}
+
+void AMobaPlayerController::PlayLocalEffect(const TSoftObjectPtr<USoundBase>& Clip) const
+{
+	const auto* World = GetWorld();
+	if (!World || !IsLocalController() || GetNetMode() == NM_DedicatedServer || Clip.IsNull() ||
+	    !World->AllowAudioPlayback() || !World->GetAudioDeviceRaw() || FParse::Param(FCommandLine::Get(), TEXT("nosound")))
+		return;
+	if (auto* Sound = Clip.LoadSynchronous())
+	{
+		UGameplayStatics::PlaySound2D(this, Sound, .72f);
+		UE_LOG(LogTemp, Display, TEXT("Local SFX %s"), *Sound->GetName());
+	}
+}
+
+void AMobaPlayerController::CheckSkillFeedback(FGameplayTag InputTag)
+{
+	const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	const auto* Def = LocalHeroDefinition();
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	if (!ASC || !Def || !IsLocalController() || Now < NextSkillFeedback || !ASC->GetAbilityByInputTag(InputTag))
+		return;
+	const auto* Charges = Hero->FindComponentByClass<UMobaAbilityCharges>();
+	float Left = 0, Span = 0;
+	const bool Cooling = ASC->GetAbilityCooldown(InputTag, Left, Span) ||
+	                     (Charges && Charges->Input == InputTag && !Charges->State.Current);
+	if (Cooling || !ASC->CanAffordAbilityByInputTag(InputTag))
+	{
+		NextSkillFeedback = Now + 1.6;
+		PlayLocalEffect(Cooling ? Def->CooldownSound : Def->LowManaSound);
+	}
+}
+
 void AMobaPlayerController::Client_Announce_Implementation(FGameplayTag Event, FGameplayTag Team)
 {
 	if (IsLocalController() && BattleHUD)
 		BattleHUD->Announce(Event, Team);
+	if (const auto* Def = LocalHeroDefinition())
+	{
+		if (Event == MobaTags::Announcement_FirstBlood)
+			PlayLocalEffect(Def->FirstBloodSound);
+		else if (Event == MobaTags::Announcement_Kill)
+			PlayLocalEffect(Def->KillSound);
+		else if (Event == MobaTags::Announcement_Elite || Event == MobaTags::Announcement_Tower)
+			PlayLocalEffect(Def->ObjectiveSound);
+	}
 }
 
 void AMobaPlayerController::Client_PlayFeedback_Implementation(FSoftObjectPath Clip)
@@ -249,6 +299,12 @@ void AMobaPlayerController::SetupInputComponent()
 		Input->BindAction(StopMoveAction, ETriggerEvent::Started, ClickMove.Get(),
 		                  &UMobaClickMoveComponent::CancelMoveCommand);
 	}
+	if (ScoreboardAction)
+	{
+		Input->BindAction(ScoreboardAction, ETriggerEvent::Started, this, &AMobaPlayerController::OpenScoreboard);
+		Input->BindAction(ScoreboardAction, ETriggerEvent::Completed, this, &AMobaPlayerController::CloseScoreboard);
+		Input->BindAction(ScoreboardAction, ETriggerEvent::Canceled, this, &AMobaPlayerController::CloseScoreboard);
+	}
 	CameraControl->BindInput(*Input, ZoomAction);
 	if (InputConfig)
 	{
@@ -284,6 +340,18 @@ void AMobaPlayerController::BindAbilityInput(UEnhancedInputComponent& Input, con
 		Input.BindAction(Binding.InputAction, ETriggerEvent::Started, this,
 		                 &AMobaPlayerController::ActivateAbilityInput, Binding.InputTag);
 	}
+}
+
+void AMobaPlayerController::OpenScoreboard()
+{
+	if (IsLocalController() && BattleHUD)
+		BattleHUD->ShowScoreboard(true);
+}
+
+void AMobaPlayerController::CloseScoreboard()
+{
+	if (BattleHUD)
+		BattleHUD->ShowScoreboard(false);
 }
 
 void AMobaPlayerController::PlayerTick(float DeltaTime)
@@ -419,6 +487,7 @@ void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 				}
 			}
 		}
+		CheckSkillFeedback(InputTag);
 		ActivePreviewInputTag = InputTag;
 		PreviewPawn = LivingPawn;
 		if (InputTag == MobaTags::Ability_Skill_W && LivingPawn->IsA<AMobaLiuErCharacter>())

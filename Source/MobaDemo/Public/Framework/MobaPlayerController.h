@@ -22,6 +22,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 
   public:
 	AMobaPlayerController();
+	const class UMobaHeroDefinition* LocalHeroDefinition() const;
+	void PlayLocalEffect(const TSoftObjectPtr<class USoundBase>& Clip) const;
 	UFUNCTION(Server, Reliable) void Server_RequestRematch();
 	UFUNCTION(Client, Unreliable) void Client_Announce(FGameplayTag Event, FGameplayTag Team);
 	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(FSoftObjectPath Clip);
@@ -39,6 +41,9 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop") void Server_SellItem(int32 SlotIndex);
 	void ToggleShop();
 	void QuickBuy();
+	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> ScoreboardAction;
+	void OpenScoreboard();
+	void CloseScoreboard();
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UInputAction> QuickBuyAction;
 	void ChannelMove();
 	UFUNCTION(Server, Reliable)
@@ -62,6 +67,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 
   protected:
 	virtual void OnRep_PlayerState() override;
+	void CheckSkillFeedback(FGameplayTag InputTag);
+	double NextSkillFeedback = 0;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UMobaCameraControlComponent> CameraControl;

@@ -18,7 +18,10 @@ void UMobaHUDWidget::SelectIndex(int32 Index)
 	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
 	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
 	if (PC && GS && GS->HeroCatalog.IsValidIndex(Index) && GS->HeroCatalog[Index])
+	{
+		PC->PlayLocalEffect(GS->HeroCatalog[Index]->SelectSound);
 		PC->Server_SelectHero(GS->HeroCatalog[Index]->HeroId);
+	}
 }
 void UMobaHUDWidget::SelectFirst()
 {
@@ -35,7 +38,11 @@ void UMobaHUDWidget::SelectThird()
 void UMobaHUDWidget::LockHero()
 {
 	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+	{
+		if (const auto* Def = PC->LocalHeroDefinition())
+			PC->PlayLocalEffect(Def->LockSound);
 		PC->Server_LockInHero();
+	}
 }
 void UMobaHUDWidget::RefreshSelection()
 {
@@ -91,13 +98,24 @@ void UMobaHUDWidget::RefreshSelection()
 	if (auto* Lock = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
 		Lock->SetIsEnabled(Def && !PS->bHeroLockedIn);
 	Label("LockLabel", PS->bHeroLockedIn ? TEXT("已锁定") : TEXT("锁定（2P 联机）"));
+	// Preview the first card until a player makes a choice. Only a replicated selection can be locked.
+	const auto* Preview = Def ? Def : (N ? GS->HeroCatalog[0].Get() : nullptr);
+	if (!Preview)
+		return;
+	const FString Passive = Preview->HeroId == "LiuEr" ? TEXT("积攒心能扩大攻击范围，技能强化下一次普攻")
+	    : Preview->HeroId == "Hainuo" ? TEXT("以命运印记联动追击与回复，远程移形留下回溯锚点")
+	                                  : TEXT("击败单位召唤机械仆从，场上最多五台");
+	Label("PassiveDetails", Preview->DisplayName.ToString() + TEXT("    /    被动    ") + Passive);
 	FString Details;
-	if (Def)
-		for (const auto& Key : TrackedSkillInputTags)
-			if (auto* Info = Def->AbilityDisplayMap.Find(Key))
-				Details += Key.ToString().Right(1) + TEXT("    ") + Info->Name.ToString() + TEXT("    ") +
-				           Info->Description.ToString() + TEXT("\n");
-	Label("HeroDetails", Def ? Details : TEXT("选择一位英雄查看技能"));
+	for (const FGameplayTag& Key : TArray<FGameplayTag>{MobaTags::Ability_Skill_Q, MobaTags::Ability_Skill_W, MobaTags::Ability_Skill_E})
+		if (const auto* Info = Preview->AbilityDisplayMap.Find(Key))
+		{
+			if (!Details.IsEmpty())
+				Details += TEXT("\n");
+			Details += Key.ToString().Right(1) + TEXT("    ") + Info->Name.ToString() + TEXT("    ") +
+			           Info->Description.ToString();
+		}
+	Label("HeroDetails", Details);
 }
 
 void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC)
