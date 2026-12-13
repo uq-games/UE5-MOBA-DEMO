@@ -4,30 +4,9 @@ import unreal as u
 scripts=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 for module in ('MobaEditor','MobaFXMaterial','Moba8Assets'):
     exec((scripts/(module+'.py')).read_text(encoding='utf8'))
-def sound(path):
-    assert assets.does_asset_exist(path),path
-    cue=load(path)
-    assert isinstance(cue,u.SoundBase),path
-    u.log('AUDIO VERIFIED '+path)
-    return cue
-def paragon(name):
-    pack=name.split('_')[0]
-    return sound('/Game/Assets/Heroes/Paragon'+('SunWukong' if pack=='Wukong' else pack)+'/Audio/Cues/'+name)
-for root in ['/Game/ParagonGadget/Audio','/Game/Assets/Heroes/ParagonGreystone/Audio','/Game/Assets/Heroes/ParagonSparrow/Audio']:
-    u.log('AUDIO LIBRARY '+root+' '+str(len(assets.list_assets(root,True)) if assets.does_directory_exist(root) else 0))
-number=asset_class(base+'Presentation/BP_DamageNumber')
-laser=sound('/Engine/VREditor/Sounds/UI/Laser_Push')
-for hero,pack in [('LiuEr','Wukong'),('Hainuo','Gideon'),('Milady','Sparrow')]:
-    crit=paragon(pack+'_Ability_ScoredCrit')
-    swing=paragon(pack+'_Effort_Swing')
-    setup(load(base+'Character/BP_Hero_'+hero),death_sound=paragon(pack+'_Death'),recovery_number=number)
-    for slot,keyname in [('Attack','LMB'),('Q','Q'),('W','RMB'),('E','E')]:
-        cast=paragon(pack+'_Ability_'+keyname+'_Engage') if hero!='Milady' or slot!='E' else paragon('Gideon_Ability_E_Engage')
-        impact=paragon(pack+'_Ability_Ultimate_Self') if slot=='E' else (laser if hero=='Milady' else swing)
-        setup(load(gas+hero+'/GA_'+hero+'_'+slot),activation_sound=cast,impact_sound=impact,crit_sound=crit)
-setup(load(gas+'GameplayCues/GCN_Combat_Hit'),hit_sound=laser)
-setup(load(player+'BP_PlayerController'),level_sound=paragon('Greystone_Level_Up'),shop_sound=paragon('Greystone_Level_BoughtItem'),
-      reward_number=number,level_burst=particles['Greystone_Novaborn_HToKill_Resurrect'])
+# Shared sound-only setup. The Paragon event cues resolve to DialogueWaves.
+exec((scripts/'Assemble10E.py').read_text(encoding='utf8'),dict(__name__='__main__'))
+setup(load(player+'BP_PlayerController'),level_burst=particles['Greystone_Novaborn_HToKill_Resurrect'])
 ring=decal(base+'Presentation/M_Turret_RangeRing',"""
 float dist=abs(r-.989);
 rim=0;
@@ -46,7 +25,7 @@ edit.recompile_material(red)
 save(red)
 for side in ['Blue','Red']:
     for kind in ['Turret','Nexus']:
-        opts=dict(destruction_sound=paragon('Greystone_Effort_Ability_Ultimate_Death'))
+        opts={}
         if kind=='Turret':opts.update(range_ring_material=ring)
         bp9=load(structures+'BP_'+kind+'_'+side)
         if kind=='Turret':comp(defaults(bp9),'target_beam').set_material(0,red)

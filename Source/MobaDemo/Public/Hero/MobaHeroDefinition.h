@@ -29,6 +29,17 @@ class MOBADEMO_API UMobaHeroDefinition : public UPrimaryDataAsset
 	GENERATED_BODY()
   public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FName HeroId;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> SelectSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> LockSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> RecallSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> ReviveSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> FirstBloodSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> KillSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> ObjectiveSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> VictorySound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> DefeatSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> LowManaSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Feedback") TSoftObjectPtr<class USoundBase> CooldownSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UMobaHeroLevelConfig> LevelGrowthConfig;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText DisplayName;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText RoleTitle;

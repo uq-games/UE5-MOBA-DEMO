@@ -52,7 +52,7 @@ if sys.argv[1]=='9':
     if 'UMobaVisionSubsystem::CanSee(GetPawn(), Candidate)' not in ai or 'MoveToActor(' in ai:
         errors.append('AI does not revalidate aim or tracks hidden targets')
     for path in src.rglob('*.h'):
-        if re.search(r'TObjectPtr<[^>]*USoundBase>\s+(ActivationSound|ImpactSound|DeathSound|DestructionSound|HitSound)',path.read_text(encoding='utf-8-sig')):
+        if re.search(r'\bTObjectPtr<[^>]*\bUSoundBase\s*>',path.read_text(encoding='utf-8-sig')):
             errors.append('Hard combat sound reference '+path.name)
 visited=set()
 def visit(name):
