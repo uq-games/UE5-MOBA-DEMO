@@ -6,7 +6,7 @@ folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scrip
 case='keyboard'
 stage='6'
 phase7=selection=fog=True
-expected=dict(Move='RightMouseButton',StopMove='S',Zoom='MouseWheelAxis',
+expected=dict(Scoreboard='Tab',Move='RightMouseButton',StopMove='S',Zoom='MouseWheelAxis',
               SkillQ='Q',SkillW='W',SkillE='E',Shop='B',QuickBuy='G',Recall='T',BasicAttack='A',
               ToggleCameraLock='Y',RecenterCamera='SpaceBar',CameraPan='Right Left Up Down')
 def audit_keys():
@@ -54,6 +54,13 @@ def keyboard(server,clients,pcs):
     yield from tap(r,'S')
     check('S cancels recall',began and not tagged(z,'State.Ability.Recalling'))
     for pc in [b,r]:
+        board=widget(ui(pc),u.CanvasPanel,'ScoreboardPanel')
+        send(pc,'Tab',True)
+        yield .2
+        check('hold Tab opens board',board.get_visibility()==u.SlateVisibility.HIT_TEST_INVISIBLE)
+        send(pc,'Tab',False)
+        yield .2
+        check('release Tab hides board',board.get_visibility()==u.SlateVisibility.COLLAPSED)
         shop=widget(ui(pc),u.CanvasPanel,'ShopPanel')
         yield from tap(pc,'B')
         check('B opens local shop',shop.get_visibility()!=u.SlateVisibility.COLLAPSED)

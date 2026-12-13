@@ -13,7 +13,7 @@ if ($Action -eq 'Build'){
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
- if ($Phase -eq '10' -and $scriptPath.EndsWith('/AssembleCombatFX.py')) {
+ if ($Phase -eq '10' -and ($scriptPath.EndsWith('/AssembleCombatFX.py') -or $scriptPath.EndsWith('/Assemble10Final.py'))) {
   $argsUE += '-MobaDomainOnly'
  }
  if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py')) {
@@ -39,6 +39,12 @@ if ($Action -eq 'Build'){
    if (!(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch $marker -Quiet)) {
     throw "Missing startup verification marker $marker"
    }
+  }
+ }
+ if ($scriptPath.EndsWith('/Assemble10Final.py') -and !(Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'PHASE10 ASSEMBLY PASS')) { throw 'Incomplete Phase 10 assembly' }
+ if ($scriptPath -match '/Assemble10.*\.py$') {
+  if (Select-String -LiteralPath "$out\$Action.log" -Pattern 'Failed to compile Material /Game/Blueprints/|: Error:' -Quiet) {
+   throw "Asset compile failed. See $out\$Action.log"
   }
  }
  if ($editor.ExitCode) {throw "Editor failed $($editor.ExitCode)"}

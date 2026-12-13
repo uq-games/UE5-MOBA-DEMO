@@ -19,7 +19,20 @@ def capture(pc,index):
     assert u.MobaAnimTools.capture_game(pc,name),name
     u.log('PHASE10 SHOT '+name)
 
-cases={'sea10':('Hainuo','LiuEr'),'volt10':('Milady','Hainuo'),'sun10':('LiuEr','Hainuo')}
+def check_audio():
+    reg=u.AssetRegistryHelpers.get_asset_registry()
+    opt=u.AssetRegistryDependencyOptions(include_soft_package_references=True,include_hard_package_references=True)
+    refs={}
+    for item in reg.get_assets_by_path('/Game/Blueprints',True):
+        package=str(item.package_name)
+        for ref in reg.get_dependencies(package,opt) or []:
+            path=str(ref)
+            assert '/Audio/' not in path or 'Paragon' not in path,(package,path)
+            if '/Presentation/SFX/S10_' in path:refs.setdefault(path,set()).add(package)
+    assert len(refs)==29 and sum(map(len,refs.values()))==79,(len(refs),sum(map(len,refs.values())),refs)
+    u.log('SFX ONLY 29 waves / 79 bindings without hero dialogue')
+check_audio()
+cases={'sea10':('Hainuo','LiuEr'),'volt10':('Milady','Hainuo'),'sun10':('LiuEr','Hainuo'),'board10':('Hainuo','Milady')}
 queue=list(cases)
 result=dict(running=False,failures=[],start=time.monotonic())
 def complete(failed):
@@ -39,7 +52,10 @@ def run_next(_):
         for name,(path,_) in requested.items():
             shutil.copy2(path,out/path.name)
         assert not result['failures'] and not queue,result
-        assert set(names)<=requested.keys(),set(names)-requested.keys()
+        required=set(names)|{'Detail_'+key for key in ('EchoPreview','TowerBeacon','PreDetonation','MechActivation',
+            'Scoreboard_And_Stats','Minimap_And_MagicDmg','Split','MiladyMagic','Recall_LiuEr','Recall_Hainuo_Milady',
+            'Draft_Hainuo','Draft_LiuEr','Draft_Milady','Physical','Critical','Gold')}
+        assert required<=requested.keys(),required-requested.keys()
         u.log('PHASE10 MARKS PASS 5/5')
         return
     key=queue[0]

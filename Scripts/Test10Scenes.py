@@ -1,7 +1,7 @@
 """Read only live replicated pawns, widget instances and dynamically registered world components."""
 def part(unit,name):
     w=unit.get_component_by_class(u.WidgetComponent).get_user_widget_object()
-    typ=u.ProgressBar if name.endswith('Bar') else u.CanvasPanel if name.endswith('Container') else u.TextBlock
+    typ=u.Image if name in ('MarkEmblem','HealthSegmentOverlay') else u.ProgressBar if name.endswith('Bar') else u.CanvasPanel if name.endswith('Container') else u.TextBlock
     item=widget(w,typ,name) if w else None
     assert item,(unit.get_name(),name)
     return item
@@ -45,26 +45,87 @@ def cd10(pc,key,size,caption=None):
 def server10(server):
     actors=units(server,H)+units(server,T)+mechs(server)+units(server,M)
     extra=[(a.get_name(),c.get_name()) for a in actors+units(server,sigil)
-           for t in (u.DecalComponent,u.ParticleSystemComponent) for c in a.get_components_by_class(t)]
+           for t in (u.DecalComponent,u.ParticleSystemComponent,u.AudioComponent) for c in a.get_components_by_class(t)]
     check('no dedicated unit decals or particles',not extra,extra[:10])
     check('dedicated server has no overhead widgets, glyphs or anchor guide',
           not any(a.get_components_by_class(u.MaterialBillboardComponent) or
                   a.get_components_by_class(u.WidgetComponent) for a in actors)
           and not sigils10(server,'AnchorGuide',False) and not sigils10(server,'AnchorCore',False))
 
+def scalar10(unit,parameter):
+    name='HealthSegmentOverlay' if parameter=='Segments' else 'MarkEmblem'
+    return part(unit,name).get_dynamic_material().get_scalar_parameter_value(parameter)
+
 def badge10(unit,bomb=False):
-    glyph='MagneticBeacon' if bomb else 'FatePrism'
-    title='磁场引爆' if bomb else '命运印记'
-    planes=find10(unit,glyph)
-    value=gauge(unit,'MarkCountdownBar')
+    panel=part(unit,'MarkBadgeContainer')
+    arc=scalar10(unit,'RadialProgress')
     text=label(unit,'MarkBadgeText')
-    arc=planes[0].get_material(0).get_scalar_parameter_value('RadialProgress') if planes else -1
-    check(glyph+' visible with synchronized clock',len(planes)==1 and shown(unit,'MarkBadgeContainer')
-          and attached10(planes[0],unit) and title in text and 0<value<=1 and abs(arc-value)<.05,(unit.get_name(),text,value,arc))
-    return value
+    # Screen-space component children may return empty cached geometry in offscreen PIE.
+    # Check the live common Canvas slots, including echo scale about the panel pivot.
+    def slot(w):return prop(w,'slot')
+    transform=prop(panel,'render_transform')
+    scale=prop(transform,'scale').y
+    mark=part(unit,'MarkEmblem')
+    mark_top=slot(panel).get_position().y+prop(transform,'translation').y
+    mark_top+=(1-scale)*slot(panel).get_size().y*prop(panel,'render_transform_pivot').y
+    mark_top+=slot(mark).get_position().y*scale
+    coords=[mark_top,mark_top+slot(mark).get_size().y*scale]
+    if status10(unit):
+        status=slot(part(unit,'StatusContainer'))
+        coords+=[status.get_position().y,status.get_position().y+status.get_size().y]
+    coords.append(slot(part(unit,'HealthProgressBar')).get_position().y)
+    check('2D emblem above bars',shown(unit,'MarkBadgeContainer') and shown(unit,'MarkEmblem')
+          and mark.get_parent()==panel and panel.get_parent()==part(unit,'HealthProgressBar').get_parent()
+          and slot(mark).get_size().x==46 and scale>=1 and all(a<b for a,b in zip(coords,coords[1:])) and 0<arc<=1
+          and not any(find10(unit,g,False) for g in ['FatePrism','MagneticBeacon'])
+          and scalar10(unit,'EmblemKind')==int(bomb) and shown(unit,'MarkBadgeText')==bomb
+          and (not bomb or (text.endswith('s') and abs(float(text[:-1])-arc*3)<.12)),(unit.get_name(),coords,text,arc))
+    return arc
+
+def map10(pc,count):
+    names=[prop(m,'portrait').get_name() for m in markers(pc) if prop(m,'portrait')]
+    check('visible minimap portraits '+str(count),len(names)==count and all(n.startswith('T_Portrait_') for n in names),names)
+
+def bars10(a,hero=False,segments=False):
+    ok=shown(a,'LevelBadgeContainer')==hero and shown(a,'HealthSegmentOverlay')==segments
+    check('level and segment visibility '+a.get_name(),ok and (not hero or 1<=int(label(a,'LevelBadgeText'))<=15))
+
+def number10(pc,kind):
+    import re
+    rgb=dict(Magic=(.78,.34,1),Critical=(1,.4,.04),Damage=(1,.57,.27),Healing=(.16,1,.45),Gold=(1,.77,.09))[kind]
+    found=[]
+    for a in units(pc,cls('DamageNumber')):
+        w=a.get_component_by_class(u.WidgetComponent).get_user_widget_object()
+        if not w:continue
+        t=widget(w,u.TextBlock,'DamageText')
+        color=prop(t,'color_and_opacity').export_text()
+        channels=tuple(float(v) for v in re.findall(r'[RGB]=([0-9.]+)',color)[:3])
+        font=prop(t,'font')
+        found.append((str(t.get_text()),channels,prop(font,'size'),prop(prop(font,'outline_settings'),'outline_size')))
+    check('live number '+kind,any(c==rgb and outline==2 and (kind!='Gold' or label.endswith(' G'))
+          and (kind!='Healing' or label.startswith('+')) for label,c,size,outline in found),found)
+
+def montage10(unit):
+    current=prop(unit,'mesh').get_anim_instance().get_current_active_montage()
+    return current.get_name() if current else ''
+
+def draft10(pc,hero):
+    if case=='board10':return
+    for _ in range(3):
+        u.MobaAnimTools.size_showcase(pc)
+        yield 0
+    u.SystemLibrary.execute_console_command(pc,'DisableAllScreenMessages',pc)
+    yield .2
+    lines=str(widget(ui(pc),u.TextBlock,'HeroDetails').get_text()).splitlines()
+    check('draft passive and QWE '+hero,len(lines)==3 and all(row.startswith(key) and len(row)>12 for row,key in zip(lines,'QWE'))
+          and '被动' in str(widget(ui(pc),u.TextBlock,'PassiveDetails').get_text()),lines)
+    capture(pc,'Detail_Draft_'+hero)
+    yield .15
 
 def sea10(server,clients,pcs):
-    x,z,b,r=yield from show9(server,clients,pcs,640,1430)
+    x,z,b,r=yield from show9(server,clients,pcs,620,1580)
+    qa(z,'MaxHealth',1000)
+    qa(z,'Health',1000)
     check('dedicated world and two owning clients',len(clients)==2 and len(pcs)==2 and
           all(not pc.has_authority() for pc in pcs.values()) and x.has_authority())
     check('no initial anchor',not units(server,cls('HainuoAnchor')))
@@ -73,27 +134,34 @@ def sea10(server,clients,pcs):
     check('ranged cyan frame',trim10(user,'FormBadge') and prop(edge,'color_and_opacity').b>.9)
     cd10(b,'E',12,'无锚点')
     check('ranged badge',label(b.get_controlled_pawn(),'FormBadge')=='远')
-    yield from cast(b,'Q',z,1.02)
+    bars10(user,True,True)
+    map10(b,2)
+    check('600 HP thirds',near(scalar10(user,'Segments'),3),scalar10(user,'Segments'))
+    yield from cast(b,'Q',z,.78)
+    number10(b,'Magic')
+    capture(b,'Detail_Minimap_And_MagicDmg')
+    yield .24
     target=heroes(b)[1]
     initial=badge10(target)
     badge10(r.get_controlled_pawn())
     server10(server)
     yield from clear(x,'Q')
     yield from hold(b,'SkillQ',pos(z),.35)
-    planes=find10(target,'FatePrism')
-    check('Q echo highlight',planes and planes[0].get_material(0).get_scalar_parameter_value('Echo')>.9)
+    check('Q echo highlight local only',scalar10(target,'Echo')>.9 and scalar10(r.get_controlled_pawn(),'Echo')==0)
     press(b,'SkillQ')
     capture(b,'Detail_EchoPreview')
     second=badge10(target)
     check('seven second countdown',initial>.86 and .06<initial-second<.19,(initial,second))
     yield 1.04
     refreshed=badge10(target)
+    check('release clears echo',scalar10(target,'Echo')==0)
     check('Q refresh extends mark',refreshed>second+.035,(second,refreshed))
     goto(z,3850,400)
     yield .52
     check('fog removes enemy widget, glyph and cue particles',tagged(z,'State.Mark.Hainuo') and len(units(b,H))==1
           and not active(b,'Hainuo_Mark') and not any(a.get_components_by_class(u.ParticleSystemComponent)
           for a in units(b,sigil) if 'Hainuo_Mark' in a.get_class().get_name()))
+    map10(b,1)
     goto(z,355,425)
     yield .51
     target=heroes(b)[1]
@@ -115,6 +183,7 @@ def sea10(server,clients,pcs):
         yield 0
     check('bearing follows local root through W',len(samples)>=2 and max(e for d,e in samples)<.2,
           (len(samples),samples[:2],samples[-1:]))
+    number10(b,'Healing')
     anchor=units(server,cls('HainuoAnchor'))[0]
     guide=sigils10(b,'AnchorGuide')
     check('fixed takeoff point, blue guide and core',dist(x,anchor)>220 and (pos(anchor)-start).length()<35
@@ -127,6 +196,8 @@ def sea10(server,clients,pcs):
     goto(z,pos(x).x+335,540)
     yield .35
     badge10(target)
+    check('800 HP quarters',near(scalar10(user,'Segments'),4),scalar10(user,'Segments'))
+    check('owner-only minimap anchor',prop(chart(b),'has_local_anchor') and not prop(chart(r),'has_local_anchor'))
     capture(b,1)
     yield from cast(b,'E',z,.7)
     user=b.get_controlled_pawn()
@@ -151,6 +222,7 @@ def sea10(server,clients,pcs):
     yield .52
     check('nearby bush conceals marked target',tagged(z,'State.InBush') and tagged(z,'State.Mark.Hainuo')
           and len(units(b,H))==1 and not active(b,'Hainuo_Mark'),(dist(x,z),len(units(b,H))))
+    map10(b,1)
     goto(x,-140,800)
     creep=next(a for a in units(server,M) if side(a)=='Red')
     creep.get_component_by_class(u.CharacterMovementComponent).disable_movement()
@@ -162,19 +234,28 @@ def sea10(server,clients,pcs):
     local=next(a for a in units(b,M) if (pos(a)-pos(creep)).length()<35)
     check('Q marks a Minimal ASC minion',tagged(creep,'State.Mark.Hainuo'))
     badge10(local)
+    bars10(local)
 
 def volt10(server,clients,pcs):
     x,z,b,r=yield from show9(server,clients,pcs,505,1530)
+    qa(z,'MaxHealth',3000)
+    qa(z,'Health',3000)
     yield from cast(b,'W',around(x,-140,-230),.52)
     bots=mechs(b)
     check('mechs charging',len(bots)==2 and all(status10(a)=='激活中' and
           0<gauge(a,'StatusProgressBar')<1 for a in bots),[status10(a) for a in bots])
+    for bot in bots:bars10(bot)
+    def pose(bot):
+        anim=prop(bot,'mesh').get_anim_instance().get_animation_asset()
+        return anim.get_name() if anim else ''
+    check('replicated sitting pose',len(bots)==2 and all('Robot_Sitting' in pose(a) for a in bots),[pose(a) for a in bots])
     capture(b,'Detail_MechActivation')
     yield .55
     yield from cast(b,'E',z,.42)
     yield from waitfor(lambda:ult(z))
     yield .22
     target=heroes(b)[1]
+    check('activation released',all(pose(a) and 'Robot_Sitting' not in pose(a) for a in bots),[pose(a) for a in bots])
     first=badge10(target,True)
     check('signal stun and stars',status10(target)=='眩晕' and find10(target,'StunStars'),status10(target))
     check('frenzy and remaining life',len(bots)==2 and all(trim10(a,'FrenzyBadge') and shown(a,'LifeProgressBar')
@@ -185,7 +266,10 @@ def volt10(server,clients,pcs):
     check('stacked stars at +20',stars and attached10(stars[0],target) and
           near(prop(stars[0],'relative_location').z-top,20))
     capture(b,3)
-    yield .69
+    yield .39
+    number10(b,'Magic')
+    capture(b,'Detail_MiladyMagic')
+    yield .30
     check('stun yields to slow',status10(target)=='减速' and not find10(target,'StunStars'),status10(target))
     yield from clear(x,'W')
     yield from cast(b,'W',around(x,120,220),.49)
@@ -205,6 +289,7 @@ def volt10(server,clients,pcs):
     yield .69
     yield from cast(b,'E',around(tower,0,0)+u.Vector(0,0,150),1)
     local=structs(b,T,'Red')
+    bars10(local,False,True)
     badge10(local,True)
     check('tower immune to CC',ult(tower) and not status10(local) and not find10(local,'StunStars'))
     capture(b,'Detail_TowerBeacon')
@@ -220,10 +305,16 @@ def volt10(server,clients,pcs):
     goto(x,pos(tower).x-480,pos(tower).y-350)
     yield .42
     check('revealed tower resumes with original clock',ult(tower) and shown(local,'MarkBadgeContainer')
-          and find10(local,'MagneticBeacon') and 0<gauge(local,'MarkCountdownBar')<.68,
-          gauge(local,'MarkCountdownBar'))
+          and 0<scalar10(local,'RadialProgress')<.68,scalar10(local,'RadialProgress'))
 
-    yield from cast(b,'Q',around(x,690,0),.48)
+    yield from cast(b,'Q',around(x,690,0),.23)
+    heights=[]
+    until=now(server)+.25
+    while now(server)<until:
+        for drone in drones(b):heights.append(prop(prop(drone,'model'),'relative_location').z)
+        yield 0
+    check('client drone hover only',len(heights)>2 and max(heights)-min(heights)>1 and max(map(abs,heights))<=6.01
+          and all(abs(prop(prop(d,'model'),'relative_location').z)<.01 for d in drones(server)),heights[::5])
     cd10(b,'Q',12,'分裂')
     capture(b,'Detail_Split')
     yield from cast(b,'Q',around(x,690,0),.48)
@@ -231,6 +322,8 @@ def volt10(server,clients,pcs):
 
 def sun10(server,clients,pcs):
     x,z,b,r=yield from show9(server,clients,pcs,216,1110)
+    qa(z,'MaxHealth',1000)
+    qa(z,'Health',1000)
     qa(x,'Energy',20)
     yield .28
     user=b.get_controlled_pawn()
@@ -252,6 +345,8 @@ def sun10(server,clients,pcs):
     check('full energy and expired control',near(gauge(user,'EnergyProgressBar'),1) and tint().g<.1 and not status10(target))
     press(b,'Recall')
     yield .46
+    check('LiuEr four second recall',montage10(user)=='AM9_LiuEr_Return',montage10(user))
+    capture(b,'Detail_Recall_LiuEr')
     check('recall clock',status10(user)=='回城中' and .76<gauge(user,'StatusProgressBar')<1,status10(user))
     press(b,'Recall')
     yield .32
@@ -259,3 +354,77 @@ def sun10(server,clients,pcs):
     dmg(z,x,40)
     yield .28
     check('interrupt clears recall bar',not status10(user),status10(user))
+
+    number10(b,'Damage')
+    capture(b,'Detail_Physical')
+    qa(x,'Crit',1)
+    goto(z,pos(x).x+150,425)
+    yield .38
+    yield from cast(b,'A',z,.44)
+    number10(b,'Critical')
+    capture(b,'Detail_Critical')
+    while now(server)<state['battle']+6:yield .1
+    creep=next(a for a in units(server,M) if side(a)=='Red')
+    goto(creep,pos(x).x+60,610)
+    yield .35
+    dmg(x,creep,9999)
+    yield .26
+    number10(b,'Gold')
+    capture(b,'Detail_Gold')
+    yield .25
+
+def board10(server,clients,pcs):
+    x,z,b,r=yield from show9(server,clients,pcs,390,1330)
+    def field(name):return str(widget(ui(b),u.TextBlock,name).get_text())
+    def icon(name):
+        image=widget(ui(b),u.Image,name)
+        resource=u.WidgetLibrary.get_brush_resource(prop(image,'brush'))
+        return resource.get_name() if resource and image.is_visible() else ''
+    qa(z,'MaxHealth',1000)
+    qa(z,'Health',1000)
+    before=field('StatsBar')
+    b.server_purchase_item('Item_SpellBook')
+    r.server_purchase_item('Item_IronSword')
+    command(b,'SetLevel 6')
+    yield .68
+    for client in [b,r]:
+        left,right=heroes(client)
+        bars10(left,True,True)
+        bars10(right,True,True)
+        check('level 6 replicated to both views',label(left,'LevelBadgeText')=='6' and label(right,'LevelBadgeText')=='1',
+              (label(left,'LevelBadgeText'),label(right,'LevelBadgeText')))
+    current=field('StatsBar')
+    check('stats react to purchase and level',current!=before and all(ch in current for ch in '攻法护速暴%')
+          and str(round(attr(x,'AbilityPower'))) in current,(before,current))
+    board=widget(ui(b),u.CanvasPanel,'ScoreboardPanel')
+    u.SystemLibrary.execute_console_command(b,'Input.+key Tab',b)
+    yield .3
+    check('board visible only to input owner',board.is_visible() and not widget(ui(r),u.CanvasPanel,'ScoreboardPanel').is_visible())
+    capture(b,'Detail_Scoreboard_And_Stats')
+    for team,hero,rank,item in [('Blue','Hainuo',6,'SpellBook'),('Red','Milady',1,'IronSword')]:
+        prefix='Board'+team
+        row=[field(prefix+k) for k in ['Name','KDA','CS','Gold']]
+        icons=[icon(prefix+k) for k in ['Portrait','Item0']]
+        check(team+' scoreboard assets and data',icons==['T_Portrait_'+hero,'T_Item_'+item] and 'Lv.'+str(rank) in row[0]
+              and row[1]=='0 / 0 / 0' and row[2]=='0' and row[3].endswith(' G')
+              and all(not icon(prefix+'Item'+str(i)) for i in range(1,6)),(row,icons))
+    u.SystemLibrary.execute_console_command(b,'Input.-key Tab',b)
+    yield .25
+    check('board released',not board.is_visible())
+    press(b,'Recall')
+    press(r,'Recall')
+    yield 1.13
+    for pc in (b,r):
+        pair=[montage10(h) for h in heroes(pc)]
+        check('two replicated recalls',pair==['AM10_Hainuo_Recall','AM10_Milady_Recall'],pair)
+    capture(b,'Detail_Recall_Hainuo_Milady')
+    yield .2
+    dmg(z,x,30)
+    yield .55
+    check('interruption clears Hainuo recall',not montage10(b.get_controlled_pawn()) and not status10(b.get_controlled_pawn()))
+    yield 2.65
+    check('completed Milady recall clears montage',not montage10(r.get_controlled_pawn()) and abs(pos(z).x-5735)<50,str(pos(z)))
+    for key in 'QWET':
+        frame=widget(ui(b),u.Border,'SkillFrame'+key)
+        text=str(prop(frame,'tool_tip_text'))
+        check('skill tooltip '+key,frame.get_visibility()==u.SlateVisibility.VISIBLE and text.startswith(key) and len(text)>9,text)

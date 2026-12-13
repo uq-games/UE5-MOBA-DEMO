@@ -27,6 +27,7 @@ def select_run(server,clients,pcs):
   for pc,hero in zip((b,r),choices):press_button(pc,'Hero'+str(['LiuEr','Hainuo','Milady'].index(hero)))
   yield .38
   check('both choices replicate', (pick(b),pick(r))==choices,(pick(b),pick(r)))
+  if 'draft10' in globals():yield from draft10(b,choices[0])
   if case=='liuer':shot(b,'MobaSelection')
   yield .18
   press_button(b,'LockHeroButton')

@@ -105,7 +105,8 @@ def vault(server,clients,pcs):
  yield from clear(x,'W')
  qa(x,'Energy',0)
  yield from hold(b,'SkillW',pos(z),1.72)
- yield .08
+ # A fully charged leap can still be airborne when the last input arrives.
+ yield from waitfor(lambda:bool(events(z)),.38)
  values('max W +30 then +15, 170+150%AD',events(z)+[attr(x,'Energy')],[260,45])
  check('vault displaced, stun and sunk',dist(x,z)<230 and tagged(z,'State.CrowdControl.Stun') and tagged(z,'State.Debuff.LiuErSunk'),(str(pos(x)),str(pos(z))))
  yield 1
@@ -134,9 +135,11 @@ def rush(server,clients,pcs):
   check('E channel vulnerable '+str(amount),tagged(x,channel) and not tagged(x,ghost) and len(events(z))==4,events(z))
   if amount in ['stun','skill']:
    if amount=='stun':
-    yield from cast(r,'Q',x,.2)
-   else:yield from cast(b,'Q',z,.2)
-   yield .48
+    # Aim and press immediately on observed channel start. The standard
+    # cast helper spends .12 s waiting before queuing input on a remote client.
+    castat(r,'SkillQ',x)
+   else:castat(b,'SkillQ',z)
+   yield .68
    check('E refund replicated '+amount,near(probe(b.get_controlled_pawn(),'E').y,probe(x,'E').y,.22),(probe(x,'E').y,probe(b.get_controlled_pawn(),'E').y))
    values('E 30% refund '+amount,[end-now(server)-probe(x,'E').y],[13.5],.08)
    check('cancelled rush no displacement or spend '+amount,pos(x).x<-90 and attr(x,'Energy')>=30 and not tagged(x,channel),(attr(x,'Energy'),str(pos(x))))
@@ -468,8 +471,13 @@ def caps(server,clients,pcs):
   c.apply_gameplay_effect_spec_to_self(c.make_outgoing_spec(ge,1,c.make_effect_context()))
  qa(x,'Health',400)
  events(x,True)
- yield from cast(b,'Q',z,.13)
- end=now(server)+probe(x,'Q').y
+ # The owning client's key release crosses the network before the server commits Q.
+ # Sample the authoritative cooldown before impact, never the input-to-server delay.
+ yield from cast(b,'Q',z,0)
+ yield from waitfor(lambda:probe(x,'Q').y>0,.55)
+ before=probe(x,'Q')
+ check('Q committed before marked hits',before.y>0 and near(before.z,5) and not events(z),str(before))
+ end=now(server)+before.y
  yield .48
  hits=[len(events(a)) for a in crowd+[z]]
  check('six marked targets hit',hits==[1]*6,hits)
