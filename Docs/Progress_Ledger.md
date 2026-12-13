@@ -51,7 +51,7 @@
 
 ## Phase 5A：多英雄 DataAsset、1v1 选人流程与「心魔六耳」
 
-- **状态**　`[PASSED]`。
+- **状态**　`[PASSED]` 本地提交 cef9643。
 - **新增 / 修改 C++**　Hero/MobaHeroDefinition（含可选 UMobaHeroLevelConfig）、Hero/MobaHeroSkill、Character/MobaSummonCharacter、AbilitySystem/MobaSummonManagerComponent、UI/MobaHeroSelect 及独立 Editor 模块 MobaTools。扩展 MobaGameMode、GameState、PlayerState、PlayerController、HeroCharacter、LaneSpawner、NeutralCamp、InventoryComponent、MobaGameplayTags、GameplayAbility、TargetedMontageAbility、ClickMove、SkillIndicator、HUDWidget。
 - **编辑器资产**　/Game/Blueprints 下的 Heroes/DA_Hero_LiuEr、Character/BP_Hero_LiuEr、ABP_MobaLiuEr、Character/LiuEr/AM_LiuEr_*、Minions/BP_Summon_LiuErClone、BP_CloneAI、AbilitySystem/LiuEr 的 GA/GE 及 GameplayCues 中的三种 GCN。更新 BP_MobaGameState、DA_Economy、IMC_MobaDefault、DA_MobaInputConfig、IA_SkillW/E、WBP_BattleHUD。
 - **契约**　GameState.HeroCatalog 由蓝图默认值提供，MatchResult.Phase 新增 HeroSelect，双锁或 30 秒后由 GameMode 生成所选 Pawn 并启动计时器。PlayerState.Summons 管理 SpawnTrackedSummon(Class, Transform, Summoner, Type, Limit, LifeSeconds)，类型沿用 UnitTypeTag，队伍沿用 InitializeLane。UMobaHeroSkill 共用目标数据、服务端命中帧和预览，动态普攻距离用 GetCastRangeFor(ASC)。六耳四个技能共用 UMobaGA_LiuEr，Q 监听 OnShieldAbsorbedDamage，E 独立 1 秒眩晕 GE。原范围 Q 回归由六耳 E 覆盖，六耳 Q 另测。
