@@ -224,3 +224,34 @@
 - 领域粒子 0.45 → 0.36，其他 27 种风格逐项比对一致。单独缩放粒子仍有遮挡，分层截图 `Probe10B/ProbeNoFX.png` 与 `ProbeNoMesh.png` 定位到 Gideon 的 outer_ring_base。仅在项目两段动作副本中收敛环的位移和缩放，实机环骨骼 3.3 → 1.716，敌方印记露出。原始 Paragon 资产未改。通过 `RunPhase.ps1 10 Combat10B Scripts/AssembleCombatFX.py` 定向重建。
 - 三次资产装配保存通过。UE 5.9 Win64 Development Editor 编译 0 错误、0 弃用警告，AuditPhase 9 违规 0。中文启动 434/434。Test10 78 项、主图 5/5 和细节 5 张均为 1920×1080，Core 7/7 共 124 项，Test9 12/12 共 67 项。追加 Test8VFX 16/16 共 103 项，28 种风格、20 张贴花、45 套粒子通过。
 - 原脚本在本机实际跟随桌面输出 2048×1152。改用 `-Res=1920x1080f -ForceRes` 后，`SoloDraft.log` 和 `SoloDirect.log` 均确认 1920×1080、Fullscreen=1。选人页六耳对米莱狄和直进海诺对六耳均通过。录制使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1`，可追加 `-Hero Hainuo -Enemy LiuEr`。仅自动验收时加 `-Verify`，会截图后退出。
+
+## Phase 10B 至 10F 实战表现与回归（2026-12-13 至 2026-12-14）
+
+保留 10B 基线 `6000de7`。本轮证据在 `Saved/Phase10_Verification/`，入口为 `index.html`，`Before_6000de7/` 保存上版截图，`Compare10B_10F.png` 展示同区域裁切。按开发者追加要求，10E 只接入纯音效。
+
+### 实机验收
+
+| 范围 | 观察与运行时证据 |
+| --- | --- |
+| 10B 复查 | 海诺 W 采到 49 个指引样本，相对预期方向的平面位置误差均小于 0.2 cm。保留暗底徽章、叠标三星 Top + 20、领域粒子 0.36，另外 27 个风格保持一致。“无锚点”和“分裂”均为 12 号，E 79.4、Q 7.0 冷却数字均恢复 23 号。 |
+| 10C 印记 | `M_OverheadMarkEmblem` 替代命运菱镜和磁场信标广告牌。46 像素图形位于血条上方，带控场时下沿 53，状态条 55–83，血条从 89 起。无控场时印记下移 30 像素，海诺 Q 预览放大后仍留 6 像素间距。塔上信标显示 2.8s，进入迷雾后隐藏，重新显形时沿用原到期时间。见 `Detail_EchoPreview.png`、`Detail_TowerBeacon.png`、`Detail_PreDetonation.png`。 |
+| 10C 等级与血条 | 双客户端观察到英雄由 1 级升至 6 级，等级位于左侧，形态位于右侧。`M_HealthSegments` 每 200 HP 一格，每五格加粗。海诺远程 600 HP 三格，近战 800 HP 四格。塔只有分格，小兵和仆从无等级或分格。 |
+| 10D 动作 | `AM10_Hainuo_Recall`、`AM10_Milady_Recall` 和 `AM9_LiuEr_Return` 均接入四秒回城。验证双端同步、受击打断、正常落点与筋斗云切换。两台仆从从 `Robot_Sitting` 切换到 `Robot_Running`，俯视静帧姿势差异较小，另以当前动画序列核验。无人机机身局部 Z 采样含 +4.37 和 −5.85 cm，专服模型高度偏移为零。见 `Detail_Recall_*.png`、`Detail_MechActivation.png`、`Detail_Split.png`。 |
+| 10D 飘字 | 命中 Cue 传递法术标签。海诺法术命中显示紫色 144，米莱狄的紫色 82 与橙色 147 同屏可辨。另验普通伤害 33、金橙暴击 30、绿色 +200 和金色 +45 G。普通字号 18，暴击 24，描边 2 像素。见 `Detail_Minimap_And_MagicDmg.png`、`Detail_MiladyMagic.png` 和 `Detail_Physical.png`、`Detail_Critical.png`、`Detail_Gold.png`。 |
+| 10E 纯音效 | 注册表确认旧 Paragon 施法、暴击、买装等提示依赖 DialogueWaves。改用 `Assemble10E.py` 合成 29 个单声道 48 kHz SoundWave，合计 79 处绑定。项目蓝图直接依赖中无 Paragon 角色音频。保留选人至结算的 11 类本地反馈，技能不可用提示间隔 1.6 秒。未删除原音频库。试听 `EffectsPreview.wav` 是源素材串联，时间索引见 `EffectsPreview.txt`。 |
+| 10F 视野与 HUD | 头像带阵营圈，入草、入雾时敌方头像消失，固定锚点菱形仅在海诺方显示。三英雄选人详情展示被动与 Q/W/E，局内 Q/W/E/T 带提示。购买法书并升至 6 级后，攻击 55 → 85、法强 35 → 110、护甲 15 → 30。战绩板展示海诺法书与米莱狄铁剑，双方各六格装备。总经济按余额加持有装备目录价，1v1 无队友助攻，A 显示 0。见 `Detail_Draft_*.png` 和 `Detail_Scoreboard_And_Stats.png`。 |
+
+### 资产与验证记录
+
+- `RunPhase.ps1 10 Assembly Scripts/Assemble10Final.py` 顺序执行头顶 UI、特效、领域定向重建、动画、纯音效、HUD 和旧资产检查。修复 SM6 着色器保留字后装配通过。旧引用通过注册表与脚本、源码、配置交叉检查，28 个候选包与 9 个旧标签均保留。详见 `LegacyReferences.txt`。主动加载依赖曾触发未使用的 Greystone 示例蓝图缺少旧 VR 节点，最终仅查询注册表元数据，未修改示例。
+- UE 5.9 Win64 Development Editor 编译 0 错误、0 弃用警告。扩大音频硬引用检查并修正旧 `PurchaseSound` 后，`AuditPhase.py 9` 违规 0。中文启动 zh-Hans / zh-CN 434/434，三组自动化测试文本已恢复中文。Test10 四组 51、32、20、24 项，合计 127/127，主图 5 张、细节 16 张全部 1920×1080。
+- `Test10Core.py` 原速双客户端 PIE 7/7，125 项通过。海诺远程 W 在起跳点固定锚点，重复近战 W 保持 800 上限。米莱狄普通与快速 Q-Q 均生成两架子机。六耳 30 心能击退及三档控制验证通过。修正历史测试的时序假设，Q 在服务端提交后、命中前取冷却基准，六目标减免实测 0.9999999 秒。六耳 E 引导开始时直接注入按键，两类打断均返还 13.5 秒，满蓄 W 等待服务端落地命中。保留原伤害、控制、减免断言和数值容差。
+- `Test9.py` 全部 12 张主图与 67 项断言通过，另存 4 张动作过程图。检查 22 个图标、12 个技能、2 种飞矛、96 个植被组件与 243 个 HUD 控件。`TestKeyboard.py` 56 项通过，双端验证 Tab 映射、按住显示、释放隐藏。四套 PIE 总计 375 项断言通过，最终装配、启动、PIE 与单人验收日志均未发现 Error 或 Ensure。
+- `PlayMobaSolo.ps1` 的选人分支六耳对米莱狄、直进分支海诺对六耳均通过 1920×1080 全屏检查，已复核 `SoloSelection.png`、`SoloDraft.png`、`SoloDirect.png`。选人分支使用实时音频设备，日志确认触发 `S10_Select` 和 `S10_Lock`。两条独立启动流程验证到进入对局，未逐事件录制声卡回放、未测固定 60/120 fps、完整自然对局或打包。原素材存在历史网格警告。
+- 实施提交依次为 `245a303`（头顶表现）、`c3e07a8`（动作与飘字）、`2130946`（纯音效）、`2ad693e`（HUD 与本地事件）、`a36d36d`（装配与回归）。归档目录中的 `Results10.txt` 汇总门禁结果。
+
+### 演示与项目复盘
+
+使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1 -Enemy Milady` 从选人页开始录制。直进使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1 -Hero Hainuo -Enemy LiuEr`。录屏时省略自动截图退出用的 `-Verify`。建议依次展示选人详情、Q 命中及高亮、远程 W 固定锚点、E 回溯、购买装备与 Tab 战绩，再换米莱狄展示双机和信标。
+
+可复盘的工程成果包括基于现有 GAS 和 PlayerState 数据驱动头顶状态与战绩、按真实视野过滤敌方信息、客户端独立动画与音效反馈、双客户端自动断言和全屏回归。实现由 Codex 辅助完成，个人职责与具体掌握范围应按实际参与情况表述。
