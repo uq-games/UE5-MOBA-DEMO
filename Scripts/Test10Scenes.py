@@ -19,11 +19,15 @@ def status10(unit):
     return label(unit,'StatusLabel') if shown(unit,'StatusContainer') else ''
 
 def find10(unit,name,visible=True):
-    typ=u.DecalComponent if name=='AnchorGuide' else u.MaterialBillboardComponent
+    typ=u.MaterialBillboardComponent
     return [c for c in unit.get_components_by_class(typ) if name in [str(k) for k in prop(c,'component_tags')]
             and (not visible or c.is_visible())]
 
 def sigils10(world,name,visible=True):
+    if name=='AnchorGuide':
+        return [c for a in units(world,cls('SkillIndicator')) if a.actor_has_tag('AnchorGuide')
+                for c in a.get_components_by_class(u.StaticMeshComponent)
+                if c.get_name()=='AimShape' and (not visible or c.is_visible())]
     return [c for actor in units(world,sigil) for c in find10(actor,name,visible)]
 
 def attached10(component,owner):
@@ -188,7 +192,8 @@ def sea10(server,clients,pcs):
     guide=sigils10(b,'AnchorGuide')
     check('fixed takeoff point, blue guide and core',dist(x,anchor)>220 and (pos(anchor)-start).length()<35
           and len(guide)==1 and sigils10(b,'AnchorCore'),(len(guide),str(pos(anchor)),str(start)))
-    check('only translation inherited from local root',len(guide)==1 and attached10(guide[0],user))
+    check('guide tracks hero translation independently from rotation',len(guide)==1 and
+          near(guide[0].get_world_location().z,2.5) and near(guide[0].get_world_rotation().pitch,0))
     check('no enemy guide component',not sigils10(r,'AnchorGuide',False))
     check('melee gold frame',trim10(user,'FormBadge') and prop(edge,'color_and_opacity').b<.2)
     check('melee badge',label(b.get_controlled_pawn(),'FormBadge')=='近')

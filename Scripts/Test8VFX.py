@@ -48,10 +48,14 @@ def audit():
     mats=set()
     seen=set()
     indicator=default('Presentation/BP_SkillIndicator')
-    for n in ('OuterRange','LineArrow','TargetAoE','SelfAoE','Tether','LockReticle'):
+    for n in ('OuterRange','LineArrow','Rectangle','TargetAoE','SelfAoE','Tether','LockReticle'):
         m=prop(indicator,n+'Material')
-        assert m and m.get_name()=='M_Indicator_'+n,n
-        mats.add(m)
+        edge=prop(indicator,'outline_materials')[m]
+        assert m and m.get_name()=='M12_'+n and not prop(m,'disable_depth_test'),n
+        assert edge and prop(edge,'disable_depth_test') and edge.get_name()=='M12_'+n+'_Outline'
+        for obj in (m,edge):
+            assert prop(obj,'material_domain')==u.MaterialDomain.MD_SURFACE
+            assert prop(obj,'blend_mode')==u.BlendMode.BLEND_TRANSLUCENT
     styles=prop(palette,'styles')
     assert len(styles)>=28
     for key,v in styles.items():

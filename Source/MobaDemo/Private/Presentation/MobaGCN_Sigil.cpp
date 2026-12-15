@@ -24,6 +24,7 @@
 #include "MobaGameplayTags.h"
 
 #include "Components/DecalComponent.h"
+#include "Presentation/MobaSkillIndicator.h"
 #include "Components/WidgetComponent.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
@@ -125,6 +126,7 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		{
 			Beacon = NewObject<USkeletalMeshComponent>(this);
 			Beacon->SetupAttachment(RootComponent);
+			Beacon->SetReceivesDecals(false);
 			Beacon->SetCanEverAffectNavigation(false);
 			Beacon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Beacon->SetSkeletalMeshAsset(BeaconMesh);
@@ -141,6 +143,12 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			ScaledBody = Pawn->GetMesh();
 			InitialScale = ScaledBody->GetRelativeScale3D();
 			ScaledBody->SetRelativeScale3D(InitialScale * 1.14);
+		}
+		if (ActiveStyle == GameplayCue_LiuEr_Enhanced)
+		{
+			Inner->SetVisibility(false);
+			UpdateVisuals();
+			return true;
 		}
 		Inner->DecalSize = FVector(240, Radius / .96f, Radius / .96f);
 		Inner->SetDecalMaterial(Style->Ground);
@@ -189,6 +197,8 @@ void AMobaGCN_Sigil::StopLayers()
 		}
 	Particles.Reset();
 	ClearAnchorGuide();
+	if (IsValid(EnhancedGuide)) EnhancedGuide->Destroy();
+	EnhancedGuide = nullptr;
 	if (IsValid(AnchorCore))
 		AnchorCore->DestroyComponent();
 	AnchorCore = nullptr;
@@ -218,7 +228,7 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 	const auto* Hero = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
 	// The replicated pointer is owner-only. Seeing another player's beacon grants no guide.
 	auto* Root = IsValid(Hero) ? Hero->GetRootComponent() : nullptr;
-	if (!Root || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !Palette->GuideMaterial)
+	if (!Root || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !GuideClass)
 	{
 		ClearAnchorGuide();
 		return;
@@ -229,23 +239,18 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
 	{
 		if (AnchorGuide)
-			AnchorGuide->SetVisibility(false);
+			AnchorGuide->HidePreview();
 		return;
 	}
 	if (!AnchorGuide)
 	{
-		AnchorGuide = NewObject<UDecalComponent>(this, NAME_None, RF_Transient);
-		AnchorGuide->SetupAttachment(Root);
-		AnchorGuide->SetAbsolute(false, true, true);
-		AnchorGuide->ComponentTags.Add("AnchorGuide");
-		AnchorGuide->DecalSize = FVector(96, 48, 72);
-		AnchorGuide->SetFadeScreenSize(.001f);
-		AnchorGuide->SetDecalMaterial(Palette->GuideMaterial);
-		AnchorGuide->RegisterComponent();
+		AnchorGuide = GetWorld()->SpawnActor<AMobaSkillIndicator>(GuideClass);
+		if (!AnchorGuide) return;
+		AnchorGuide->Tags.Add(TEXT("AnchorGuide"));
 		GuideRoot = Root;
 		GuideTransformHandle =
 		    Root->TransformUpdated.AddWeakLambda(this, [this](USceneComponent*, EUpdateTransformFlags, ETeleportType) {
-			    if (IsValid(AnchorGuide) && AnchorGuide->IsVisible())
+			    if (IsValid(AnchorGuide) && !AnchorGuide->IsActorBeingDestroyed())
 				    AlignAnchorGuide();
 		    });
 	}
@@ -259,7 +264,7 @@ void AMobaGCN_Sigil::ClearAnchorGuide()
 	GuideTransformHandle.Reset();
 	GuideRoot.Reset();
 	if (IsValid(AnchorGuide))
-		AnchorGuide->DestroyComponent();
+		AnchorGuide->Destroy();
 	AnchorGuide = nullptr;
 }
 
@@ -268,18 +273,22 @@ void AMobaGCN_Sigil::AlignAnchorGuide()
 	const auto* Root = GuideRoot.Get();
 	const auto* Hero = Root ? Cast<AMobaHainuo>(Root->GetOwner()) : nullptr;
 	const auto* Target = Carrier.Get();
-	if (!Target || !IsValid(Hero) || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target ||
+	if (!Target || !UMobaStatusTimeline::Visible(Target) || !IsValid(Hero) || !UMobaStatusTimeline::Visible(Hero) || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target ||
 	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
 	{
-		AnchorGuide->SetVisibility(false);
+		AnchorGuide->HidePreview();
 		return;
 	}
 	const auto Direction = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
-	// Absolute rotation locks the decal axes, but its translation still uses the moving root's basis.
-	const FVector Offset = Direction * 141 + FVector(0, 0, -Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
-	AnchorGuide->SetRelativeLocation(Root->GetComponentTransform().InverseTransformVector(Offset));
-	AnchorGuide->SetWorldRotation(FRotator(-90, Direction.Rotation().Yaw, 0));
-	AnchorGuide->SetVisibility(true);
+	FMobaIndicatorState State;
+	State.bGuideOnly = State.bReady = true;
+	State.HeroLocation = Hero->GetActorLocation();
+	State.AimDirection = Direction;
+	State.AimCenter = State.HeroLocation + Direction * 141;
+	State.Preview.Shape = EMobaAbilityPreviewType::Line;
+	State.Preview.CastRange = 144;
+	State.Preview.Width = 65;
+	AnchorGuide->ShowPreviewState(State);
 }
 
 void AMobaGCN_Sigil::UpdateVisuals()
@@ -296,7 +305,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	const bool bVisible = UMobaStatusTimeline::Visible(Target);
 	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
 		UpdateAnchor(Target, Palette, bVisible);
-	Inner->SetVisibility(bVisible);
+	Inner->SetVisibility(bVisible && ActiveStyle != GameplayCue_LiuEr_Enhanced);
 	for (auto& FX : Particles)
 		if (IsValid(FX))
 			FX->SetVisibility(bVisible);
@@ -316,17 +325,29 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		OuterRing->MarkRenderStateDirty();
 		OuterRing->SetVisibility(bVisible && Age < .48f);
 	}
-	if (ActiveStyle == GameplayCue_LiuEr_Enhanced && PulseMaterial)
+	if (ActiveStyle == GameplayCue_LiuEr_Enhanced && GuideClass)
 	{
 		auto* Caster = Cast<AMobaLiuErCharacter>(Target);
-		auto* Lock = Caster && Caster->IsLocallyControlled() ? Caster->LeapTarget() : nullptr;
-		OuterRing->SetVisibility(bVisible && Lock);
-		if (Lock)
+		if (bVisible && Caster && Caster->IsLocallyControlled())
 		{
-			OuterRing->SetWorldLocation(Lock->GetActorLocation());
-			OuterRing->DecalSize = FVector(250, 77, 77);
-			OuterRing->MarkRenderStateDirty();
+			if (!IsValid(EnhancedGuide))
+				EnhancedGuide = GetWorld()->SpawnActor<AMobaSkillIndicator>(GuideClass);
+			if (EnhancedGuide)
+			{
+				auto* Lock = Caster->LeapTarget();
+				FMobaIndicatorState State;
+				State.bReady = State.bUseCustomAccentColor = true;
+				State.CustomAccentColor = FLinearColor(1,.59f,.07f);
+				State.HeroLocation = Caster->GetActorLocation();
+				State.bTargetLocked = IsValid(Lock);
+				State.AimCenter = State.bTargetLocked ? Lock->GetActorLocation() : State.HeroLocation;
+				State.Preview.Shape = EMobaAbilityPreviewType::SingleTarget;
+				State.Preview.CastRange = Radius;
+				State.Preview.Radius = 77;
+				EnhancedGuide->ShowPreviewState(State);
+			}
 		}
+		else if (EnhancedGuide) EnhancedGuide->HidePreview();
 	}
 	if (Beacon && BeaconMID)
 	{

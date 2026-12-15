@@ -97,6 +97,8 @@ void AMobaCharacterBase::BeginPlay()
 		OverheadHealthBarComponent = nullptr;
 	}
 	Super::BeginPlay();
+	for (auto* Part : TInlineComponentArray<UPrimitiveComponent*>(this))
+		Part->SetReceivesDecals(false);
 
 	if (GetNetMode() == NM_DedicatedServer &&
 	    GetMesh()->VisibilityBasedAnimTickOption == EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered)

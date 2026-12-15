@@ -39,7 +39,9 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	FDelegateHandle GuideTransformHandle;
 	void UpdateAnchor(AActor* Target, const class UMobaCuePalette* Palette, bool bVisible);
 	UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> AnchorCore;
-	UPROPERTY(Transient) TObjectPtr<class UDecalComponent> AnchorGuide;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaSkillIndicator> GuideClass;
+	UPROPERTY(Transient) TObjectPtr<AMobaSkillIndicator> AnchorGuide;
+	UPROPERTY(Transient) TObjectPtr<AMobaSkillIndicator> EnhancedGuide;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class USkeletalMesh> BeaconMesh;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> BeaconGlow;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> PulseMaterial;

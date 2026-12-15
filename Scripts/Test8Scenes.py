@@ -15,19 +15,24 @@ def setup8(server,clients,pcs,distance=320,length=1100):
           and all(len(units(c,indicator))==1 for c in clients))
     for pc in (b,r):
         obj=units(pc,indicator)[0]
-        layers=[prop(obj,k+'Decal') for k in ('OuterRange','AimShape','Tether','TargetLock')]
-        check('four independent preview layers '+side(pc.get_controlled_pawn()),
-              len(set(layers))==4 and all(v and v.get_decal_material() for v in layers)
-              and len(prop(obj,'SecondaryLockDecals'))==6)
+        parts=obj.get_components_by_class(u.StaticMeshComponent)
+        names={'OuterRange','AimShape','Tether','TargetLock',*('Echo'+str(i) for i in range(6))}
+        check('paired preview layers '+side(pc.get_controlled_pawn()),
+              not obj.get_components_by_class(u.DecalComponent) and len(parts)==20 and
+              {c.get_name() for c in parts}==names|{n+'_Outline' for n in names} and
+              all(prop(c,'static_mesh') and not prop(c,'receives_decals') for c in parts))
     return x,z,b,r
 
 def layers(pc):
-    return {d.get_name():d.get_decal_material() for d in units(pc,indicator)[0].get_components_by_class(u.DecalComponent)
-            if d.is_visible()}
+    return {d.get_name():d.get_material(0) for a in units(pc,indicator) if a.get_owner()==pc
+            for d in a.get_components_by_class(u.StaticMeshComponent) if d.is_visible()}
 
 def active(w,key):
-    return [a for a in units(w,sigil)+units(w,impact) if key in a.get_class().get_name()
-            and any(c.is_visible() for c in a.get_components_by_class(u.DecalComponent))]
+    def live(a):
+        if key=='LiuEr_Enhanced':
+            return any(c.is_visible() and prop(c,'template') for c in a.get_components_by_class(u.ParticleSystemComponent))
+        return any(c.is_visible() for c in a.get_components_by_class(u.DecalComponent))
+    return [a for a in units(w,sigil)+units(w,impact) if key in a.get_class().get_name() and live(a)]
 
 def verify_fx(pc,key):
     actors=active(pc,key)

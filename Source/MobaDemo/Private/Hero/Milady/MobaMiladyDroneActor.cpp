@@ -38,6 +38,7 @@ AMobaMiladyDroneActor::AMobaMiladyDroneActor()
 	SetNetUpdateFrequency(40);
 	PrimaryActorTick.bCanEverTick = true;
 	Model = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Model"));
+	Model->SetReceivesDecals(false);
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetCanEverAffectNavigation(false);
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("FlightRoot")));

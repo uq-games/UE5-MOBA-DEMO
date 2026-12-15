@@ -59,6 +59,8 @@ void AMobaStructureBase::BeginPlay()
 		HealthBar = nullptr;
 	}
 	Super::BeginPlay();
+	for (auto* Part : TInlineComponentArray<UPrimitiveComponent*>(this))
+		Part->SetReceivesDecals(false);
 	ASC->InitAbilityActorInfo(this, this);
 	StatusTimeline->Bind(ASC);
 	if (HasAuthority())

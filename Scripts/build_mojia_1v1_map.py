@@ -131,6 +131,15 @@ def structures11():
 resize()
 structures11()
 avenue()
+# Tile and medallion meshes are the visible skin of the walkable Deck.
+for name,actor in by.items():
+    floor=name.startswith(('Deck_', 'Tile_')) or name in ('Center_Arena_Medallion','Center_Arena_OuterDisc')
+    for part in actor.get_components_by_class(u.PrimitiveComponent):
+        if part.get_editor_property('receives_decals') != floor:
+            actor.modify()
+            part.modify()
+            part.set_editor_property('receives_decals',floor)
+        assert part.get_editor_property('receives_decals')==floor
 nav=u.NavigationSystemV1
 frames=0
 requested=0

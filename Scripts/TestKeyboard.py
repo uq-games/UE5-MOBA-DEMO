@@ -38,7 +38,7 @@ def keyboard(server,clients,pcs):
         yield .15
     def shown(pc):
         return [d.get_name() for a in units(pc,cls('SkillIndicator'))
-                for d in a.get_components_by_class(u.DecalComponent) if d.is_visible()]
+                if a.get_owner()==pc for d in a.get_components_by_class(u.StaticMeshComponent) if d.is_visible()]
     # Test before minions arrive. Damage and CC interrupt recall during combat.
     aim(b,pos(z))
     yield .2
