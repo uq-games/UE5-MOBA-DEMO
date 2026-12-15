@@ -29,7 +29,8 @@ void UMobaClickMoveComponent::BeginPlay()
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = GetOwner();
 	Spawn.ObjectFlags |= RF_Transient;
-	MoveFeedback = GetWorld()->SpawnActor<AMobaMoveFeedback>(MoveFeedbackClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+	MoveFeedback =
+	    GetWorld()->SpawnActor<AMobaMoveFeedback>(MoveFeedbackClass, FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
 }
 
 void UMobaClickMoveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -84,6 +85,7 @@ void UMobaClickMoveComponent::StopAutoMove()
 
 void UMobaClickMoveComponent::OnMoveStarted()
 {
+	UE_LOG(LogTemp, Verbose, TEXT("Move pressed allowed=%d"), CanIssueMoveCommand());
 	CancelChase();
 	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
 	FHitResult Hit;
@@ -92,12 +94,14 @@ void UMobaClickMoveComponent::OnMoveStarted()
 		AActor* Enemy = Hit.GetActor();
 		if (IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
 		{
+			UE_LOG(LogTemp, Verbose, TEXT("Move command acquired %s"), *GetNameSafe(Enemy));
 			StopAutoMove();
 			OnMoveEnded();
 			bSuppressContinuousMove = true;
 			ChasePawn = Hero;
 			ChaseTarget = Enemy;
-			GetWorld()->GetTimerManager().SetTimer(ChaseTimer, this, &UMobaClickMoveComponent::UpdateChase, ChaseUpdateInterval, true);
+			GetWorld()->GetTimerManager().SetTimer(ChaseTimer, this, &UMobaClickMoveComponent::UpdateChase,
+			                                       ChaseUpdateInterval, true);
 			UpdateChase();
 			return;
 		}
@@ -137,7 +141,8 @@ bool UMobaClickMoveComponent::IsChaseTargetValid() const
 {
 	const AMobaCharacterBase* Hero = Cast<AMobaCharacterBase>(ChasePawn.Get());
 	const AActor* Enemy = ChaseTarget.Get();
-	return Hero && Hero == GetController().GetPawn() && !Hero->IsDead() && IMobaCombatUnitInterface::CanAttack(Hero, Enemy);
+	return Hero && Hero == GetController().GetPawn() && !Hero->IsDead() &&
+	       IMobaCombatUnitInterface::CanAttack(Hero, Enemy);
 }
 
 void UMobaClickMoveComponent::CancelChase()
@@ -220,9 +225,11 @@ bool UMobaClickMoveComponent::ResolveGround(FVector& Out) const
 		return false;
 	TArray<FHitResult> Hits;
 	GetWorld()->LineTraceMultiByObjectType(Hits, Origin, Origin + Dir * 30000.,
-		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(MobaGround), false, Pawn));
+	                                       FCollisionObjectQueryParams(ECC_WorldStatic),
+	                                       FCollisionQueryParams(SCENE_QUERY_STAT(MobaGround), false, Pawn));
 	for (const auto& Hit : Hits)
-		if (Hit.GetActor() && Hit.GetActor()->ActorHasTag(TEXT("MobaWalkable")) && Hit.ImpactNormal.Z >= MinGroundNormalZ)
+		if (Hit.GetActor() && Hit.GetActor()->ActorHasTag(TEXT("MobaWalkable")) &&
+		    Hit.ImpactNormal.Z >= MinGroundNormalZ)
 		{
 			Out = Hit.ImpactPoint;
 			return true;
@@ -252,7 +259,10 @@ void UMobaClickMoveComponent::IssueMoveToCursor(bool bForceRepath)
 
 	FVector Point;
 	if (!ResolveGround(Point))
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("Move pressed without a ground ray"));
 		return;
+	}
 	LastRepathTime = Now;
 	UpdatePathToLocation(*GetController().GetPawn(), Point, bForceRepath);
 }
@@ -263,54 +273,70 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 	UWorld* World = GetWorld();
 	const FVector Start = ControlledPawn->GetNavAgentLocation();
 	UNavigationSystemV1* NavSystem = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-	ANavigationData* NavData = NavSystem ? NavSystem->GetNavDataForProps(ControlledPawn->GetNavAgentPropertiesRef(), Start) : nullptr;
+	ANavigationData* NavData =
+	    NavSystem ? NavSystem->GetNavDataForProps(ControlledPawn->GetNavAgentPropertiesRef(), Start) : nullptr;
 	if (!IsValid(NavData))
 	{
 		if (!bLoggedMissingClientNavMesh)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("Click-to-move requires local navigation data. Check the map NavMesh and Allow Client Side Navigation."));
+			UE_LOG(LogTemp, Warning,
+			       TEXT("Click-to-move requires local navigation data. Check the map NavMesh and Allow Client Side "
+			            "Navigation."));
 			bLoggedMissingClientNavMesh = true;
 		}
 		return;
 	}
 
-	FNavLocation Goal;
 	FVector Query = Location;
+	FVector Edge = FVector::ZeroVector;
 	for (TActorIterator<AMobaStructureBase> It(World); It; ++It)
 	{
-		if (It->IsUnitDead()) continue;
+		if (It->IsUnitDead())
+			continue;
 		const FVector Center = It->GetActorLocation();
 		const FVector Offset = Location - Center;
 		const float Half = It->GetUnitTypeTag() == MobaTags::Unit_Structure_Nexus ? 150.f : 105.f;
-		if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) > Half + 45.f) continue;
+		if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) > Half + 45.f)
+			continue;
 		FVector Outward = (Offset.Size2D() < Half * .55 ? Start - Center : Offset).GetSafeNormal2D();
-		if (Outward.IsNearlyZero()) Outward = FVector::ForwardVector;
+		if (Outward.IsNearlyZero())
+			Outward = FVector::ForwardVector;
 		Query = Center + Outward * ((Half + 85.f) / FMath::Max(FMath::Abs(Outward.X), FMath::Abs(Outward.Y)));
-		Query.Z = Location.Z;
+		Query.Z = Start.Z;
+		Edge = Outward;
 		break;
 	}
-	if (!NavSystem->ProjectPointToNavigation(Query, Goal, FVector(70,70,200), NavData)
-	    && !NavSystem->ProjectPointToNavigation(Query, Goal, FVector(420,420,600), NavData))
+	FNavLocation Goal;
+	const UNavigationPath* Path = nullptr;
+	// A point projected inside an isolated polygon can be valid yet unreachable.
+	// For a structure, try the adjacent walkable edge before giving up on the click.
+	for (int32 Attempt = 0; Attempt < (Edge.IsNearlyZero() ? 1 : 5); ++Attempt)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("No walkable edge at %s"), *Query.ToString());
+		const FVector Tangent(-Edge.Y, Edge.X, 0);
+		const float Side = (Attempt == 2 || Attempt == 3) ? (Attempt == 2 ? 96.f : -96.f) : 0.f;
+		const FVector Probe = Query + Edge * (Attempt == 0 ? 0.f : Attempt == 4 ? 150.f : 65.f) + Tangent * Side;
+		if (!NavSystem->ProjectPointToNavigation(Probe, Goal, FVector(70, 70, 200), NavData) &&
+		    !NavSystem->ProjectPointToNavigation(Probe, Goal, FVector(420, 420, 600), NavData))
+			continue;
+		if (!bForceRepath && PathPawn.Get() == ControlledPawn && LastProjectedMoveGoal.IsSet() &&
+		    FVector::DistSquared(LastProjectedMoveGoal.GetValue(), Goal.Location) <
+		        FMath::Square(ContinuousGoalChangeDistance))
+			return;
+		Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Start, Goal.Location, NavData);
+		if (IsValid(Path) && Path->IsValid() && Path->PathPoints.Num() >= 2 &&
+		    (Edge.IsNearlyZero() || !Path->IsPartial()))
+			break;
+		Path = nullptr;
+	}
+	if (!Path)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No navigable path from %s to %s (query %s)"), *Start.ToString(),
+		       *Location.ToString(), *Query.ToString());
 		return;
 	}
-	if (!bForceRepath && PathPawn.Get() == ControlledPawn && LastProjectedMoveGoal.IsSet()
-		&& FVector::DistSquared(LastProjectedMoveGoal.GetValue(), Goal.Location) < FMath::Square(ContinuousGoalChangeDistance))
-	{
-		return;
-	}
-	const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, Start, Goal.Location, NavData);
-	if (!IsValid(Path) || !Path->IsValid())
-	{
-		return;
-	}
-	if (Path->PathPoints.Num() < 2)
-	{
-		StopAutoMove();
-		return;
-	}
-
+	if (bForceRepath)
+		UE_LOG(LogTemp, Verbose, TEXT("Ground command from %s at %s projected %s"), *Start.ToString(),
+		       *Location.ToString(), *Goal.Location.ToString());
 	CachedPathPoints = Path->PathPoints;
 	LastProjectedMoveGoal = Goal.Location;
 	if (PathPawn.Get() != ControlledPawn)
@@ -324,8 +350,9 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 		const FVector& Destination = CachedPathPoints.Last();
 		if (bForceRepath)
 			MoveFeedback->PlayClick(Destination, FVector::UpVector);
-		const bool bRedirected = Path->IsPartial()
-			|| FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius) && Query.Equals(Location);
+		const bool bRedirected =
+		    Path->IsPartial() || FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius) &&
+		                             Query.Equals(Location);
 		MoveFeedback->ShowDestination(Destination, bRedirected, MinGroundNormalZ);
 	}
 }
@@ -352,11 +379,10 @@ void UMobaClickMoveComponent::FollowCachedPath(float DeltaTime)
 		if (ToWaypoint.SizeSquared2D() > AcceptanceRadiusSquared)
 		{
 			const FVector DesiredDirection = ToWaypoint.GetSafeNormal2D();
-			const bool bOpenFinalSegment = CurrentPathIndex == CachedPathPoints.Num() - 1
-				&& ToWaypoint.SizeSquared2D() > 4.0f * AcceptanceRadiusSquared;
-			MoveDirection = bOpenFinalSegment
-				? SmoothMoveDirection(*ControlledPawn, DesiredDirection, DeltaTime)
-				: DesiredDirection;
+			const bool bOpenFinalSegment = CurrentPathIndex == CachedPathPoints.Num() - 1 &&
+			                               ToWaypoint.SizeSquared2D() > 4.0f * AcceptanceRadiusSquared;
+			MoveDirection = bOpenFinalSegment ? SmoothMoveDirection(*ControlledPawn, DesiredDirection, DeltaTime)
+			                                  : DesiredDirection;
 			ControlledPawn->AddMovementInput(MoveDirection);
 			return;
 		}
@@ -366,7 +392,8 @@ void UMobaClickMoveComponent::FollowCachedPath(float DeltaTime)
 	StopAutoMove();
 }
 
-FVector UMobaClickMoveComponent::SmoothMoveDirection(const APawn& ControlledPawn, const FVector& DesiredDirection, float DeltaTime)
+FVector UMobaClickMoveComponent::SmoothMoveDirection(const APawn& ControlledPawn, const FVector& DesiredDirection,
+                                                     float DeltaTime)
 {
 	if (MoveDirection.IsNearlyZero())
 	{
@@ -375,7 +402,8 @@ FVector UMobaClickMoveComponent::SmoothMoveDirection(const APawn& ControlledPawn
 
 	const double DesiredYaw = DesiredDirection.Rotation().Yaw;
 	const double YawError = FMath::FindDeltaAngleDegrees(DesiredYaw, MoveDirection.Rotation().Yaw);
-	const double Lag = FMath::Clamp(YawError * FMath::Exp(-SteeringResponse * DeltaTime), -MaxSteeringLagDegrees, MaxSteeringLagDegrees);
+	const double Lag = FMath::Clamp(YawError * FMath::Exp(-SteeringResponse * DeltaTime), -MaxSteeringLagDegrees,
+	                                MaxSteeringLagDegrees);
 	if (FMath::Abs(Lag) < 0.5)
 	{
 		return DesiredDirection;
@@ -386,7 +414,8 @@ FVector UMobaClickMoveComponent::SmoothMoveDirection(const APawn& ControlledPawn
 	const double LookAhead = FMath::Max(100.0, ControlledPawn.GetVelocity().Size2D() * 0.3);
 	FVector NavHit;
 	// Preserve the original route near walls or the edge of the navigation mesh.
-	const bool bBlocked = UNavigationSystemV1::NavigationRaycast(this, Start, Start + SteeredDirection * LookAhead, NavHit, nullptr, &GetController());
+	const bool bBlocked = UNavigationSystemV1::NavigationRaycast(this, Start, Start + SteeredDirection * LookAhead,
+	                                                             NavHit, nullptr, &GetController());
 	return bBlocked ? DesiredDirection : SteeredDirection;
 }
 

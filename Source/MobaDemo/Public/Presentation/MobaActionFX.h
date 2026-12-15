@@ -9,7 +9,7 @@ class MOBADEMO_API AMobaActionFX : public AActor
 	GENERATED_BODY()
   public:
 	AMobaActionFX();
-	
+
 	static void Blade(AActor* Source, bool bGold = false);
 	static void Beam(AActor* Source, FVector Point, FLinearColor Color);
 	virtual void Tick(float Delta) override;

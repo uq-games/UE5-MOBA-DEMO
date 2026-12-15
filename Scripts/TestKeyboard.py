@@ -21,7 +21,7 @@ def completion(failed):
     if failed:u.log_error('KEYBOARD FAIL')
     else:u.log('KEYBOARD PASS')
 def keyboard(server,clients,pcs):
-    x,z,b,r=prepare(server,pcs,155,1000)
+    x,z,b,r=prepare(server,pcs,155,475)
     yield 1.2
     for team,pc in pcs.items():
         sub=u.get_local_player_subsystem(ui(pc).get_owning_local_player(),u.EnhancedInputLocalPlayerSubsystem)

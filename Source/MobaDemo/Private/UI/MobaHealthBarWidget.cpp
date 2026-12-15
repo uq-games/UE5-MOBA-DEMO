@@ -1,5 +1,9 @@
 #include "UI/MobaHealthBarWidget.h"
 #include "TimerManager.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/CanvasPanel.h"
+#include "Components/WidgetComponent.h"
+#include "GameFramework/GameStateBase.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Structure/MobaStructureBase.h"
 #include "Economy/MobaInventoryComponent.h"
@@ -236,10 +240,56 @@ void UMobaHealthBarWidget::RefreshLevel()
 		LevelBadgeText->SetText(FText::AsNumber(FMath::Clamp(LevelInventory->Wallet.Level, 1, 15)));
 }
 
+namespace
+{
+// Reserve room for visible hero names and badges without changing any world-space anchor.
+FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, bool bMarked)
+{
+	const auto* State = Unit->GetWorld()->GetGameState();
+	const auto* Source = Unit->FindComponentByClass<UWidgetComponent>();
+	if (!State || !Source || !Source->IsVisible() || !Viewer || !Viewer->IsLocalController())
+		return FVector2D::ZeroVector;
+	FVector2D Origin;
+	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Source->GetComponentLocation(), Origin, true))
+		return FVector2D::ZeroVector;
+
+	FVector2D Shift = FVector2D::ZeroVector;
+	for (const auto& Player : State->PlayerArray)
+	{
+		const auto* Hero = IsValid(Player) ? Cast<AMobaHeroCharacter>(Player->GetPawn()) : nullptr;
+		if (!UMobaStatusTimeline::Visible(Hero))
+			continue;
+		const auto* Bar = Hero->FindComponentByClass<UWidgetComponent>();
+		FVector2D Point;
+		if (!Bar || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Bar->GetComponentLocation(), Point, true))
+			continue;
+		const FVector2D Gap = Origin + Shift - Point;
+		const double Below = bMarked ? 84.0 : 34.0;
+		if (FMath::Abs(Gap.X) >= 176 || Gap.Y <= -48 || Gap.Y >= Below)
+			continue;
+		const double Side = (Gap.X < 0 ? -176.0 : 176.0) - Gap.X;
+		const double Vertical = Gap.Y < 0 || (bMarked && Gap.Y < 20) ? -48 - Gap.Y : Below - Gap.Y;
+		if (FMath::Abs(Side) < FMath::Abs(Vertical))
+			Shift.X += Side;
+		else
+			Shift.Y += Vertical;
+	}
+	return Shift.GetClampedToMaxSize(70);
+}
+}
+
 void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
 {
 	Super::NativeTick(Geometry, Delta);
 	Lag.Update(HealthProgressBar, DamageLagBar, Delta);
+	const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
+	if (IsValid(Unit) && !Unit->IsA<AMobaHeroCharacter>() && !Unit->IsA<AMobaStructureBase>())
+	{
+		const FVector2D Target = AvoidHeroBars(GetOwningPlayer(), Unit, MarkBadgeContainer && MarkBadgeContainer->IsVisible());
+		const FVector2D Previous = GetRenderTransform().Translation;
+		if (!Previous.Equals(Target, .1))
+			SetRenderTranslation(FMath::Vector2DInterpTo(Previous, Target, Delta, 28.f));
+	}
 	if (BadgePulse > 0)
 	{
 		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);

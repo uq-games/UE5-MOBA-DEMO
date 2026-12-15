@@ -29,6 +29,14 @@ void AMobaGoldenStaffActor::BeginPlay()
 		Mesh->SetCastShadow(false);
 		Mesh->SetReceivesDecals(false);
 		Mesh->RegisterComponent();
+		if (Layer)
+		{
+			// Close the top of the twelve-sided rim for the overhead camera.
+			// Stagger the overlapping spans slightly to avoid coplanar faces.
+			for (int32 Span = 0; Span < 6; ++Span)
+				Mesh->AddInstance(FTransform(FRotator(0, Span * 30, 0).Quaternion(),
+				                             FVector(0, 0, 638 + Span * .2), FVector(.86, .24, .05)));
+		}
 		for (int I = 0; I < 12; ++I)
 		{
 			const FRotator Angle(0, I * 30, 0);

@@ -1,4 +1,4 @@
-"""Finite two-client regression using the original Test7 cases and normal PIE settings."""
+"""Finite two-client regression using the seven gameplay cases including Phase 11 graded slam and normal PIE settings."""
 from pathlib import Path
 import unreal as u
 import time,traceback

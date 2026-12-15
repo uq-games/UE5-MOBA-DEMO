@@ -10,7 +10,7 @@ def near(a,b,t=.04):return abs(a-b)<t
 def values(name,actual,expected,t=.04):
  check(name,len(actual)==len(expected) and all(near(a,b,t) for a,b in zip(actual,expected)),(actual,expected))
 def dist(a,b):return (pos(a)-pos(b)).length()
-def prepare(server,pcs,d=190,y=1000):
+def prepare(server,pcs,d=190,y=480):
  x,z=heroes(server)
  b,r=pcs['Blue'],pcs['Red']
  goto(x,-d/2,y)
@@ -78,11 +78,11 @@ def energy(server,clients,pcs):
  while now(server)<state['battle']+6:yield .15
  creep=next(a for a in units(server,M) if side(a)=='Red')
  goto(z,950,-430)
- goto(x,-130,1000)
+ goto(x,-130,480)
  yield from clear(x,'Q')
  qa(x,'LifeSteal',0)
  qa(x,'Health',200)
- goto(creep,80,1000)
+ goto(creep,80,480)
  qa(creep,'Armor',0)
  events(creep,True)
  yield .12
@@ -110,47 +110,52 @@ def vault(server,clients,pcs):
  values('max W +30 then +15, 170+150%AD',events(z)+[attr(x,'Energy')],[260,45])
  check('vault displaced, stun and sunk',dist(x,z)<230 and tagged(z,'State.CrowdControl.Stun') and tagged(z,'State.Debuff.LiuErSunk'),(str(pos(x)),str(pos(z))))
  yield 1
- goto(x,-145,1000)
+ goto(x,-145,480)
  yield from clear(x,'W')
  events(z,True)
  yield from hold(b,'SkillW',pos(z),.36)
  yield .39  # Allow the 0.24 s leap and the release to reach the server.
  check('release executes early',events(z)==[260] and not tagged(x,'State.Ability.LiuErWCharging') and dist(x,z)<230,events(z))
 def rush(server,clients,pcs):
- x,z,b,r=prepare(server,pcs,210)
+ x,z,b,r=prepare(server,pcs,210,480)
  yield .65
- channel='State.Ability.LiuErUltChanneling'
- ghost='State.Combat.Untargetable'
- for amount in (0,30,60,'stun','skill'):
-  goto(x,-105,1000)
-  goto(z,105,1000)
-  yield from clear(x,'E')
-  events(z,True)
-  qa(x,'Energy',amount if isinstance(amount,int) else 30)
-  yield from cast(b,'E',z,.16)
-  check('E untargetable '+str(amount),tagged(x,ghost) and tagged(b.get_controlled_pawn(),ghost))
-  if amount==0:shot(b,'Moba7Clones')
-  yield from waitfor(lambda:tagged(x,channel))
-  end=probe(x,'E').y+now(server)
-  check('E channel vulnerable '+str(amount),tagged(x,channel) and not tagged(x,ghost) and len(events(z))==4,events(z))
-  if amount in ['stun','skill']:
-   if amount=='stun':
-    # Aim and press immediately on observed channel start. The standard
-    # cast helper spends .12 s waiting before queuing input on a remote client.
+ air='State.CrowdControl.Airborne'
+ for amount,radius in ((0,420),(30,500),(60,580)):
+  for edge in (16,-16):
+   goto(x,-260,480)
+   goto(z,-260+radius+edge,480)
+   qa(x,'Energy',amount)
+   yield from clear(x,'E')
+   events(z,True)
+   start=pos(x)
+   key=str((amount,edge))
+   check('server and owning preview radius '+key,all(near(probe(a,'E').x,radius) for a in (x,b.get_controlled_pawn())),
+         (str(probe(x,'E')),str(probe(b.get_controlled_pawn(),'E'))))
+   yield from cast(b,'E',z,.04)
+   yield from waitfor(lambda:probe(x,'E').y>0,.4)
+   end=now(server)+probe(x,'E').y
+   check('E commits 45s cooldown and 140 mana '+key,near(probe(x,'E').z,45) and attr(x,'Mana')==160,str(probe(x,'E')))
+   yield from waitfor(lambda:bool(events(z)),.39)
+   contact=now(server)
+   yield .21
+   check('no channel or ghost '+key,not any(tagged(a,k) for a in (x,b.get_controlled_pawn()) for k in
+         ('State.Ability.LiuErUltChanneling','State.Combat.Untargetable')))
+   check('E grounded and tier spent '+key,(pos(x)-start).length()<10 and attr(x,'Energy')==0,(str(pos(x)),attr(x,'Energy')))
+   check('E cooldown replicated without channel refund '+key,all(near(probe(a,'E').y,end-now(server),.22) for a in (x,b.get_controlled_pawn())))
+   if edge>0:
+    check('E outside radius unaffected '+key,not events(z) and not tagged(z,air),events(z))
+   else:
+    values('single graded E '+key,events(z),[336*(1+amount/120)])
+    check('E vertical launch, replicated CC '+key,pos(z).z>155 and tagged(z,air) and tagged(r.get_controlled_pawn(),air),str(pos(z)))
+    # A follow-up cannot cancel an already resolved slam or refund its cooldown.
     castat(r,'SkillQ',x)
-   else:castat(b,'SkillQ',z)
-   yield .68
-   check('E refund replicated '+amount,near(probe(b.get_controlled_pawn(),'E').y,probe(x,'E').y,.22),(probe(x,'E').y,probe(b.get_controlled_pawn(),'E').y))
-   values('E 30% refund '+amount,[end-now(server)-probe(x,'E').y],[13.5],.08)
-   check('cancelled rush no displacement or spend '+amount,pos(x).x<-90 and attr(x,'Energy')>=30 and not tagged(x,channel),(attr(x,'Energy'),str(pos(x))))
-   yield .5
-   continue
-  yield .78  # 0.45 s charge, 0.18 s travel, then observe knockback.
-  values('four strikes then graded finisher '+str(amount),events(z),[46]*4+[160*(1+amount/120)])
-  check('dash and energy consumed '+str(amount),pos(x).x>-90 and attr(x,'Energy')==0,(str(pos(x)),attr(x,'Energy')))
-  check('knockback / airborne '+str(amount),(pos(z).x>125)==(amount>0) and tagged(z,'State.CrowdControl.Airborne')==(amount==60) and not any(tagged(z,'State.CrowdControl.'+k) for k in ('Stun','Root')),(str(pos(z)),tagged(z,'State.CrowdControl.Airborne')))
-  yield .68
-  check('airborne cleared '+str(amount),not tagged(z,'State.CrowdControl.Airborne'))
+    yield .32
+    check('airborne rejects input '+key,probe(z,'Q').y<=0 and tagged(z,air))
+    yield from waitfor(lambda:not tagged(z,air),.7)
+    values('E airborne 0.85 seconds '+key,[now(server)-contact],[.85],.09)
+    yield .38
+    check('airborne clears on both worlds '+key,not tagged(z,air) and not tagged(r.get_controlled_pawn(),air) and len(events(z))==1)
+   yield .28
 def home(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,260,500)
  yield .5
@@ -200,6 +205,13 @@ def fate(server,clients,pcs):
  check('mark still present before 7s',tagged(z,mark))
  yield .85
  check('mark expired after 7s',not tagged(z,mark))
+def isolate_duel(server):
+ # The shorter lane brings the first wave into range during long 1v1 measurements.
+ # Keep its AI out of the damage probe. Dedicated wave/cap cases use the original live units.
+ for i,unit in enumerate(units(server,M)):
+  unit.get_component_by_class(u.CharacterMovementComponent).disable_movement()
+  goto(unit,(-1 if side(unit)=='Blue' else 1)*(3300+120*i),-450)
+
 def forms(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,270)
  mark='State.Mark.Hainuo'
@@ -214,8 +226,8 @@ def forms(server,clients,pcs):
  yield from clear(x,'W')
  yield from cast(b,'W',z,.76)
  values('repeat melee W half HP',[attr(x,'MaxHealth'),hp(x)],[800,540])
- goto(x,-90,1000)
- goto(z,-260,1000)
+ goto(x,-90,480)
+ goto(z,-260,480)
  yield .35
  yield from cast(b,'A',around(x,200,0),.9)
  values('melee back target 360 physical + magic',events(z),[55,43.75])
@@ -224,18 +236,22 @@ def forms(server,clients,pcs):
  check('melee Q marks and slows',tagged(z,mark) and tagged(z,slow) and near(attr(z,'MoveSpeed'),315),attr(z,'MoveSpeed'))
  yield 1.73
  check('two second slow expired',not tagged(z,slow))
+ isolate_duel(server)
  for health in (600,5):
   yield from clear(x,'Q')
   qa(x,'Health',health)
   yield from cast(b,'Q',z,.9)
   values('marked heal at health '+str(health),[hp(x)-health],[52*(2-health/800)])
  check('anchor survives >8 seconds in melee',form(x,True) and x.get_editor_property('anchor') and (pos(x.get_editor_property('anchor'))-origin).length()<20)
- goto(x,120,1000)
- goto(z,-40,1000)
+ goto(x,120,480)
+ goto(z,-40,480)
  yield .44
  qa(x,'Health',300)
  events(z,True)
- yield from cast(b,'E',z,.22)
+ # Anchor the observations to the authoritative cast. A slow editor frame can
+ # delay dispatch of the owning client's input past the next Slate tick.
+ yield from cast(b,'E',z,0)
+ yield from waitfor(lambda:probe(x,'E').y>0,.55)
  values('domain DR + heal',[attr(x,'DamageReduction'),hp(x),probe(x,'E').z],[.45,420,80])
  check('domain unstoppable rooted targetable',all(tagged(x,'State.CrowdControl.'+t) for t in ['Root','Unstoppable']) and not tagged(x,'State.Combat.Untargetable'))
  shot(b,'Moba7Domain')
@@ -323,6 +339,10 @@ def planes(server,clients,pcs):
   yield from cast(b,'Q',around(x,850,0),.47)
   check('two split aircraft '+str(both),len(drones(server))==2,len(drones(server)))
   shot(b,'Moba7Split' if both else 'Moba7Wing')
+  # Pulses are 250 ms apart. At 650 cm/s the second pulse may still be
+  # short of the off-axis target. Sample the entire pass, including merge.
+  yield from waitfor(lambda:not drones(server),1.25)
+  check('split flight finished '+str(both),not drones(server))
   hits=events(z)
   check('full child damage '+str(both),len(hits)>=(2 if both else 1) and all(near(f,82.4) for f in hits),hits)
   check('only both apply 50 percent slow '+str(both),tagged(z,'State.Debuff.MiladySlow')==both and near(attr(z,'MoveSpeed'),222.5 if both else 445),attr(z,'MoveSpeed'))
@@ -362,12 +382,12 @@ def army(server,clients,pcs):
  events(z,True)
  yield .88
  check('natural expiry 8s exact explosion',sum(near(f,212) for f in events(z))==1 and not mechs(server),events(z))
- goto(z,115,1000)
+ goto(z,115,480)
  for i in range(3):
   yield from clear(x,'W')
   qa(x,'ChargeScale',.05)
   if i==2:
-   goto(oldest,0,1000)
+   goto(oldest,0,480)
    events(z,True)
   yield from cast(b,'W',around(x,140,-180),.53)
   if i==0:oldest=mechs(server)[0]
@@ -447,15 +467,15 @@ def caps(server,clients,pcs):
  yield 1.65
  crowd=[a for a in units(server,M) if side(a)=='Red'][:5]
  check('five minions for cap test',len(crowd)==5,len(crowd))
- goto(x,-160,1000)
- goto(z,80,1000)
+ goto(x,-160,480)
+ goto(z,80,480)
  yield .5
  yield from cast(b,'W',z,.82)
- goto(x,-120,1000)
- goto(z,110,1000)
+ goto(x,-120,480)
+ goto(z,110,480)
  for a,(dx,dy) in zip(crowd,[(-150,120),(0,170),(160,120),(100,-155),(-120,-155)]):
   a.get_component_by_class(u.CharacterMovementComponent).disable_movement()
-  goto(a,-120+dx,1000+dy)
+  goto(a,-120+dx,480+dy)
   qa(a,'MaxHealth',2000)
   qa(a,'Health',2000)
  for a in crowd+[z]:
@@ -483,11 +503,21 @@ def caps(server,clients,pcs):
  check('six marked targets hit',hits==[1]*6,hits)
  values('max reduction one second',[end-now(server)-probe(x,'Q').y],[1],.06)
  values('max three heals',[hp(x)+sum(events(x))],[400+3*1.5*52],.1)
+ # End the six-target fixture before moving the caster. Let the owner receive
+ # the teleport and cooldown reset before issuing one W from the new location.
+ isolate_duel(server)
  goto(z,1400,-460)
  goto(x,-330,520)
  yield from clear(x,'W')
- yield from cast(b,'W',around(x,440,0),.8)
- check('melee to ranged full 40% haste',form(x,False) and near(attr(x,'MoveSpeed'),623),attr(x,'MoveSpeed'))
+ local=b.get_controlled_pawn()
+ def ready():
+  return dist(x,local)<35 and all(form(a,True) and probe(a,'W').y<=0 for a in (x,local))
+ yield from waitfor(ready,.75)
+ check('owner ready for W after marked cap',ready(),(str(pos(x)),str(pos(local)),str(probe(local,'W'))))
+ yield from hold(b,'SkillW',around(x,440,0),.18)
+ yield from waitfor(lambda:tagged(x,'State.Buff.HainuoHaste'),.8)
+ check('melee to ranged full 40% haste',probe(x,'W').y>0 and tagged(x,'State.Buff.HainuoHaste') and
+       form(x,False) and near(attr(x,'MoveSpeed'),623),(attr(x,'MoveSpeed'),str(probe(x,'W')),str(pos(x))))
 def verify_loadout():
  # Run in the fresh editor after assembly, before requesting the final rematch.
  root='/Game/Blueprints/'

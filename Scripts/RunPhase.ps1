@@ -16,8 +16,11 @@ if ($Action -eq 'Build'){
  if ($Phase -eq '10' -and ($scriptPath.EndsWith('/AssembleCombatFX.py') -or $scriptPath.EndsWith('/Assemble10Final.py'))) {
   $argsUE += '-MobaDomainOnly'
  }
- if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py')) {
+ if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
+ }
+ if ($scriptPath.EndsWith('/Test11Overhaul.py')) {
+  $argsUE = @($argsUE) + '-LogCmds="LogTemp Verbose"'
  }
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
   $argsUE += '-language=zh-CN -locale=zh-CN -LogCmds="LogAutomationTest Log"'
@@ -25,6 +28,19 @@ if ($Action -eq 'Build'){
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
+ if ($Phase -eq '11') {
+  $markers=@{
+   'build_mojia_1v1_map.py'='PHASE11 MAP PASS 6/6'
+   'Assemble11Arch.py'='PHASE11 ARCH PASS 12/12'
+   'Assemble11UI.py'='PHASE11 UI PASS'
+   'Assemble11FX.py'='PHASE11 FX PASS'
+   'Test11Overhaul.py'='PHASE11 OVERHAUL PASS 7/7'
+  }
+  $expected=$markers[[IO.Path]::GetFileName($scriptPath)]
+  $log="$out\$Action.log"
+  if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
+  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material /Game/Blueprints/|: Error:|MOBA3 CHECK FAIL|Ensure condition failed' -Quiet) {throw "Phase 11 gate failed. See $log"}
+ }
  # Editor exit code alone does not reflect failing startup smoke tests.
  if (Select-String -LiteralPath "$out\$Action.log" -SimpleMatch 'LogAutomationTest: Error:' -Quiet) {
   throw "Automation test failed. See $out\$Action.log"

@@ -255,3 +255,85 @@
 使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1 -Enemy Milady` 从选人页开始录制。直进使用 `powershell -ExecutionPolicy Bypass -File Scripts/PlayMobaSolo.ps1 -Hero Hainuo -Enemy LiuEr`。录屏时省略自动截图退出用的 `-Verify`。建议依次展示选人详情、Q 命中及高亮、远程 W 固定锚点、E 回溯、购买装备与 Tab 战绩，再换米莱狄展示双机和信标。
 
 可复盘的工程成果包括基于现有 GAS 和 PlayerState 数据驱动头顶状态与战绩、按真实视野过滤敌方信息、客户端独立动画与音效反馈、双客户端自动断言和全屏回归。实现由 Codex 辅助完成，个人职责与具体掌握范围应按实际参与情况表述。
+
+---
+
+## Phase 11 · 三英雄重构与墨家机关道（2026-12-15）
+
+### 变更与新契约
+
+- **11A `8c6bacd`** 将共享技能、英雄基类、Attack/Q/W/E 拆到 `Hero/Common` 及各英雄目录。控制器通过当前技能对象处理按下、预览、松开和二段输入。玩家 ASC 的 Owner 仍为 PlayerState，Avatar 为英雄，非玩家单位保留自身 ASC。服务器通过 `IncomingDamage` 结算伤害。技能蓝图用 `Assemble11Arch.py` 重设父类，原有 352 个字段在首次迁移和重启后逐项比对，含米莱狄普攻的投射物字段。后续 11C 调整的平衡参数以 `Assemble11FX.py` 为准。
+- **11B `03235b3`** 在已有压缩版地图上更新双方出生点、水晶、恢复包、外塔到 X 轴正负 5500、3400、2350、1720 cm。战斗胶囊与地面查询分离，Deck 优先，未命中时使用脚底平面交点。建筑附近按占地范围向外投影。河蟹从北侧进入巡逻，受击切换仇恨，脱战后复位。小地图以本地可见性筛选头像和野怪，建筑保留实心图标，己方锚点单独绘制。
+- **11C `9cff019`** 海诺远程 Q 按命中单位去重，E 半径 680 cm。锚点不提供视野。为支持倒计时，锚点有效期采用可配的 60 秒默认值。米莱狄 Q 两子机横向展开、合拢，末段 170 cm 淡出。E 用服务器累计伤害结算，客户端 Cue 驱动悬浮信标。六耳 Q/W 用与指示器共用参数的定向矩形，强化普攻换为弧线追击与单次重砸，E 以 0/30/60 心能对应 420/500/580 cm，击飞 0.85 秒。顿帧只调整本地动画速率，镜头震动和闪白在客户端运行，收招窗口接受移动取消。
+- **11D `a80188e`** 将战斗 HUD 改成左上小地图与快购、顶部对阵栏、底部居中中控台。技能使用 UI 域动态径向材质，英雄资源以图形显示。英雄和小单位分层显示名称与印记。六耳头顶心能条 51.2 / 128，主血条与头顶血条均有 0.15 秒缓冲。同一份 PlayerState 和背包数据驱动商店和 Tab 面板。
+
+- **11E** 新增 `Test11Overhaul.py`、`Test11Scenes.py` 与 `Report11.py`。寻路在建筑边缘遇到不可达的导航孤岛时改试有限个备选落点。小地图图标与英雄头像靠近时分开放置河蟹和锚点，用引线保留真实位置。根据首轮截图调整客户端飘字选位，让小单位整组血条和印记避开可见英雄的名称与徽标。
+
+### 11E 复现顺序与证据
+
+在仓库根目录逐行运行。脚本重建和保存资产会更新本地包，查看已有证据可直接打开 [本机截图索引与日志](../Saved/Phase11_Verification/index.html)。`Saved` 目录按仓库规则不入 Git。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Map Scripts/build_mojia_1v1_map.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Architecture Scripts/Assemble11Arch.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 SchemeB Scripts/Assemble11UI.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Effects Scripts/Assemble11FX.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Build
+python Scripts/AuditPhase.py 9 | Tee-Object Saved/Phase11_Verification/Audit.log
+if (Select-String -Path Source/MobaDemo/Private/Framework/MobaPlayerController.cpp -Pattern 'Hainuo|Milady|LiuEr' -Quiet) { throw 'Controller still references a specific hero' }
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Startup Scripts/TestEditorStartup.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Overhaul Scripts/Test11Overhaul.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Core Scripts/Test10Core.py
+powershell -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 11 Keyboard Scripts/TestKeyboard.py
+python Scripts/Report11.py
+```
+
+- 地图导航 6/6，独立 GA 父类 12/12，方案 B 和战斗特效均由 UE Python 装配并保存。初次迁移后的独立重启校验见 `Reload.log` 的 `RELOAD 352 PASS`。重建后生成的 GA 快照中已包含 11C 平衡调整。
+- 测试沿用本机 PIE 专用服务器加两个客户端。部分专项镜头沿用 `show9` 的 0.32 倍测试时间采样以记录短暂的弹体阶段。游戏内顿帧只减慢本地骨骼动画。核心回归使用正常速度。
+- 三处右键均在视口鼠标与目标投影误差小于 4 px 且能反投影后只注入一次按下和松开。分别检查非追击、落点高度与距离、服务器实际位移及向目标接近。测试不重试点击。键位回归使用引擎输入注入。
+- 回归同步 `Test5A` 出生点和 `TestKeyboard` 站位，`Test7` 的单目标治疗场景隔离兵线。新六耳 E 覆盖各档半径内外 16 cm，验证服务端与主控预览、蓝耗、冷却、能量消耗、零甲单次伤害 336/420/504、抛空高度、0.85 秒控制、受控输入拒绝和双端恢复。
+- 回归中的无人机扫射按完整航程统计单侧和双侧命中。海诺领域从服务器开始冷却后取样，单次输入最多等待 0.55 秒，保留减伤、治疗、控制标签、受击、引爆和回溯校验。六耳重砸测试将非目标兵线暂时移开，校验伤害事件的数量与数值。
+- 针对早期截图中的飘字重叠和金箍棒透面问题，按屏幕位置为同时出现的飘字分配空位，并更新棒身与金箍的深度遮挡和顶盖。重新执行特效装配、编译和专项采样。
+
+### 11E 最终实机复核
+
+逐张查看 `Saved/Phase11_Verification/` 下 22 张 1920×1080 原图。下表合并截图观察结果和 `Overhaul.log` 的运行时采样，位置与距离使用 UE 世界厘米。帧序列记录离散时刻，无法单靠静帧判断时序和手感。
+
+| 原图（文件名前缀 P11_） | 观察与采样 |
+| --- | --- |
+| [01_ArchitectureAndMap](../Saved/Phase11_Verification/P11_01_ArchitectureAndMap.png) | 紧凑中路和己方外塔，脚本另核对两队四类坐标、模型缩放与独立 GA 父类。 |
+| [02_ClickNearStructures](../Saved/Phase11_Verification/P11_02_ClickNearStructures.png) | 塔脚向外推出至 X ≈ −1530，角色朝目标移动。 |
+| [02_Behind](../Saved/Phase11_Verification/P11_02_Behind.png) | 塔后地面投影 X ≈ −2078，指令未转成攻击。 |
+| [02_Protected](../Saved/Phase11_Verification/P11_02_Protected.png) | 红方水晶仍受保护，投影 X ≈ 3165，两端路径完整。 |
+| [03_RiverCrabPatrolAndMinimap](../Saved/Phase11_Verification/P11_03_RiverCrabPatrolAndMinimap.png) | 建筑、己方锚点和河蟹图标同时可见。河蟹从 (0,680) 移到约 (42,568)，小地图 UV 随后继续变化。 |
+| [04_Pierce](../Saved/Phase11_Verification/P11_04_Pierce.png) | 远程穿透时前后排血量均下降，两个印记分别在小兵血条和英雄名称上方。小额飘字接近小兵条边缘。 |
+| [04_Melee](../Saved/Phase11_Verification/P11_04_Melee.png) | 头像和头顶换为双刃徽记。 |
+| [04_Hainuo_Pierce_Logo_Domain](../Saved/Phase11_Verification/P11_04_Hainuo_Pierce_Logo_Domain.png) | 时钟外圈展开，检测半径 680 cm，锚点视野为零。 |
+| [05_Single](../Saved/Phase11_Verification/P11_05_Single.png) | 起飞时机体与施法者局部重叠。 |
+| [05_Split](../Saved/Phase11_Verification/P11_05_Split.png) | 紫色双机和两路光束分开，实测最大横向间距约 192 cm。 |
+| [05_Merge](../Saved/Phase11_Verification/P11_05_Merge.png) | 航迹向中央收拢。 |
+| [05_Fade](../Saved/Phase11_Verification/P11_05_Fade.png) | 机体、尾迹变淡，采样间距收至 0，末段透明度系数降至约 0.336。 |
+| [05_Activation](../Saved/Phase11_Verification/P11_05_Activation.png) | 两名仆从的激活细条可见，无名称或状态描述。 |
+| [05_Milady_QMergeFade_UltDrone](../Saved/Phase11_Verification/P11_05_Milady_QMergeFade_UltDrone.png) | 目标上方出现磁场和盘旋信标，眩晕条在名称上方。 |
+| [05_Heat](../Saved/Phase11_Verification/P11_05_Heat.png) | 悬浮信标偏小，目标闪白，多段飘字错开。旋转、升温、结算与清理见专项日志。 |
+| [06_Rectangle](../Saved/Phase11_Verification/P11_06_Rectangle.png) | 青色矩形与方向可见。服务端内外对照为 Q 161 / 未命中、W 260 / 未命中。 |
+| [06_Enhanced](../Saved/Phase11_Verification/P11_06_Enhanced.png) | 脚下索敌圈、目标指示与两处三段心能可见。 |
+| [06_Leap](../Saved/Phase11_Verification/P11_06_Leap.png) | 客户端画面为举棒起手，棒尖延伸至画面上沿。服务端最高采样 Z ≈ 223 cm，单次伤害 135。 |
+| [06_LiuEr_Rect_WukongAA_GoldenStaffUlt](../Saved/Phase11_Verification/P11_06_LiuEr_Rect_WukongAA_GoldenStaffUlt.png) | 金箍、顶盖与棒身金纹可见。目标世界坐标 Z ≈ 190 cm，单次伤害 504，立棒随后清除。 |
+| [07_UISchemeB_RadialAndLagBar](../Saved/Phase11_Verification/P11_07_UISchemeB_RadialAndLagBar.png) | Q、E 扇面可辨。受击时主条约 66%，差分条仍为 100%，随后追平。 |
+| [07_Board](../Saved/Phase11_Verification/P11_07_Board.png) | 两方头像、经济与各六格出装可见。 |
+| [07_Shop](../Saved/Phase11_Verification/P11_07_Shop.png) | 左侧商店能分辨可购和金币不足的商品。 |
+
+### 最终门禁结果与范围
+
+| 检查 | 最终结果 | 本机证据（Saved/Phase11_Verification/） |
+| --- | --- | --- |
+| 重建与装配 | 导航 6/6，父类 12/12，UI 和特效通过 | Map.log、Architecture.log、SchemeB.log、Effects.log |
+| UE 5.9 MobaDemoEditor Win64 Development | 编译成功，0 错误、0 弃用警告 | EditorBuild.log |
+| 架构审计与控制器检查 | Violations = 0，控制器无三英雄类型名 | Audit.log |
+| 中文编辑器启动 | zh-CN，434 项成功 | Startup.log |
+| 专项 | 7 个场景，70/70，22 张原图 | Overhaul.log |
+| 核心玩法 | 7 组，148/148 | Core.log |
+| 键位 | 56/56 | Keyboard.log |
+
+共 274 项 PIE 检查通过。程序运行使用本机专用服务器与双客户端，右键结果限于上述 3 个实测点。未评估独立打包、异机网络、帧率、物理键鼠焦点与声音听感。脚本使用 `-nosound`。河蟹沿用工程已有野怪外观。编辑器加载旧资产时仍提示海诺原型法杖 `SWSMat` 缺少 Nanite 使用标记，可能回退到默认材质，部分 KiteDemo 网格提示需重新保存以保证烘焙一致性。这些资源未重存。
