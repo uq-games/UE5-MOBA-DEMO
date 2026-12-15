@@ -140,6 +140,7 @@ bool AMobaHainuo::Rewind()
 	GetCharacterMovement()->StopMovementImmediately();
 	if (!TeleportTo(Floor.Location + FVector(0, 0, Half + 2), GetActorRotation(), false, false))
 		return false;
+	GetMesh()->ForceClothNextUpdateTeleportAndReset();
 	ChangeForm(false);
 	ClearAnchor();
 	ForceNetUpdate();

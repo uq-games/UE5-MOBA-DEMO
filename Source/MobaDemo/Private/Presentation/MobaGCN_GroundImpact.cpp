@@ -60,7 +60,7 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	if (Heavy || Light)
 	{
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Target))
-			Hero->PlayLocalHitStop(Heavy ? .055f : .045f);
+			Hero->PlayLocalHitStop(Ultimate ? .07f : Heavy ? .055f : .045f);
 		if (LocalViewer && LocalViewer->IsLocalController())
 			if (auto* Rig = Cast<AMobaCameraRig>(LocalViewer->GetViewTarget());
 			    Rig && FVector::Dist2D(Center,Rig->GetActorLocation())<1050)

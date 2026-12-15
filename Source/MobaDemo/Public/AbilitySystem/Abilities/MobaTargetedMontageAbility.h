@@ -51,6 +51,8 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	UPROPERTY(EditDefaultsOnly) TArray<TObjectPtr<UAnimMontage>> Stages;
 	UAnimMontage* NextAttack(AActor* Source);
 	void Stage(int32 Index);
+	// A staged action need not use the ASC montage task (charge, travel, domain).
+	void ArmContact(UAnimMontage* Clip, float ContactSeconds, TFunction<void()> OnContact = {});
 
 	FVector GetAttackDirection() const
 	{
@@ -113,4 +115,6 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	FTimerHandle MontageTimeoutHandle;
 	FVector AimDirection = FVector::ForwardVector;
 	bool bHitResolved = false;
+	TWeakObjectPtr<UAnimMontage> ExpectedClip;
+	TFunction<void()> ContactAction;
 };

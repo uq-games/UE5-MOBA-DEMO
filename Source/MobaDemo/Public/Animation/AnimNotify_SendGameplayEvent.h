@@ -13,6 +13,7 @@ public:
 	virtual void Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation,
 		const FAnimNotifyEventReference& EventReference) override;
 
+	void SetEventTag(FGameplayTag Tag) { EventTag = Tag; }
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Gameplay Event", meta = (Categories = "Event.Combat"))
 	FGameplayTag EventTag;

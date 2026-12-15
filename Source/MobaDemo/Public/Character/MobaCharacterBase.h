@@ -89,7 +89,8 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	void BindCombatStateCallbacks();
 	void RefreshBush(FGameplayTag Tag, int32 Count);
 	FDelegateHandle BushHandle;
-	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInterface>> PreviousMaterials;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> BeforeBush;
+	bool bBushOverlay = false;
 	void UnbindCombatStateCallbacks();
 	void BindHealthBarWidget();
 

@@ -101,6 +101,8 @@ UE_DEFINE_GAMEPLAY_TAG(State_Combat_Casting, "State.Combat.Casting");
 
 UE_DEFINE_GAMEPLAY_TAG(Event_Combat_BasicAttackHit, "Event.Combat.BasicAttackHit");
 UE_DEFINE_GAMEPLAY_TAG(Event_Combat_SkillQHit, "Event.Combat.SkillQHit");
+UE_DEFINE_GAMEPLAY_TAG(Event_Combat_SkillWHit, "Event.Combat.SkillWHit");
+UE_DEFINE_GAMEPLAY_TAG(Event_Combat_SkillEHit, "Event.Combat.SkillEHit");
 
 UE_DEFINE_GAMEPLAY_TAG(Data_Damage, "Data.Damage");
 

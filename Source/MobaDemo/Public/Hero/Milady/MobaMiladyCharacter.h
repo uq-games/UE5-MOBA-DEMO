@@ -8,6 +8,7 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	GENERATED_BODY()
   public:
 	AMobaMilady();
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UAnimMontage> SplitGesture;
 	virtual void HandleDeath(AActor* Killer) override;
 	UFUNCTION(Server, Reliable) void Server_SplitDrone();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UMobaAbilityCharges> Charges;
@@ -29,6 +30,11 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> Rally;
 
   private:
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UAnimMontage> OverloadMotion;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> ArmLight;
+	FTimerHandle ArmTimer;
+	UFUNCTION() void BeginArmPulse(UAnimMontage* Montage);
+	void UpdateArmPulse();
 	bool Mine(AActor* Attacker) const;
 	void Reward(AActor& Victim, AActor* Killer, FGameplayTag Type);
 	void Track(AActor& Victim, AActor* Attacker, float Amount);

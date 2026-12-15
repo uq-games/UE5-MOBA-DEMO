@@ -1,144 +1,173 @@
 #include "Hero/Common/MobaHeroSkill.h"
-#include "Presentation/MobaStatusTimeline.h"
-#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "Economy/MobaRecovery.h"
-#include "NavigationPath.h"
-#include "GameFramework/PlayerStart.h"
-#include "EngineUtils.h"
+#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "GameplayPrediction.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
+#include "Economy/MobaRecovery.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "NavigationSystem.h"
-#include "Vision/MobaVision.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameplayPrediction.h"
 #include "MobaGameplayTags.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
+#include "Presentation/MobaStatusTimeline.h"
+#include "Vision/MobaVision.h"
 
 using namespace MobaTags;
 
-UMobaHeroSkill::UMobaHeroSkill()
-{
-	SetAssetTags(FGameplayTagContainer(Ability_Combat_Interruptible));
-	ActivationOwnedTags.AddTag(State_Combat_Casting);
-	ActivationBlockedTags.AddTag(State_Combat_Casting);
+UMobaHeroSkill::UMobaHeroSkill() {
+  SetAssetTags(FGameplayTagContainer(Ability_Combat_Interruptible));
+  ActivationOwnedTags.AddTag(State_Combat_Casting);
+  ActivationBlockedTags.AddTag(State_Combat_Casting);
 }
-bool UMobaHeroSkill::GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo& Out) const
-{
-	Out = Preview;
-	return Out.Shape != EMobaAbilityPreviewType::None;
+bool UMobaHeroSkill::GetPreviewInfo_Implementation(
+    FMobaAbilityPreviewInfo &Out) const {
+  Out = Preview;
+  return Out.Shape != EMobaAbilityPreviewType::None;
 }
-FActiveGameplayEffectHandle UMobaHeroSkill::Status(AActor* Target, TSubclassOf<UGameplayEffect> Effect) const
-{
-	auto* From = GetAbilitySystemComponentFromActorInfo();
-	auto* To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
-	if (!From || !To || !Effect || !HasAuthority(&CurrentActivationInfo))
-		return {};
-	auto Spec = From->MakeOutgoingSpec(Effect, 1, From->MakeEffectContext());
-	return Spec.IsValid() ? From->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), To) : FActiveGameplayEffectHandle();
+FActiveGameplayEffectHandle
+UMobaHeroSkill::Status(AActor *Target,
+                       TSubclassOf<UGameplayEffect> Effect) const {
+  auto *From = GetAbilitySystemComponentFromActorInfo();
+  auto *To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+  if (!From || !To || !Effect || !HasAuthority(&CurrentActivationInfo))
+    return {};
+  auto Spec = From->MakeOutgoingSpec(Effect, 1, From->MakeEffectContext());
+  return Spec.IsValid()
+             ? From->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), To)
+             : FActiveGameplayEffectHandle();
 }
-void UMobaHeroSkill::Impact(FGameplayTag Cue, FVector Position, float Radius) const
-{
-	auto* ASC = GetAbilitySystemComponentFromActorInfo();
-	FGameplayCueParameters Params(ASC->MakeEffectContext());
-	Params.Location = Position;
-	Params.Normal = GetAttackDirection();
-	Params.RawMagnitude = Radius;
-	// These impacts only execute on the server. Q runs inside the target-data prediction
-	// window, but the owner never predicted its impact. Restore the input key on return.
-	FScopedPredictionWindow VisualOnly(ASC, FPredictionKey(), false);
-	ASC->ExecuteGameplayCue(Cue, Params);
+void UMobaHeroSkill::Impact(FGameplayTag Cue, FVector Position,
+                            float Radius) const {
+  auto *ASC = GetAbilitySystemComponentFromActorInfo();
+  FGameplayCueParameters Params(ASC->MakeEffectContext());
+  Params.Location = Position;
+  Params.Normal = GetAttackDirection();
+  Params.RawMagnitude = Radius;
+  // These impacts only execute on the server. Q runs inside the target-data
+  // prediction window, but the owner never predicted its impact. Restore the
+  // input key on return.
+  FScopedPredictionWindow VisualOnly(ASC, FPredictionKey(), false);
+  ASC->ExecuteGameplayCue(Cue, Params);
 }
-void UMobaHeroSkill::Consume(UAbilitySystemComponent& ASC, FGameplayTag Tag)
-{
-	ASC.RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(Tag));
+void UMobaHeroSkill::Consume(UAbilitySystemComponent &ASC, FGameplayTag Tag) {
+  ASC.RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(Tag));
 }
-AActor* UMobaHeroSkill::PickTarget(AActor* Source, float Reach) const
-{
-	AActor* Best = nullptr;
-	float Distance = Reach;
-	for (auto* Candidate : FindActorsInAimSphere(Reach * .45f, Reach * .65f + 80.f))
-	{
-		if ((RequestedTarget.IsValid() && Candidate != RequestedTarget.Get()) || !CanHit(Source, Candidate) ||
-		    !UMobaVisionSubsystem::CanSee(Source, Candidate))
-			continue;
-		FVector Delta = Candidate->GetActorLocation() - Source->GetActorLocation();
-		float Range = IMobaCombatUnitInterface::EdgeDistance(*Source, *Candidate);
-		if (Range <= Distance && FVector::DotProduct(Delta.GetSafeNormal2D(), GetAttackDirection()) > .15f)
-		{
-			Distance = Range;
-			Best = Candidate;
-		}
-	}
-	return Best;
+AActor *UMobaHeroSkill::PickTarget(AActor *Source, float Reach) const {
+  AActor *Best = nullptr;
+  float Distance = Reach;
+  for (auto *Candidate :
+       FindActorsInAimSphere(Reach * .45f, Reach * .65f + 80.f)) {
+    if ((RequestedTarget.IsValid() && Candidate != RequestedTarget.Get()) ||
+        !CanHit(Source, Candidate) ||
+        !UMobaVisionSubsystem::CanSee(Source, Candidate))
+      continue;
+    FVector Delta = Candidate->GetActorLocation() - Source->GetActorLocation();
+    float Range = IMobaCombatUnitInterface::EdgeDistance(*Source, *Candidate);
+    if (Range <= Distance && FVector::DotProduct(Delta.GetSafeNormal2D(),
+                                                 GetAttackDirection()) > .15f) {
+      Distance = Range;
+      Best = Candidate;
+    }
+  }
+  return Best;
 }
-FVector UMobaHeroSkill::SafeDash(AMobaHeroCharacter& Hero, float MaxTravel, FVector Direction)
-{
-	if (Hero.GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
-		return Hero.GetActorLocation();
-	if (Direction.IsNearlyZero())
-		Direction = GetAttackDirection();
-	const FTransform Origin = Hero.GetActorTransform();
-	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	if (!Nav)
-		return Hero.GetActorLocation();
-	auto* Capsule = Hero.GetCapsuleComponent();
-	const float Half = Capsule->GetScaledCapsuleHalfHeight();
-	const auto Shape = FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius(), Half - 2.f);
-	FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroDash), false, &Hero);
-	FVector Safe = Origin.GetLocation();
-	for (float Travel = 15; Travel <= MaxTravel; Travel += 15)
-	{
-		FVector Foot = Origin.GetLocation() + Direction * Travel;
-		Foot.Z = Safe.Z - Half;
-		FNavLocation Projected;
-		if (!Nav->ProjectPointToNavigation(Foot, Projected, FVector(15, 15, 50)) ||
-		    FVector::Dist2D(Foot, Projected.Location) > 8. || FMath::Abs(Foot.Z - Projected.Location.Z) > 32.)
-			break;
-		FVector Next(Foot.X, Foot.Y, Projected.Location.Z + Half + 2.);
-		FHitResult Hit;
-		if (GetWorld()->SweepSingleByProfile(Hit, Safe, Next, FQuat::Identity, Capsule->GetCollisionProfileName(),
-		                                     Shape, Query))
-			break;
-		Safe = Next;
-	}
-	return Safe;
+FVector UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel,
+                                 FVector Direction) {
+  if (Hero.GetAbilitySystemComponent()->HasMatchingGameplayTag(
+          State_CrowdControl_Root))
+    return Hero.GetActorLocation();
+  if (Direction.IsNearlyZero())
+    Direction = GetAttackDirection();
+  const FTransform Origin = Hero.GetActorTransform();
+  auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+  if (!Nav)
+    return Hero.GetActorLocation();
+  auto *Capsule = Hero.GetCapsuleComponent();
+  const float Half = Capsule->GetScaledCapsuleHalfHeight();
+  const auto Shape = FCollisionShape::MakeCapsule(
+      Capsule->GetScaledCapsuleRadius(), Half - 2.f);
+  FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroDash), false, &Hero);
+  FVector Safe = Origin.GetLocation();
+  for (float Travel = 15; Travel <= MaxTravel; Travel += 15) {
+    FVector Foot = Origin.GetLocation() + Direction * Travel;
+    Foot.Z = Safe.Z - Half;
+    FNavLocation Projected;
+    if (!Nav->ProjectPointToNavigation(Foot, Projected, FVector(15, 15, 50)) ||
+        FVector::Dist2D(Foot, Projected.Location) > 8. ||
+        FMath::Abs(Foot.Z - Projected.Location.Z) > 32.)
+      break;
+    FVector Next(Foot.X, Foot.Y, Projected.Location.Z + Half + 2.);
+    FHitResult Hit;
+    if (GetWorld()->SweepSingleByProfile(Hit, Safe, Next, FQuat::Identity,
+                                         Capsule->GetCollisionProfileName(),
+                                         Shape, Query))
+      break;
+    Safe = Next;
+  }
+  return Safe;
 }
-void UMobaHeroSkill::Travel(AMobaHeroCharacter& Hero, FVector Target, float Duration, float Height,
-                            TFunction<void()> Finish)
-{
-	bTravelling = true;
-	TWeakObjectPtr<UMobaHeroSkill> Weak(this);
-	auto End = [Weak](bool Cancelled) {
-		if (auto* Skill = Weak.Get(); Skill && Skill->IsActive() && Skill->bTravelling)
-		{
-			Skill->bTravelling = false;
-			Skill->EndAbility(Skill->CurrentSpecHandle, Skill->CurrentActorInfo, Skill->CurrentActivationInfo, true,
-			                  Cancelled);
-		}
-	};
-	auto Done = [Weak, Finish = MoveTemp(Finish), End]() {
-		if (Weak.IsValid() && Weak->IsActive() && Weak->bTravelling)
-			Finish();
-		End(false);
-	};
-	auto Abort = [End]() { End(true); };
-	if (Height > 0)
-		Hero.StartKineticArcLeap(Hero.GetActorLocation(), Target, Duration, Height, Done, Abort);
-	else
-		Hero.StartKineticDash(Hero.GetActorLocation(), Target, Duration, Done, Abort);
+void UMobaHeroSkill::Travel(AMobaHeroCharacter &Hero, FVector Target,
+                            float Duration, float Height,
+                            TFunction<void()> Finish, UAnimMontage *LandingClip,
+                            float ContactTime) {
+  bTravelling = true;
+  TWeakObjectPtr<UMobaHeroSkill> Weak(this);
+  auto End = [Weak](bool Cancelled) {
+    if (auto *Skill = Weak.Get();
+        Skill && Skill->IsActive() && Skill->bTravelling) {
+      Skill->bTravelling = false;
+      Skill->EndAbility(Skill->CurrentSpecHandle, Skill->CurrentActorInfo,
+                        Skill->CurrentActivationInfo, true, Cancelled);
+    }
+  };
+  auto Done = [Weak, Finish = MoveTemp(Finish), End]() {
+    if (Weak.IsValid() && Weak->IsActive() && Weak->bTravelling)
+      Finish();
+    End(false);
+  };
+  auto Abort = [End]() { End(true); };
+  // Reconcile the montage clock with swept movement. A blocked/interrupted leap
+  // must not hit, and a notify one frame ahead of the landing must wait.
+  bContactReached = !LandingClip;
+  if (LandingClip)
+    ArmContact(LandingClip, ContactTime, [this]() {
+      bContactReached = true;
+      if (PendingLanding) {
+        auto Land = MoveTemp(PendingLanding);
+        Land();
+      }
+    });
+  auto Arrive = [Weak, Done = MoveTemp(Done)]() mutable {
+    if (auto *Skill = Weak.Get(); Skill && Skill->IsActive()) {
+      if (Skill->bContactReached)
+        Done();
+      else
+        Skill->PendingLanding = MoveTemp(Done);
+    }
+  };
+  if (Height > 0)
+    Hero.StartKineticArcLeap(Hero.GetActorLocation(), Target, Duration, Height,
+                             Arrive, Abort);
+  else
+    Hero.StartKineticDash(Hero.GetActorLocation(), Target, Duration, Arrive,
+                          Abort);
 }
-void UMobaHeroSkill::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
-                                FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
-{
-	if (auto* Hero = Cast<AMobaHeroCharacter>(Info->AvatarActor.Get()); Hero && Hero->HasAuthority())
-	{
-		if (bTravelling)
-			Hero->StopKinetic();
-		if (Cancelled && !Stages.IsEmpty())
-			Hero->Stage(nullptr);
-	}
-	bTravelling = false;
-	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
+void UMobaHeroSkill::EndAbility(FGameplayAbilitySpecHandle H,
+                                const FGameplayAbilityActorInfo *Info,
+                                FGameplayAbilityActivationInfo Activation,
+                                bool Replicate, bool Cancelled) {
+  if (auto *Hero = Cast<AMobaHeroCharacter>(Info->AvatarActor.Get());
+      Hero && Hero->HasAuthority()) {
+    if (bTravelling)
+      Hero->StopKinetic();
+    if (Cancelled && !Stages.IsEmpty())
+      Hero->Stage(nullptr);
+  }
+  PendingLanding = nullptr;
+  bTravelling = false;
+  Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
 }

@@ -8,6 +8,8 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Animation/AnimMontage.h"
+#include "Components/PointLightComponent.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Engine/OverlapResult.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Framework/MobaGameMode.h"
@@ -37,12 +39,43 @@ AMobaMilady::AMobaMilady()
 void AMobaMilady::BeginPlay()
 {
 	Super::BeginPlay();
+	if (GetNetMode() != NM_DedicatedServer && OverloadMotion)
+		if (auto* Anim = GetMesh()->GetAnimInstance())
+			Anim->OnMontageStarted.AddUniqueDynamic(this, &AMobaMilady::BeginArmPulse);
 	if (!HasAuthority())
 		return;
 	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnCombatReward.AddUObject(this, &AMobaMilady::Reward);
 	if (auto* GS = GetWorld()->GetGameState<AMobaGameState>())
 		GS->OnMatchResultChanged.AddUObject(this, &AMobaMilady::MatchChanged);
+}
+void AMobaMilady::BeginArmPulse(UAnimMontage* Montage)
+{
+	if (Montage != OverloadMotion || GetNetMode() == NM_DedicatedServer || !UMobaStatusTimeline::Visible(this))
+		return;
+	if (!ArmLight)
+	{
+		ArmLight = NewObject<UPointLightComponent>(this, NAME_None, RF_Transient);
+		ArmLight->SetupAttachment(GetMesh(), TEXT("robo_arm_07"));
+		ArmLight->SetCastShadows(false);
+		ArmLight->SetLightColor(FLinearColor(.55f,.1f,1.f));
+		ArmLight->SetAttenuationRadius(125.f);
+		ArmLight->SetIntensity(0);
+		ArmLight->RegisterComponent();
+	}
+	GetWorldTimerManager().SetTimer(ArmTimer,this,&AMobaMilady::UpdateArmPulse,.02f,true);
+}
+void AMobaMilady::UpdateArmPulse()
+{
+	const auto* Anim = GetMesh()->GetAnimInstance();
+	const float Time = Anim && Anim->Montage_IsPlaying(OverloadMotion) ? Anim->Montage_GetPosition(OverloadMotion) : 1.f;
+	if (Time >= .34f || IsDead() || !UMobaStatusTimeline::Visible(this))
+	{
+		GetWorldTimerManager().ClearTimer(ArmTimer);
+		ArmLight->SetIntensity(0);
+		return;
+	}
+	ArmLight->SetIntensity(850.f * FMath::Clamp(FMath::Min(Time/.26f, (.34f-Time)/.08f),0.f,1.f));
 }
 void AMobaMilady::MatchChanged()
 {
@@ -68,6 +101,9 @@ void AMobaMilady::Cleanup()
 }
 void AMobaMilady::EndPlay(const EEndPlayReason::Type Reason)
 {
+	GetWorldTimerManager().ClearTimer(ArmTimer);
+	if (auto* Anim = GetMesh()->GetAnimInstance())
+		Anim->OnMontageStarted.RemoveDynamic(this, &AMobaMilady::BeginArmPulse);
 	Cleanup();
 	Super::EndPlay(Reason);
 }

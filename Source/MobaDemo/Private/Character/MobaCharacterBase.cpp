@@ -63,19 +63,26 @@ void AMobaCharacterBase::RefreshBush(FGameplayTag Tag, int32 Count)
 	if (GetNetMode() == NM_DedicatedServer || !GetMesh())
 		return;
 	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
-	if (Count > 0 && PreviousMaterials.IsEmpty() && GS && GS->BushMaterial)
+	// Flash temporarily owns the overlay. Update the restore target when bush
+	// visibility changes during its timer, leaving every base material untouched.
+	const bool bFlashing = Flash && GetMesh()->GetOverlayMaterial() == Flash;
+	if (Count > 0 && !bBushOverlay && GS && GS->BushMaterial)
 	{
-		for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i)
-		{
-			PreviousMaterials.Add(GetMesh()->GetMaterial(i));
-			GetMesh()->SetMaterial(i, GS->BushMaterial);
-		}
+		bBushOverlay = true;
+		BeforeBush = bFlashing ? PreviousOverlay.Get() : GetMesh()->GetOverlayMaterial();
+		if (bFlashing)
+			PreviousOverlay = GS->BushMaterial;
+		else
+			GetMesh()->SetOverlayMaterial(GS->BushMaterial);
 	}
-	else if (Count <= 0)
+	else if (Count <= 0 && bBushOverlay)
 	{
-		for (int32 i = 0; i < PreviousMaterials.Num(); ++i)
-			GetMesh()->SetMaterial(i, PreviousMaterials[i]);
-		PreviousMaterials.Reset();
+		if (bFlashing)
+			PreviousOverlay = BeforeBush;
+		else
+			GetMesh()->SetOverlayMaterial(BeforeBush);
+		bBushOverlay = false;
+		BeforeBush = nullptr;
 	}
 	OnBushStateChanged(Count > 0);
 }

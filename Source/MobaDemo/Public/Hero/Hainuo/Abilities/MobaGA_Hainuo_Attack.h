@@ -7,6 +7,7 @@ class MOBADEMO_API UMobaGA_Hainuo_Attack : public UMobaGA_HainuoBase
 {
 	GENERATED_BODY()
   public:
+	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
 	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
 	virtual void ResolveHit_Implementation(AActor* Source) override;
 };

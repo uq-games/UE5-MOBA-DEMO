@@ -1,5 +1,6 @@
 #include "Hero/Milady/MobaMiladyDroneActor.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
+#include "Animation/AnimMontage.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "Presentation/MobaCuePalette.h"
 #include "AbilitySystemComponent.h"
@@ -202,6 +203,8 @@ void AMobaMiladyDroneActor::Split()
 {
 	if (!HasAuthority() || bFragment || Remaining < 10)
 		return;
+	if (auto* OwnerHero = Cast<AMobaMilady>(GetOwner()); OwnerHero && OwnerHero->SplitGesture)
+		OwnerHero->Stage(OwnerHero->SplitGesture);
 	auto SharedContacts = MakeShared<FContacts>();
 	const FVector BaseForward =
 	    FlightForward.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : FlightForward;

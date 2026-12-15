@@ -14,7 +14,6 @@ class MOBADEMO_API UMobaGA_Hainuo_E : public UMobaGA_HainuoBase
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* Info,
 	                        const FGameplayAbilityActivationInfo Activation, bool bReplicate, bool bCancelled) override;
 	virtual bool BeginSequence(AActor* Source) override;
-	FTimerHandle Pulse;
 	void ResolveDomain();
 	FActiveGameplayEffectHandle Protection;
 };

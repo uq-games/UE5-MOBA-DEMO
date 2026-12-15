@@ -8,6 +8,13 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
   public:
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool BuildHeroGraph(class UAnimBlueprint* Blueprint, const TArray<class UAnimSequence*>& Poses, FName Rig);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool FitAction(class UAnimMontage* Montage, const TArray<class UAnimSequence*>& Clips,
+	                     const TArray<float>& Windows, bool Loop, bool Upper, FName Event, float Contact);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static FString DescribeHeroGraph(class UAnimBlueprint* Blueprint);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static void SizeShowcase(class APlayerController* Player);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool CaptureGame(class APlayerController* Player, const FString& Name);

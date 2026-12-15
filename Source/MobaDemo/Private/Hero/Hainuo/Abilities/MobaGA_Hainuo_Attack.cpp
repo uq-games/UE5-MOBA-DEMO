@@ -12,6 +12,17 @@
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
 
+UAnimMontage* UMobaGA_Hainuo_Attack::PrepareAttack(AActor* Source)
+{
+	if (Sweep && !Stages.IsEmpty() && GetAbilitySystemComponentFromActorInfo()->HasMatchingGameplayTag(State_Form_Melee))
+	{
+		auto* Hero = CastChecked<AMobaHainuo>(Source);
+		Hero->ComboIndex = (Hero->ComboIndex + 1) % 2;
+		return Hero->ComboIndex ? Sweep.Get() : Stages[0].Get();
+	}
+	return Super::PrepareAttack(Source);
+}
+
 float UMobaGA_Hainuo_Attack::GetCastRangeFor(const UAbilitySystemComponent& ASC) const
 {
 	return ASC.HasMatchingGameplayTag(State_Form_Melee) ? 260.f : GetCastRange();

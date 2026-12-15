@@ -14,6 +14,7 @@ void UAnimNotify_SendGameplayEvent::Notify(USkeletalMeshComponent* MeshComp, UAn
 		FGameplayEventData Payload;
 		Payload.EventTag = EventTag;
 		Payload.Instigator = Owner;
+		Payload.OptionalObject = Animation;
 		UAbilitySystemBlueprintLibrary::SendGameplayEventToActor(Owner, EventTag, Payload);
 	}
 }

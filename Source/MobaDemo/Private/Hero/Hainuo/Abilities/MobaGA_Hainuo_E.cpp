@@ -29,7 +29,7 @@ bool UMobaGA_Hainuo_E::BeginSequence(AActor* Source)
 	Protection = Status(Source, Recall);
 	UMobaRecoveryEffect::Restore(GetAbilitySystemComponentFromActorInfo(), UMobaRecoveryEffect::StaticClass(),
 	                             120 + 40 * (Rank() - 1), 0);
-	Source->GetWorldTimerManager().SetTimer(Pulse, this, &UMobaGA_Hainuo_E::ResolveDomain, 1.5f, false);
+	ArmContact(AttackMontage, 1.5f, [this]() { ResolveDomain(); });
 	return true;
 }
 void UMobaGA_Hainuo_E::ResolveDomain()
@@ -60,8 +60,6 @@ void UMobaGA_Hainuo_E::ResolveDomain()
 void UMobaGA_Hainuo_E::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
                                   FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
 {
-	if (GetWorld())
-		GetWorld()->GetTimerManager().ClearTimer(Pulse);
 	if (Protection.IsValid() && Info && Info->AbilitySystemComponent.IsValid())
 		Info->AbilitySystemComponent->RemoveActiveGameplayEffect(Protection);
 	Protection.Invalidate();

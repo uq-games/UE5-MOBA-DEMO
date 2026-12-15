@@ -29,7 +29,10 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
 	UPROPERTY(EditDefaultsOnly) FMobaAbilityPreviewInfo Preview;
 	FActiveGameplayEffectHandle Status(AActor* Target, TSubclassOf<UGameplayEffect> Effect) const;
 	FVector SafeDash(AMobaHeroCharacter& Hero, float MaxTravel, FVector Direction = FVector::ZeroVector);
-	void Travel(AMobaHeroCharacter& Hero, FVector Target, float Duration, float Height, TFunction<void()> Finish);
+	void Travel(AMobaHeroCharacter& Hero, FVector Target, float Duration, float Height, TFunction<void()> Finish,
+	            UAnimMontage* LandingClip = nullptr, float ContactTime = 0.f);
+	TFunction<void()> PendingLanding;
+	bool bContactReached = false;
 	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
 	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
 	bool bTravelling = false;

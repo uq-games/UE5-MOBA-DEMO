@@ -105,6 +105,8 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
 {
 	if (auto* Hero = ActorInfo ? Cast<AMobaHeroCharacter>(ActorInfo->AvatarActor.Get()) : nullptr)
 		if (bHitResolved && Hero->HasAuthority()) Hero->SetRecoveryClip(nullptr);
+	ContactAction = nullptr;
+	ExpectedClip.Reset();
 	ClearAimWait(Handle, ActivationInfo);
 	if (UWorld* World = GetWorld())
 	{
@@ -222,13 +224,8 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		return;
 	}
 
-	if (bAuthority && HitEventTag.IsValid())
-	{
-		UAbilityTask_WaitGameplayEvent* HitTask =
-		    UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, HitEventTag, nullptr, true, true);
-		HitTask->EventReceived.AddDynamic(this, &UMobaTargetedMontageAbility::OnHitEvent);
-		HitTask->ReadyForActivation();
-	}
+	if (bAuthority)
+		ArmContact(Montage, StrikeTime);
 
 	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
 	    this, NAME_None, Montage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);
@@ -238,17 +235,37 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 
 	// A looping or stalled montage must release the ability without granting a fallback hit.
 	const float MontageTimeout = Montage->GetPlayLength() / FMath::Max(Montage->RateScale, 0.01f) + 1.0f;
-	if (bAuthority && StrikeTime > 0)
-		Source->GetWorldTimerManager().SetTimer(StrikeTimer, this, &UMobaTargetedMontageAbility::ResolveHitOnce,
-		                                        StrikeTime, false);
 	Source->GetWorldTimerManager().SetTimer(MontageTimeoutHandle, this,
 	                                        &UMobaTargetedMontageAbility::OnMontageInterrupted, MontageTimeout, false);
 	MontageTask->ReadyForActivation();
 }
 
-void UMobaTargetedMontageAbility::OnHitEvent(FGameplayEventData)
+void UMobaTargetedMontageAbility::ArmContact(UAnimMontage* Clip, float ContactSeconds, TFunction<void()> OnContact)
 {
-	ResolveHitOnce();
+	if (!HasAuthority(&CurrentActivationInfo) || !IsActive())
+		return;
+	ExpectedClip = Clip;
+	ContactAction = MoveTemp(OnContact);
+	if (Clip && HitEventTag.IsValid())
+	{
+		auto* Wait = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, HitEventTag, nullptr, false, true);
+		Wait->EventReceived.AddDynamic(this, &UMobaTargetedMontageAbility::OnHitEvent);
+		Wait->ReadyForActivation();
+	}
+	// Give the server mesh a tick to deliver its own notify. Never accept a client hit time.
+	if (ContactSeconds > 0)
+		GetWorld()->GetTimerManager().SetTimer(StrikeTimer, this, &UMobaTargetedMontageAbility::ResolveHitOnce,
+		                                      ContactSeconds + (HitEventTag.IsValid() ? .065f : 0.f), false);
+}
+
+void UMobaTargetedMontageAbility::OnHitEvent(FGameplayEventData Payload)
+{
+	if (!bHitResolved && IsActive() && ExpectedClip.IsValid() && Payload.OptionalObject == ExpectedClip.Get() &&
+	    Payload.Instigator == GetAvatarActorFromActorInfo())
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("Authoritative montage contact %s"), *ExpectedClip->GetName());
+		ResolveHitOnce();
+	}
 }
 
 void UMobaTargetedMontageAbility::OnMontageCompleted()
@@ -278,9 +295,21 @@ void UMobaTargetedMontageAbility::ResolveHitOnce()
 	    !ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne))
 	{
 		bHitResolved = true;
+		GetWorld()->GetTimerManager().ClearTimer(StrikeTimer);
+		if (ContactAction)
+		{
+			auto Action = MoveTemp(ContactAction);
+			Action();
+			return;
+		}
 		ResolveHit(Source);
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Source); Hero && IsActive() && !Hero->IsDead())
 			Hero->SetRecoveryClip(ASC->GetCurrentMontage());
+	}
+	else if (ContactAction)
+	{
+		// A rejected staged contact must release its movement and delegate too.
+		FinishAttack(true);
 	}
 }
 
