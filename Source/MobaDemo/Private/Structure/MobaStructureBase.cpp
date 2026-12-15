@@ -26,9 +26,10 @@ AMobaStructureBase::AMobaStructureBase()
 	bAlwaysRelevant = true;
 	Collision = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Collision"));
 	SetRootComponent(Collision);
-	Collision->InitCapsuleSize(150.f, 250.f);
+	Collision->InitCapsuleSize(95.f, 175.f);
 	Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	Collision->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	Collision->SetCanEverAffectNavigation(false);
 	StructureMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StructureMesh"));
 	StructureMesh->SetupAttachment(Collision);
@@ -46,6 +47,10 @@ AMobaStructureBase::AMobaStructureBase()
 }
 void AMobaStructureBase::BeginPlay()
 {
+	// Blueprint collision profiles can override the native defaults during loading.
+	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	StructureMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	// Single-process PIE is not a dedicated executable. Remove the screen component
 	// before Super dispatches its BeginPlay and implicitly instantiates the widget.
 	if (GetNetMode() == NM_DedicatedServer && HealthBar)

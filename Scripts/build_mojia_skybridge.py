@@ -11,7 +11,7 @@ import sys
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_mojia_1v1_map import (  # noqa: E402
+from MojiaBaseGeometry import (  # noqa: E402
     MAT_FLOOR_SLATE, MAT_ROAD_BORDER, MAT_ROAD_STONE, MESH_CUBE,
     MESH_JUNGLE_PILLAR_1A, MESH_MOUNTAIN_ROCK_CLOSED, MESH_PLANE_5X5,
     MESH_ROCK_NORDIC_01, MESH_ROCK_NORDIC_02, MESH_RUINS_BUFF_UPPER, MESH_RUINS_DECO_FLOOR,
@@ -603,4 +603,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -8,6 +8,9 @@
 #include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 #include "EngineUtils.h"
+#include "AI/MobaNeutralCamp.h"
+#include "AbilitySystem/MobaAttributeSet.h"
+#include "AbilitySystemComponent.h"
 #include "TimerManager.h"
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
@@ -115,23 +118,8 @@ void UMobaMinimapWidget::UpdateMarkers()
 		if (!Unit || Unit->IsUnitDead() || !V->Team().IsValid())
 			continue;
 		const bool Friendly = V->Team() == LocalTeam;
-		if (!Friendly && A->IsA<AMobaStructureBase>())
-		{
-			bool Visible = false;
-			for (const auto &Candidate : System->Units)
-			{
-				auto *Source = Candidate.Get();
-				if (Source && Source->Team() == LocalTeam && Source->ProvidesVision() &&
-					FVector::DistSquared2D(A->GetActorLocation(), Source->GetOwner()->GetActorLocation()) <=
-						FMath::Square(Source->VisionRadius))
-				{
-					Visible = true;
-					break;
-				}
-			}
-			if (!Visible)
-				continue;
-		}
+		if (!Friendly && !A->IsA<AMobaStructureBase>() && !UMobaStatusTimeline::Visible(A))
+			continue;
 		const auto* Hero = Cast<AMobaHeroCharacter>(A);
 		if (Hero && !Friendly && (!UMobaStatusTimeline::Visible(A) || !UMobaVisionSubsystem::CanSee(PC->GetPawn(), A)))
 			continue;
@@ -173,8 +161,26 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs &Args, const FGeometry &G
 	const FVector2D Pad(10, 10);
 	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.035f, .095f, .12f), 38);
 	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.16f, .29f, .32f), 1.5f);
-	for (double X : {-1370., 1370.})
-		Ring(WorldToMinimapUV(FVector(0, X, 0), LocalTeam) * Size, 8, FLinearColor(.42f, .32f, .13f), 4, 2);
+	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint) {
+		TArray<FVector2D> Points;
+		for(int32 I=0;I<=32;++I)
+		{
+			const float Angle = -HALF_PI + UE_TWO_PI*Amount*I/32.f;
+			Points.Add(P+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Radius);
+		}
+		if(Amount > 0)
+			UWidgetBlueprintLibrary::DrawLines(C, Points, Tint, true, 2.f);
+	};
+	if (const auto* GS = GetWorld()->GetGameState())
+		for (TActorIterator<AMobaNeutralCampSpawner> It(GetWorld()); It; ++It)
+		{
+			const auto* Creep = It->CreepClass.GetDefaultObject();
+			const float Left = It->NextSpawnTime - GS->GetServerWorldTimeSeconds();
+			if (!Creep || Creep->GetUnitTypeTag() != MobaTags::Unit_Neutral_Crab || Left <= 0) continue;
+			const auto P = WorldToMinimapUV(It->GetActorLocation(),LocalTeam)*Size;
+			Ring(P,6,Ink,24,4);
+			Arc(P,6,FMath::Clamp(Left / FMath::Max(1.f, It->NextSpawnTime <= It->InitialSpawnDelay + 10 ? It->InitialSpawnDelay : It->RespawnDelay),0.f,1.f),Gold);
+		}
 	auto Rect = [&](FVector2D P, FVector2D R, FLinearColor Color) {
 		const FVector2D D(R.X, -R.Y);
 		Line(P - R, P + D, Color, 2);
@@ -214,7 +220,49 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs &Args, const FGeometry &G
 				continue;
 			}
 			const bool Building = M.UnitType.MatchesTag(MobaTags::Unit_Structure);
-			const double R = Heroes ? 9. : (Building ? 7. : (M.UnitType.MatchesTag(MobaTags::Unit_Minion) ? 3. : 4.5f));
+			if (Building)
+			{
+				const auto* Structure = Cast<AMobaStructureBase>(M.Source.Get());
+				if (!Structure || Structure->IsUnitDead()) continue;
+				auto* ASC = Structure->GetAbilitySystemComponent();
+				const bool Core = M.UnitType == MobaTags::Unit_Structure_Nexus;
+				if (Core)
+				{
+					Ring(P,10,Ink,8,4);
+					Ring(P,9,Gold,8,2);
+					Line(P-FVector2D(0,4),P+FVector2D(0,4),Color,10);
+					Ring(P,4,Color,4,5);
+					Ring(P,3,FLinearColor::White,4,2);
+					if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
+						Ring(P,13,{.75f,1,.82f},32,1.5f);
+				}
+				else
+				{
+					for(bool Border : {true,false})
+					{
+						const auto Fill = Border ? Gold : Color;
+						const float Extra = Border ? 2.5f : 0.f;
+						Line(P-FVector2D(0,4),P+FVector2D(0,6),Fill,10+Extra);
+						for(int X : {-5,0,5})
+							Line(P+FVector2D(X,-7),P+FVector2D(X,-2),Fill,3+Extra);
+						Line(P+FVector2D(-7,6),P+FVector2D(7,6),Fill,3+Extra);
+					}
+					Line(P+FVector2D(0,1),P+FVector2D(0,6),Ink,3);
+					if (ASC && (M.bFriendly || UMobaStatusTimeline::Visible(Structure)))
+						Arc(P,11,ASC->GetNumericAttribute(UMobaAttributeSet::GetHealthAttribute()) /
+						    FMath::Max(1.f,ASC->GetNumericAttribute(UMobaAttributeSet::GetMaxHealthAttribute())),Color);
+				}
+				continue;
+			}
+			if(M.UnitType == MobaTags::Unit_Neutral_Crab)
+			{
+				Ring(P,5,Ink,16,4);
+				Ring(P,2.6,Gold,16,5);
+				for (int X : {-1,1})
+					Line(P+FVector2D(X*4,0),P+FVector2D(X*7,-5),Gold,3);
+				continue;
+			}
+			const double R = Heroes ? 9. : (M.UnitType.MatchesTag(MobaTags::Unit_Minion) ? 3. : 4.5f);
 			const int N = Heroes ? 14 : 4;
 			Ring(P, R + 1, Ink, N, 3);
 			Ring(P, R * .65f, Color, N, static_cast<float>(R * .83));
@@ -228,7 +276,9 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs &Args, const FGeometry &G
 		if (Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
 		{
 			Ring(AnchorUV * Size, 7, Ink, 4, 5);
-			Ring(AnchorUV * Size, 7, Cyan, 4, 2.5f);
+			Ring(AnchorUV * Size, 7, Cyan, 24, 2.5f);
+			Ring(AnchorUV * Size, 3, Gold, 4, 2.f);
+			Arc(AnchorUV * Size,10,Sea->Anchor->RemainingFraction(),Gold);
 		}
 	}
 	return C.MaxLayer;

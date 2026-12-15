@@ -7,6 +7,8 @@
 #include "Framework/MobaPlayerController.h"
 #include "MobaGameplayTags.h"
 #include "NavigationData.h"
+#include "Structure/MobaStructureBase.h"
+#include "EngineUtils.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "Presentation/MobaMoveFeedback.h"
@@ -199,17 +201,34 @@ void UMobaClickMoveComponent::UpdateMoveCursorPreview()
 	}
 
 	// Use the current camera even on frames where the move command keeps its cached path.
-	FHitResult Hit;
-	if (CanIssueMoveCommand()
-		&& GetController().GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit)
-		&& Hit.bBlockingHit && Hit.ImpactNormal.Z >= MinGroundNormalZ)
+	FVector Point;
+	if (CanIssueMoveCommand() && ResolveGround(Point))
 	{
-		MoveFeedback->ShowCursorPreview(Hit.ImpactPoint, Hit.ImpactNormal);
+		MoveFeedback->ShowCursorPreview(Point, FVector::UpVector);
 	}
 	else
 	{
 		MoveFeedback->ClearCursorPreview();
 	}
+}
+
+bool UMobaClickMoveComponent::ResolveGround(FVector& Out) const
+{
+	const APawn* Pawn = GetController().GetPawn();
+	FVector Origin, Dir;
+	if (!Pawn || !GetController().DeprojectMousePositionToWorld(Origin, Dir) || Dir.Z >= -.001)
+		return false;
+	TArray<FHitResult> Hits;
+	GetWorld()->LineTraceMultiByObjectType(Hits, Origin, Origin + Dir * 30000.,
+		FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(MobaGround), false, Pawn));
+	for (const auto& Hit : Hits)
+		if (Hit.GetActor() && Hit.GetActor()->ActorHasTag(TEXT("MobaWalkable")) && Hit.ImpactNormal.Z >= MinGroundNormalZ)
+		{
+			Out = Hit.ImpactPoint;
+			return true;
+		}
+	Out = FMath::RayPlaneIntersection(Origin, Dir, FPlane(Pawn->GetNavAgentLocation(), FVector::UpVector));
+	return !Out.ContainsNaN();
 }
 
 void UMobaClickMoveComponent::IssueMoveToCursor(bool bForceRepath)
@@ -231,24 +250,11 @@ void UMobaClickMoveComponent::IssueMoveToCursor(bool bForceRepath)
 		return;
 	}
 
-	FHitResult Hit;
-	if (!GetController().GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit) || !Hit.bBlockingHit)
-	{
+	FVector Point;
+	if (!ResolveGround(Point))
 		return;
-	}
-
-	APawn* ControlledPawn = GetController().GetPawn();
-	if (!IsValid(ControlledPawn))
-	{
-		return;
-	}
 	LastRepathTime = Now;
-	if (bForceRepath && MoveFeedback && Hit.ImpactNormal.Z >= MinGroundNormalZ)
-	{
-		MoveFeedback->PlayClick(Hit.ImpactPoint, Hit.ImpactNormal);
-	}
-
-	UpdatePathToLocation(*ControlledPawn, Hit.ImpactPoint, bForceRepath);
+	UpdatePathToLocation(*GetController().GetPawn(), Point, bForceRepath);
 }
 
 void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector& Location, bool bForceRepath)
@@ -269,10 +275,24 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 	}
 
 	FNavLocation Goal;
-	const FVector ExtendedGoalSearchExtent(500.0f, 500.0f, 300.0f);
-	if (!NavSystem->ProjectPointToNavigation(Location, Goal, INVALID_NAVEXTENT, NavData)
-		&& !NavSystem->ProjectPointToNavigation(Location, Goal, ExtendedGoalSearchExtent, NavData))
+	FVector Query = Location;
+	for (TActorIterator<AMobaStructureBase> It(World); It; ++It)
 	{
+		if (It->IsUnitDead()) continue;
+		const FVector Center = It->GetActorLocation();
+		const FVector Offset = Location - Center;
+		const float Half = It->GetUnitTypeTag() == MobaTags::Unit_Structure_Nexus ? 150.f : 105.f;
+		if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) > Half + 45.f) continue;
+		FVector Outward = (Offset.Size2D() < Half * .55 ? Start - Center : Offset).GetSafeNormal2D();
+		if (Outward.IsNearlyZero()) Outward = FVector::ForwardVector;
+		Query = Center + Outward * ((Half + 85.f) / FMath::Max(FMath::Abs(Outward.X), FMath::Abs(Outward.Y)));
+		Query.Z = Location.Z;
+		break;
+	}
+	if (!NavSystem->ProjectPointToNavigation(Query, Goal, FVector(70,70,200), NavData)
+	    && !NavSystem->ProjectPointToNavigation(Query, Goal, FVector(420,420,600), NavData))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No walkable edge at %s"), *Query.ToString());
 		return;
 	}
 	if (!bForceRepath && PathPawn.Get() == ControlledPawn && LastProjectedMoveGoal.IsSet()
@@ -302,8 +322,10 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 	if (MoveFeedback)
 	{
 		const FVector& Destination = CachedPathPoints.Last();
+		if (bForceRepath)
+			MoveFeedback->PlayClick(Destination, FVector::UpVector);
 		const bool bRedirected = Path->IsPartial()
-			|| FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius);
+			|| FVector::DistSquared2D(Destination, Location) > FMath::Square(PathAcceptanceRadius) && Query.Equals(Location);
 		MoveFeedback->ShowDestination(Destination, bRedirected, MinGroundNormalZ);
 	}
 }

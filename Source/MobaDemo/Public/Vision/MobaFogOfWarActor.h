@@ -8,8 +8,8 @@ class MOBADEMO_API AMobaFogOfWarActor : public AActor
 	GENERATED_BODY()
   public:
 	AMobaFogOfWarActor();
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-8500, -2600);
-	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D WorldMax = FVector2D(8500, 2600);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-6200, -1650);
+	UPROPERTY(EditAnywhere, BlueprintReadOnly) FVector2D WorldMax = FVector2D(6200, 1650);
 	UPROPERTY(EditAnywhere) TObjectPtr<class UMaterialInterface> FogMaterial;
 	UPROPERTY(Transient, BlueprintReadOnly) TObjectPtr<class UCanvasRenderTarget2D> VisionMap;
 	UFUNCTION(BlueprintPure) FVector2D WorldUV(FVector Location) const;

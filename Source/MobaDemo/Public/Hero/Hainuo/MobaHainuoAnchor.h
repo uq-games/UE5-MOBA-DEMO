@@ -17,7 +17,9 @@ class MOBADEMO_API AMobaHainuoAnchor : public AActor, public IMobaTeamAgentInter
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(Replicated) FGameplayTag Team;
 	UPROPERTY(BlueprintReadOnly) float RecordedHealth = 0;
-	UPROPERTY(BlueprintReadOnly) double RecordedTimestamp = 0;
+	UPROPERTY(EditDefaultsOnly, Category="Anchor", meta=(ClampMin="1")) float Duration = 60.f;
+	UFUNCTION(BlueprintPure) float RemainingFraction() const;
+	UPROPERTY(Replicated, BlueprintReadOnly) double RecordedTimestamp = 0;
 	FVector RecordedLocation;
 
   protected:

@@ -11,6 +11,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "TimerManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 UMobaNeutralBuff::UMobaNeutralBuff()
 {
@@ -51,7 +52,10 @@ void AMobaNeutralAIController::OnPossess(APawn* Unit)
 	Super::OnPossess(Unit);
 	if (!HasAuthority() || !Unit)
 		return;
-	State = EState::Idle;
+	const auto* Creep = Cast<AMobaNeutralCreepCharacter>(Unit);
+	State = Creep && Creep->GetUnitTypeTag() == MobaTags::Unit_Neutral_Crab ? EState::Patrol : EState::Idle;
+	PatrolNode = PatrolStep = 1;
+	ResumeAt = 0;
 	Home = Unit->GetActorLocation();
 	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaNeutralAIController::Damaged);
@@ -75,6 +79,13 @@ void AMobaNeutralAIController::Damaged(AActor& Victim, AActor* Attacker, float D
 	if (!HasAuthority() || &Victim != GetPawn() || State == EState::Returning ||
 	    !IMobaCombatUnitInterface::CanAttack(&Victim, Attacker))
 		return;
+	if (State == EState::Patrol)
+	{
+		Home = Victim.GetActorLocation();
+		auto* Creep = CastChecked<AMobaNeutralCreepCharacter>(&Victim);
+		if (auto* Stats = Creep->GetAttributeSet())
+			Creep->GetCharacterMovement()->MaxWalkSpeed = Stats->GetMoveSpeed();
+	}
 	Target = Attacker;
 	State = EState::Engaged;
 	StopMovement();
@@ -91,6 +102,24 @@ void AMobaNeutralAIController::Think()
 	auto* ASC = Cast<UMobaAbilitySystemComponent>(C->GetAbilitySystemComponent());
 	if (!ASC)
 		return;
+	if (State == EState::Patrol)
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now < ResumeAt) return;
+		static const FVector Route[] = {{0,680,0},{170,230,0},{-170,-225,0},{30,-680,0}};
+		const auto& Goal = Route[PatrolNode];
+		C->GetCharacterMovement()->MaxWalkSpeed = 205.f;
+		if (FVector::Dist2D(C->GetActorLocation(), Goal) < 55)
+		{
+			StopMovement();
+			if (PatrolNode == 0 || PatrolNode == UE_ARRAY_COUNT(Route)-1) PatrolStep *= -1;
+			PatrolNode += PatrolStep;
+			ResumeAt = Now + FMath::FRandRange(1.2f, 2.f);
+		}
+		else if (GetMoveStatus() == EPathFollowingStatus::Idle)
+			MoveToLocation(Goal, 30.f, false, true, true, false, nullptr, false);
+		return;
+	}
 	const double Distance = FVector::Dist2D(C->GetActorLocation(), Home);
 	AActor* Enemy = Target.Get();
 	if (State == EState::Engaged && (!IMobaCombatUnitInterface::CanAttack(C, Enemy) || Distance > C->LeashRadius ||
@@ -111,7 +140,7 @@ void AMobaNeutralAIController::Think()
 			                             Stats->GetMaxMana() * Factor);
 		if (bHome)
 		{
-			State = EState::Idle;
+			State = C->GetUnitTypeTag() == MobaTags::Unit_Neutral_Crab ? EState::Patrol : EState::Idle;
 			StopMovement();
 		}
 		else if (GetMoveStatus() == EPathFollowingStatus::Idle)

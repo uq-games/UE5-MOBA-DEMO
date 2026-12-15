@@ -19,6 +19,7 @@ public:
 	UMobaClickMoveComponent();
 
 	void OnMoveStarted();
+	UFUNCTION(BlueprintPure) FVector ProjectedDestination() const { return LastProjectedMoveGoal.Get(FVector::ZeroVector); }
 	void OnMoveTriggered();
 	void OnMoveEnded();
 	void CancelMoveCommand();
@@ -61,6 +62,7 @@ protected:
 
 private:
 	AMobaPlayerController& GetController() const;
+	bool ResolveGround(FVector& Out) const;
 	void IssueMoveToCursor(bool bForceRepath);
 	void UpdatePathToLocation(APawn& ControlledPawn, const FVector& Location, bool bForceRepath);
 	void FollowCachedPath(float DeltaTime);

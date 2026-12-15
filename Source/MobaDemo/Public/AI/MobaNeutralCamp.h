@@ -57,10 +57,13 @@ class MOBADEMO_API AMobaNeutralAIController : public AAIController, public IMoba
 	enum class EState : uint8
 	{
 		Idle,
+		Patrol,
 		Engaged,
 		Returning
 	};
 	EState State = EState::Idle;
+	int32 PatrolNode = 1, PatrolStep = 1;
+	double ResumeAt = 0;
 	FVector Home = FVector::ZeroVector;
 	TWeakObjectPtr<AActor> Target;
 	double NextAttack = 0;

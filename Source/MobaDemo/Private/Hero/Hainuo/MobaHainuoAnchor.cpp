@@ -2,6 +2,7 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Structure/MobaTurretActor.h"
 #include "Presentation/MobaCuePalette.h"
+#include "GameFramework/GameStateBase.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -34,6 +35,7 @@ void AMobaHainuoAnchor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaHainuoAnchor, Team);
+	DOREPLIFETIME_CONDITION(AMobaHainuoAnchor, RecordedTimestamp, COND_OwnerOnly);
 }
 UAbilitySystemComponent* AMobaHainuoAnchor::GetAbilitySystemComponent() const
 {
@@ -41,6 +43,9 @@ UAbilitySystemComponent* AMobaHainuoAnchor::GetAbilitySystemComponent() const
 }
 void AMobaHainuoAnchor::BeginPlay()
 {
+	Sight->VisionRadius = 0.f;
+	if (HasAuthority())
+		SetLifeSpan(Duration);
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
 	UMobaCuePalette::DisplayActorCue(ASC, BeaconEffect.GetDefaultObject(), true);
@@ -56,4 +61,10 @@ bool AMobaHainuoAnchor::IsNetRelevantFor(const AActor* Viewer, const AActor*, co
 	auto* PS = PC ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
 	auto* System = GetWorld()->GetSubsystem<UMobaVisionSubsystem>();
 	return PS && System && PS->GetTeamTag().IsValid() && System->IsActorVisibleToTeam(this, PS->GetTeamTag());
+}
+
+float AMobaHainuoAnchor::RemainingFraction() const
+{
+	const auto* GS = GetWorld()->GetGameState();
+	return GS && Duration > 0 ? FMath::Clamp(1. - (GS->GetServerWorldTimeSeconds()-RecordedTimestamp)/Duration, 0., 1.) : 0.f;
 }

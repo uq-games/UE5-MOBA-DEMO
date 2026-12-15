@@ -21,8 +21,8 @@ class MOBADEMO_API UMobaMinimapWidget : public UUserWidget
 {
 	GENERATED_BODY()
   public:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-6500, -2600);
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMax = FVector2D(6500, 2600);
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMin = FVector2D(-6200, -1650);
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FVector2D WorldMax = FVector2D(6200, 1650);
 	UPROPERTY(BlueprintReadOnly, Transient) TArray<FMobaMinimapMarker> Markers;
 	UPROPERTY(BlueprintReadOnly, Transient) bool bHasLocalAnchor = false;
 	UPROPERTY(BlueprintReadOnly, Transient) FVector2D AnchorUV = FVector2D::ZeroVector;

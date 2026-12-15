@@ -50,7 +50,10 @@ void AMobaCameraRig::Pan(FVector2D ScreenDirection, float DeltaSeconds)
 	const FVector2D Direction = ScreenDirection.GetClampedToMaxSize(1.0f);
 	const FVector Forward = CameraBoom->GetForwardVector().GetSafeNormal2D();
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
-	AddActorWorldOffset((Right * Direction.X + Forward * Direction.Y) * PanSpeed * DeltaSeconds);
+	FVector Next = GetActorLocation() + (Right * Direction.X + Forward * Direction.Y) * PanSpeed * DeltaSeconds;
+	Next.X = FMath::Clamp(Next.X, -6200., 6200.);
+	Next.Y = FMath::Clamp(Next.Y, -1650., 1650.);
+	SetActorLocation(Next);
 }
 
 void AMobaCameraRig::AdjustZoom(float AxisValue)

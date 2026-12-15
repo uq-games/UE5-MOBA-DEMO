@@ -284,6 +284,7 @@ tile=lerp(tile,root,1.-smoothstep(-9.,16.,bed));
 tile=lerp(tile,float3(.57,.71,.26),.72*(1.-smoothstep(1.5,5.,abs(bed))));
 return tile;
 """)
+    if abs(tower_x-1720)<.1: code=code.replace('765.,1070.','680.,890.').replace('438.,248.','374.,199.')
     work.set_editor_properties(dict(inputs=pins,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,description='Sunlit causeway / jade and brass',code=code))
     for child,key in zip((xy,stone,moss),('PointXY','RockRGB','MossRGB')):link(child,work,key)
     def output(child,key):
