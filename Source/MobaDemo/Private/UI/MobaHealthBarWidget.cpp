@@ -114,6 +114,7 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 void UMobaHealthBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	Lag = {};
 	BindToAbilitySystem(BoundASC.Get(), BoundAttributeSet.Get());
 }
 
@@ -165,7 +166,8 @@ void UMobaHealthBarWidget::RefreshHealth()
 	{
 		const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
 		const bool Segmented = Unit && (Unit->IsA<AMobaHeroCharacter>() || Unit->IsA<AMobaStructureBase>());
-		HealthSegmentOverlay->SetVisibility(Segmented ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		HealthSegmentOverlay->SetVisibility(Segmented ? ESlateVisibility::HitTestInvisible
+		                                              : ESlateVisibility::Collapsed);
 		if (Segmented)
 			if (auto* Ink = HealthSegmentOverlay->GetDynamicMaterial())
 				Ink->SetScalarParameterValue(TEXT("Segments"), MaxHealth / 200.f);
@@ -224,12 +226,24 @@ void UMobaHealthBarWidget::RefreshTeamColor()
 		RefreshStatus();
 	}
 	if (LevelBadgeInk && Hero)
-		LevelBadgeInk->SetColorAndOpacity(Player->GetTeamTag() == Team ? FLinearColor(.012f,.08f,.22f)
-		                                                              : FLinearColor(.25f,.012f,.028f));
+		LevelBadgeInk->SetColorAndOpacity(Player->GetTeamTag() == Team ? FLinearColor(.012f, .08f, .22f)
+		                                                               : FLinearColor(.25f, .012f, .028f));
 }
 
 void UMobaHealthBarWidget::RefreshLevel()
 {
 	if (LevelBadgeText && LevelInventory.IsValid())
 		LevelBadgeText->SetText(FText::AsNumber(FMath::Clamp(LevelInventory->Wallet.Level, 1, 15)));
+}
+
+void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
+{
+	Super::NativeTick(Geometry, Delta);
+	Lag.Update(HealthProgressBar, DamageLagBar, Delta);
+	if (BadgePulse > 0)
+	{
+		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);
+		if (auto* Icon = GetWidgetFromName("FormLogo"))
+			Icon->SetRenderScale(FVector2D(1, 1) * (1 + .32f * FMath::Sin(PI * BadgePulse / .3f)));
+	}
 }

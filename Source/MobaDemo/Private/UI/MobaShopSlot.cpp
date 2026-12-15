@@ -37,8 +37,9 @@ void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, int
 	ItemLabel->SetText(FText::FromString(bBuy ? Text : FString()));
 	if (Item && !bBuy)
 		TradeButton->SetToolTipText(FText::FromString(
-		    Item->DisplayName.ToString() +
-		    FString::Printf(TEXT("   出售 +%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio))));
+		    Item->DisplayName.ToString() + TEXT("  ") + Item->StatSummary.ToString() +
+		    (bShopOpen ? FString::Printf(TEXT("   出售 +%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio))
+			           : FString())));
 }
 void UMobaShopSlot::Trade()
 {

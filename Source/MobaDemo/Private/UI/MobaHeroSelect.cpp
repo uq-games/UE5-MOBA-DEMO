@@ -1,4 +1,6 @@
 #include "UI/MobaHUDWidget.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Framework/MobaPlayerController.h"
@@ -103,12 +105,13 @@ void UMobaHUDWidget::RefreshSelection()
 	const auto* Preview = Def ? Def : (N ? GS->HeroCatalog[0].Get() : nullptr);
 	if (!Preview)
 		return;
-	const FString Passive = Preview->HeroId == "LiuEr" ? TEXT("积攒心能扩大攻击范围，技能强化下一次普攻")
-	    : Preview->HeroId == "Hainuo" ? TEXT("以命运印记联动追击与回复，远程移形留下回溯锚点")
-	                                  : TEXT("击败单位召唤机械仆从，场上最多五台");
+	const FString Passive = Preview->HeroId == "LiuEr"    ? TEXT("积攒心能扩大攻击范围，技能强化下一次普攻")
+	                        : Preview->HeroId == "Hainuo" ? TEXT("以命运印记联动追击与回复，远程移形留下回溯锚点")
+	                                                      : TEXT("击败单位召唤机械仆从，场上最多五台");
 	Label("PassiveDetails", Preview->DisplayName.ToString() + TEXT("    /    被动    ") + Passive);
 	FString Details;
-	for (const FGameplayTag& Key : TArray<FGameplayTag>{MobaTags::Ability_Skill_Q, MobaTags::Ability_Skill_W, MobaTags::Ability_Skill_E})
+	for (const FGameplayTag& Key :
+	     TArray<FGameplayTag>{MobaTags::Ability_Skill_Q, MobaTags::Ability_Skill_W, MobaTags::Ability_Skill_E})
 		if (const auto* Info = Preview->AbilityDisplayMap.Find(Key))
 		{
 			if (!Details.IsEmpty())
@@ -122,47 +125,49 @@ void UMobaHUDWidget::RefreshSelection()
 void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC)
 {
 	FGameplayTag State;
-	FString Label;
 	int32 Count = 0;
-	if (Definition.HeroId == "LiuEr")
+	auto* Avatar = ASC.GetAvatarActor();
+	const auto* Sea = Cast<AMobaHainuo>(Avatar);
+	const auto* Stock = Avatar ? Avatar->FindComponentByClass<UMobaAbilityCharges>() : nullptr;
+	const bool Energy = Definition.HeroId == "LiuEr";
+	auto Layer = [this](FName Id, bool Show) -> UMaterialInstanceDynamic* {
+		auto* Art = Cast<UImage>(GetWidgetFromName(Id));
+		if (!Art)
+			return nullptr;
+		Art->SetVisibility(Show ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		return Show ? Art->GetDynamicMaterial() : nullptr;
+	};
+	if (auto* Bar = Layer("HeartGauge", Energy))
 	{
 		Count = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetEnergyAttribute()));
-		Label = FString::Printf(TEXT("心能 %d/60  ·  范围 +%.1f%%"), Count, Count * 25.f / 60);
-		if (ASC.HasMatchingGameplayTag(MobaTags::State_Buff_LiuErEnhancedAttack))
-		{
+		const bool Ready = ASC.HasMatchingGameplayTag(MobaTags::State_Buff_LiuErEnhancedAttack);
+		if (Ready)
 			State = MobaTags::State_Buff_LiuErEnhancedAttack;
-			Label += TEXT("  ·  强化普攻就绪");
-		}
+		Bar->SetScalarParameterValue("Power", Count / 60.f);
+		Bar->SetScalarParameterValue("Ready", Ready ? 1 : 0);
 	}
-	if (Definition.HeroId == "Hainuo")
+	if (auto* Logo = Layer("FormLogo", Sea != nullptr))
 	{
-		const bool bMelee = ASC.HasMatchingGameplayTag(MobaTags::State_Form_Melee);
-		State = bMelee ? MobaTags::State_Form_Melee : MobaTags::State_Form_Ranged;
-		Label = bMelee ? TEXT("近战  ·  命刃") : TEXT("远程  ·  命运神杖");
-		Count = bMelee ? 1 : 0;
-		auto* Hero = Cast<AMobaHainuo>(ASC.GetAvatarActor());
-		Label += ASC.HasMatchingGameplayTag(MobaTags::State_Ability_HainuoDomain) ? TEXT("    正在回溯")
-		         : Hero && Hero->CanRecall()                                      ? TEXT("    锚点已记录")
-		                                                                          : TEXT("    无锚点");
+		const bool Melee = ASC.HasMatchingGameplayTag(MobaTags::State_Form_Melee);
+		if (bLastMelee != Melee)
+			BadgePulse = .3f;
+		bLastMelee = Melee;
+		Logo->SetScalarParameterValue("Melee", Melee ? 1 : 0);
+		State = Melee ? MobaTags::State_Form_Melee : MobaTags::State_Form_Ranged;
+		Count = Melee ? 1 : 0;
 	}
-	if (Definition.HeroId == "Milady")
+	if (auto* Ring = Layer("AnchorDial", Sea != nullptr))
+		Ring->SetScalarParameterValue("Fraction", IsValid(Sea->Anchor) ? Sea->Anchor->RemainingFraction() : 0.f);
+	if (auto* Lamps = Layer("ChargeLamps", Stock != nullptr))
 	{
+		const auto* GS = GetWorld()->GetGameState();
+		const float Left = GS ? Stock->State.NextCharge - GS->GetServerWorldTimeSeconds() : 0;
+		const float Fraction = Left > 0 ? 1 - FMath::Clamp(Left / FMath::Max(.1f, Stock->Period), 0.f, 1.f) : 0;
+		Lamps->SetScalarParameterValue("Stock", Stock->State.Current + Fraction);
 		State = MobaTags::State_Ability_MiladyQActive;
-		if (auto* Avatar = ASC.GetAvatarActor())
-		{
-			for (TActorIterator<AMobaSummonCharacter> It(Avatar->GetWorld()); It; ++It)
-				if (It->SummonerActor.Get() == Avatar && !It->IsDead())
-					++Count;
-			const auto* Stock = Avatar->FindComponentByClass<UMobaAbilityCharges>();
-			Label = FString::Printf(TEXT("机械仆从 %d/5  ·  W %d/3"), Count, Stock ? Stock->State.Current : 0);
-		}
-		if (ASC.HasMatchingGameplayTag(State))
-			Label += TEXT("  ·  Q 分裂");
+		for (TActorIterator<AMobaSummonCharacter> It(Avatar->GetWorld()); It; ++It)
+			if (It->SummonerActor.Get() == Avatar && !It->IsDead())
+				++Count;
 	}
-	const int32 Shield = FMath::RoundToInt(ASC.GetNumericAttribute(UMobaAttributeSet::GetShieldAttribute()));
-	if (Shield > 0)
-		Label += FString::Printf(TEXT("    护盾 %d"), Shield);
-	if (auto* Text = Cast<UTextBlock>(GetWidgetFromName("PassiveLabel")))
-		Text->SetText(FText::FromString(Label));
 	OnHeroPassiveOrFormUpdated(Definition.HeroId, State, Count);
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "UI/MobaDamageLag.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "TimerManager.h"
@@ -53,7 +54,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
   public:
-	void ToggleShop();
+	UFUNCTION() void ToggleShop();
 	UFUNCTION() void BuyRecommended();
 	UFUNCTION() void Solo();
 	void RefreshDock();
@@ -62,8 +63,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	FName TooltipHero;
 	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
 	void Label9(FName Id, const FString& Value);
-	// Save the designer's numeric style only while a slot is showing a status.
-	TMap<FName, TPair<float, FSlateColor>> CooldownStyles;
+	TSet<FName> Cooling;
 	void Picture(FName Id, UTexture2D* Texture);
 	TArray<FGameplayTag> Feed;
 	TArray<double> FeedExpiry;
@@ -108,6 +108,11 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	UPROPERTY(EditDefaultsOnly, Category = "UI|Skills") FText ReadySkillLabel;
 	UPROPERTY(EditDefaultsOnly, Category = "UI|Skills") FText BlockedSkillLabel;
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> DamageLagBar;
+	FMobaDamageLag Lag;
+	bool bLastMelee = false;
+	float BadgePulse = 0;
 	virtual void NativeDestruct() override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI|Skills")

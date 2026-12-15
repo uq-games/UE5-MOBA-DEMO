@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/MobaDamageLag.h"
 #include "MobaHealthBarWidget.generated.h"
 
 class UAbilitySystemComponent;
@@ -27,6 +28,11 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	void UnbindFromAbilitySystem();
 
 	virtual void NativeConstruct() override;
+	virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> DamageLagBar;
+	FMobaDamageLag Lag;
+	bool bLastMelee = false;
+	float BadgePulse = 0;
 	virtual void NativeDestruct() override;
 
   protected:

@@ -7,6 +7,8 @@
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
 #include "UI/MobaShopSlot.h"
+#include "Components/Image.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -29,8 +31,11 @@ void UMobaHUDWidget::Solo()
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	Lag = {};
 	if (auto* B = Cast<UButton>(GetWidgetFromName("SoloButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::Solo);
+	if (auto* B = Cast<UButton>(GetWidgetFromName("ShopButton")))
+		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::ToggleShop);
 	if (auto* B = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::BuyRecommended);
 	if (RematchButton)
@@ -73,7 +78,7 @@ void UMobaHUDWidget::NativeDestruct()
 	UnbindRoster();
 	UnbindPlayerState();
 	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("SoloButton"), FName("QuickBuyButton"),
-	                 FName("LockHeroButton")})
+	                 FName("ShopButton"), FName("LockHeroButton")})
 		if (auto* B = Cast<UButton>(GetWidgetFromName(Id)))
 			B->OnClicked.RemoveAll(this);
 	Super::NativeDestruct();
@@ -238,12 +243,14 @@ void UMobaHUDWidget::RefreshAttributes()
 	{
 		ManaBar->SetPercent(MaxMana > 0.0f ? FMath::Clamp(Mana / MaxMana, 0.0f, 1.0f) : 0.0f);
 	}
-	Label9("HPValue", FString::Printf(TEXT("%.0f / %.0f"), Health, MaxHealth));
-	Label9("MPValue", FString::Printf(TEXT("%.0f / %.0f"), Mana, MaxMana));
 	if (Attributes)
-		Label9("StatsBar", FString::Printf(TEXT("攻  %.0f     法  %.0f     护  %.0f     速  %.0f     暴  %.0f%%"),
-		       Attributes->GetAttackDamage(), Attributes->GetAbilityPower(), Attributes->GetArmor(),
-		       Attributes->GetMoveSpeed(), Attributes->GetCritChance() * 100.f));
+	{
+		const float Values[] = {Attributes->GetAttackDamage(), Attributes->GetAbilityPower(), Attributes->GetArmor(),
+		                        Attributes->GetMoveSpeed(), Attributes->GetCritChance() * 100.f};
+		for (int32 I = 0; I < 5; ++I)
+			Label9(*FString::Printf(TEXT("Stat%d"), I),
+			       FString::FromInt(FMath::RoundToInt(Values[I])) + (I == 4 ? TEXT("%") : TEXT("")));
+	}
 	OnAttributesUpdated(Health, MaxHealth, Mana, MaxMana);
 	RefreshTimers();
 }
@@ -318,40 +325,6 @@ void UMobaHUDWidget::RefreshTimers()
 				SlotState.RechargeRemaining =
 				    FMath::Max(0., Charges->State.NextCharge - GameState->GetServerWorldTimeSeconds());
 			}
-		}
-		if (Def)
-		{
-			const FString Key = InputTag == MobaTags::Ability_Utility_Recall ? TEXT("T") : InputTag.ToString().Right(1);
-			if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(FName(*(TEXT("Slot") + Key)))))
-			{
-				const auto* Info = Def->AbilityDisplayMap.Find(InputTag);
-				FString Label = SlotState.bIsOnCooldown ? FString::Printf(TEXT("%.1fs"), SlotState.CooldownRemaining)
-				                : Info                  ? Info->Name.ToString()
-				                                        : FString();
-				if (SlotState.MaxCharges > 0)
-				{
-					Label = FString::Printf(TEXT("%d/%d"), SlotState.CurrentCharges, SlotState.MaxCharges);
-					if (SlotState.RechargeRemaining > 0)
-						Label += FString::Printf(TEXT("  %.1fs"), SlotState.RechargeRemaining);
-				}
-				if (InputTag == MobaTags::Ability_Skill_Q && ASC &&
-				    ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
-				{
-					Label = TEXT("再次分裂");
-					SlotState.bIsReady = true;
-				}
-				Text->SetText(FText::FromString(Key + TEXT("  ") + Label));
-				Text->SetColorAndOpacity(
-				    FSlateColor(SlotState.bIsReady ? FLinearColor(.95f, .81f, .5f) : FLinearColor(.5f, .61f, .7f)));
-				if (Info)
-					Text->SetToolTipText(Info->Description);
-			}
-		}
-		else if (SkillCooldown && SlotState.InputTag == FeaturedInputTag)
-		{
-			const FText Label = SlotState.bIsOnCooldown ? FText::AsNumber(FMath::CeilToInt(SlotState.CooldownRemaining))
-			                                            : (SlotState.bIsReady ? ReadySkillLabel : BlockedSkillLabel);
-			SkillCooldown->SetText(Label);
 		}
 		if (Def && ASC)
 			DrawSkill(SlotState, *Def);
@@ -435,20 +408,24 @@ void UMobaHUDWidget::RefreshEconomy()
 	const auto& Items = PS->Inventory->EquippedItems;
 	const bool bOpen = ShopPanel && ShopPanel->GetVisibility() != ESlateVisibility::Collapsed;
 	if (WalletText)
-		WalletText->SetText(
-		    FText::FromString(FString::Printf(TEXT("Lv %d     %d G     [B] 商店"), Data.Level, Data.Gold)));
-	Label9("LevelBadge", FString::Printf(TEXT("Lv.%d"), Data.Level));
+		WalletText->SetText(FText::AsNumber(Data.Gold));
+	Label9("LevelBadge", FString::FromInt(Data.Level));
 	const auto* Next = PS->Inventory->Recommended();
 	const bool Ready = Next && Next->Cost <= Data.Gold;
 	if (auto* Button = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 	{
 		Button->SetVisibility(Next ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		Button->SetIsEnabled(Ready);
-		Button->SetBackgroundColor(Ready ? FLinearColor(.95f, .54f, .12f) : FLinearColor(.04f, .10f, .16f));
+		Button->SetBackgroundColor(FLinearColor::Transparent);
 	}
 	Picture("NextIcon", Next ? Next->Icon.Get() : nullptr);
-	Label9("NextItem",
-	       Next ? FString::Printf(TEXT("%s   %d G    [G]"), *Next->DisplayName.ToString(), Next->Cost) : FString());
+	Label9("NextItem", Next ? FString::FromInt(Next->Cost) : FString());
+	for (const FName Id : {FName("QuickRim"), FName("QuickKey")})
+		if (auto* Art = GetWidgetFromName(Id))
+			Art->SetVisibility(Next ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	if (auto* Rim = Cast<UImage>(GetWidgetFromName("QuickRim")))
+		if (auto* Mat = Rim->GetDynamicMaterial())
+			Mat->SetScalarParameterValue("Ready", Ready ? 1.f : 0.f);
 	if (ExperienceBar)
 		ExperienceBar->SetPercent(Data.NextLevelExp ? float(Data.Experience) / Data.NextLevelExp : 1.f);
 	for (int32 i = 0; i < 6; ++i)
@@ -478,31 +455,8 @@ void UMobaHUDWidget::RequestRematch()
 
 void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 {
-	if (BattleNews && GetWorld())
+	if (GetWorld())
 	{
-		const FString Team = TeamTag == MobaTags::Team_Blue  ? TEXT("蓝方")
-		                     : TeamTag == MobaTags::Team_Red ? TEXT("红方")
-		                                                     : TEXT("野区");
-		FString Message = TEXT("击败敌方英雄");
-		if (EventType == MobaTags::Announcement_FirstBlood)
-			Message = TEXT("拿下第一滴血");
-		if (EventType == MobaTags::Announcement_Tower)
-			Message = TEXT("摧毁敌方外塔");
-		if (EventType == MobaTags::Announcement_Elite)
-			Message = TEXT("击败魔眼");
-		if (EventType == MobaTags::Announcement_Kill)
-		{
-			FString Winner, Defeated;
-			if (auto* GS = Cast<AMobaGameState>(BoundGameState.Get()))
-				for (auto& State : GS->PlayerArray)
-					if (auto* PS = Cast<AMobaPlayerState>(State))
-						if (auto* Def = GS->Hero(PS->SelectedHeroId))
-							(PS->GetTeamTag() == TeamTag ? Winner : Defeated) = Def->DisplayName.ToString();
-			if (!Winner.IsEmpty() && !Defeated.IsEmpty())
-				Message = Winner + TEXT("  击败  ") + Defeated;
-		}
-		BattleNews->SetText(FText::FromString(Team + TEXT("   /   ") + Message));
-		BattleNews->SetVisibility(ESlateVisibility::HitTestInvisible);
 		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.4;
 		if (EventType == MobaTags::Announcement_FirstBlood || EventType == MobaTags::Announcement_Kill)
 		{
@@ -515,7 +469,19 @@ void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 			}
 		}
 		RefreshDock();
-	UpdateScoreboard();
+		UpdateScoreboard();
 	}
 	OnMatchAnnouncement(EventType, TeamTag);
+}
+
+void UMobaHUDWidget::NativeTick(const FGeometry& Geometry, float Delta)
+{
+	Super::NativeTick(Geometry, Delta);
+	Lag.Update(HealthBar, DamageLagBar, Delta);
+	if (BadgePulse > 0)
+	{
+		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);
+		if (auto* Icon = GetWidgetFromName("FormLogo"))
+			Icon->SetRenderScale(FVector2D(1, 1) * (1 + .32f * FMath::Sin(PI * BadgePulse / .3f)));
+	}
 }
