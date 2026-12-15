@@ -17,6 +17,7 @@ class MOBADEMO_API AMobaGCN_CombatHit : public AMobaCombatCueSprite
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat Hit")
 	TSubclassOf<AMobaDamageNumber> DamageNumberClass;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> FlashMaterial;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat Hit")
 	FVector DamageNumberOffset = FVector(0.0, 0.0, 248.0);

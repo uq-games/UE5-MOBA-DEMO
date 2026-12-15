@@ -7,10 +7,11 @@ class MOBADEMO_API UMobaGA_LiuEr_Attack : public UMobaGA_LiuErBase
 {
 	GENERATED_BODY()
   public:
+	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
 	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
 	virtual bool BeginSequence(AActor* Source) override;
 	virtual void ResolveHit_Implementation(AActor* Source) override;
-	bool bEnhanced = false, bComboCrit = false, bAwarded = false;
-	TWeakObjectPtr<AActor> ComboTarget;
-	virtual void Advance() override;
+
+  private:
+	bool bEnhanced = false;
 };

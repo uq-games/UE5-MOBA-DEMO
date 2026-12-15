@@ -7,9 +7,7 @@ class MOBADEMO_API UMobaGA_LiuEr_E : public UMobaGA_LiuErBase
 {
 	GENERATED_BODY()
   public:
-	virtual bool BeginSequence(AActor* Source) override;
-	FVector Heading = FVector::ForwardVector;
-	void FinishRush(class AMobaLiuErCharacter& Hero, FVector Start);
-	virtual void Advance() override;
-	virtual bool TryHandleCursorRedirect(const FVector& Point) override;
+	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
+	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const override;
+	virtual void ResolveHit_Implementation(AActor* Source) override;
 };

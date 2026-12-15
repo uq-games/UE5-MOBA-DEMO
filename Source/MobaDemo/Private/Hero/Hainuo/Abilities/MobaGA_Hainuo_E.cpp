@@ -40,8 +40,8 @@ void UMobaGA_Hainuo_E::ResolveDomain()
 	if (IsValid(Hero) && !Hero->IsDead() && Hero->HasAuthority())
 	{
 		const FVector Origin = Hero->GetActorLocation();
-		Impact(GameplayCue_Hainuo_Shock, Origin, 420);
-		for (auto* Target : FindActorsInAimSphere(0, 420))
+		Impact(GameplayCue_Hainuo_Shock, Origin, Preview.Radius);
+		for (auto* Target : FindActorsInAimSphere(0, Preview.Radius))
 		{
 			if (!CanHit(Hero, Target))
 				continue;
@@ -52,7 +52,7 @@ void UMobaGA_Hainuo_E::ResolveDomain()
 		Hero->Rewind();
 		for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
 			if (It->GetMobaTeamTag_Implementation() == Hero->GetTeamTag() &&
-			    FVector::Dist2D(It->GetActorLocation(), Origin) <= 420)
+			    FVector::Dist2D(It->GetActorLocation(), Origin) <= Preview.Radius)
 				It->RewindTower();
 	}
 	EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, false);

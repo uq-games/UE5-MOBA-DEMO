@@ -191,7 +191,10 @@ void AMobaMilady::Reward(AActor& Victim, AActor* Killer, FGameplayTag Type)
 		return;
 	bool bBonus = Marked.Get() == &Victim;
 	if (bBonus)
+	{
+		BurstAt(Victim.GetActorLocation());
 		ClearMark();
+	}
 	const bool bEligible = Type.MatchesTag(Unit_Hero) || Type.MatchesTag(Unit_Minion) || Type.MatchesTag(Unit_Neutral);
 	const bool bPassive = bEligible && Mine(Killer) && IMobaTeamAgentInterface::AreHostile(this, &Victim);
 	if (bBonus || bPassive)
@@ -270,11 +273,16 @@ void AMobaMilady::Detonate()
 	if (!IMobaCombatUnitInterface::CanAttack(this, Enemy))
 		return;
 	FVector Where = Enemy->GetActorLocation();
+	BurstAt(Where);
+	if (DamageEnemy(Enemy, Amount) && (!IsValid(Enemy) || CastChecked<IMobaCombatUnitInterface>(Enemy)->IsUnitDead()))
+		Deploy(Where, 3);
+}
+
+void AMobaMilady::BurstAt(FVector Where)
+{
 	auto* ASC = GetAbilitySystemComponent();
 	FGameplayCueParameters Params(ASC->MakeEffectContext());
 	Params.Location = Where;
-	Params.RawMagnitude = 240;
+	Params.RawMagnitude = 415;
 	ASC->ExecuteGameplayCue(GameplayCue_Milady_UltDetonate, Params);
-	if (DamageEnemy(Enemy, Amount) && (!IsValid(Enemy) || CastChecked<IMobaCombatUnitInterface>(Enemy)->IsUnitDead()))
-		Deploy(Where, 3);
 }

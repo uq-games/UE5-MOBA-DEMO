@@ -170,7 +170,7 @@ void AMobaTurretActor::Scan()
 	    !UMobaVisionSubsystem::CanSee(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
 		SetTarget(FindTarget(*this, AttackRange, true));
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!CurrentTarget || Now < NextShot)
+	if (!CurrentTarget || Now < NextShot || ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))
 		return;
 	const FVector Origin = GetActorTransform().TransformPosition(MuzzleOffset);
 	AMobaProjectileBase::Launch(*this, ProjectileClass, Origin,

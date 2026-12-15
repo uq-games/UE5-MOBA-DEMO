@@ -33,6 +33,7 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	void Reward(AActor& Victim, AActor* Killer, FGameplayTag Type);
 	void Track(AActor& Victim, AActor* Attacker, float Amount);
 	void Detonate();
+	void BurstAt(FVector Where);
 	void ClearMark();
 	void MatchChanged();
 	void Cleanup();

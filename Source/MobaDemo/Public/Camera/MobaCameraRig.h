@@ -16,7 +16,8 @@ class MOBADEMO_API AMobaCameraRig : public AActor
   public:
 	AMobaCameraRig();
 
-	void ImpactKick();
+	void ImpactKick(bool bHeavy = true);
+	float KickSize = 0, KickDuration = .14f;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	double KickStart = -1;
 	void ApplyTeamView(bool bRedTeam);

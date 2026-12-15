@@ -1,5 +1,7 @@
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "AbilitySystem/MobaAttributeSet.h"
+#include "Vision/MobaVision.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 float AMobaLiuErCharacter::GetEnergyRangeScale() const
 {
@@ -14,4 +16,25 @@ void AMobaLiuErCharacter::AddEnergy(float Delta)
 void AMobaLiuErCharacter::ConsumeEnergy(float Amount)
 {
 	AddEnergy(-FMath::Max(0.f, Amount));
+}
+
+AActor* AMobaLiuErCharacter::LeapTarget() const
+{
+	AActor* Best = nullptr;
+	double BestScore = TNumericLimits<double>::Max();
+	for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
+	{
+		auto* Candidate = Weak.IsValid() ? Weak->GetOwner() : nullptr;
+		if (!IMobaCombatUnitInterface::CanAttack(this, Candidate) || !UMobaVisionSubsystem::CanSee(this, Candidate) ||
+		    (!HasAuthority() && !UMobaStatusTimeline::Visible(Candidate)))
+			continue;
+		const double Dist = FVector::Dist2D(GetActorLocation(), Candidate->GetActorLocation());
+		const double Score = Dist + (Candidate->IsA<AMobaHeroCharacter>() ? 0 : LeapReach);
+		if (Dist <= LeapReach && Score < BestScore)
+		{
+			BestScore = Score;
+			Best = Candidate;
+		}
+	}
+	return Best;
 }

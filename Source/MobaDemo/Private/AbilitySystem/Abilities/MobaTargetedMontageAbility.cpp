@@ -103,6 +103,8 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
                                              const FGameplayAbilityActivationInfo ActivationInfo,
                                              bool bReplicateEndAbility, bool bWasCancelled)
 {
+	if (auto* Hero = ActorInfo ? Cast<AMobaHeroCharacter>(ActorInfo->AvatarActor.Get()) : nullptr)
+		if (bHitResolved && Hero->HasAuthority()) Hero->SetRecoveryClip(nullptr);
 	ClearAimWait(Handle, ActivationInfo);
 	if (UWorld* World = GetWorld())
 	{
@@ -277,6 +279,8 @@ void UMobaTargetedMontageAbility::ResolveHitOnce()
 	{
 		bHitResolved = true;
 		ResolveHit(Source);
+		if (auto* Hero = Cast<AMobaHeroCharacter>(Source); Hero && IsActive() && !Hero->IsDead())
+			Hero->SetRecoveryClip(ASC->GetCurrentMontage());
 	}
 }
 

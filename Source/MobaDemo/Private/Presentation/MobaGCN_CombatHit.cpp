@@ -1,5 +1,8 @@
 #include "Presentation/MobaGCN_CombatHit.h"
 #include "Kismet/GameplayStatics.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Presentation/MobaGCN_Sigil.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Sound/SoundBase.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "CascadeFunctionLibrary.h"
@@ -26,8 +29,19 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		if (Bar && !Bar->IsVisible())
 			return false;
 	}
+	if(!UMobaStatusTimeline::Visible(Target)) return false;
+	if(auto* Unit=Cast<AMobaCharacterBase>(Target))
+		Unit->FlashHit(FlashMaterial);
+	TArray<AActor*> Attached;
+	Target->GetAttachedActors(Attached);
+	for(auto* Layer : Attached)
+		if(auto* Cue=Cast<AMobaGCN_Sigil>(Layer); Cue && Cue->ActiveStyle==MobaTags::GameplayCue_Milady_UltMark)
+			Cue->AddCharge();
 	const auto* Ability = Cast<UMobaGameplayAbility>(Parameters.EffectContext.GetAbility());
 	const bool Critical = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Crit);
+	if (Critical)
+		if(auto* Hero=Cast<AMobaHeroCharacter>(Parameters.GetEffectCauser()))
+			Hero->PlayLocalHitStop(.045f);
 	const bool Magic = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Magic);
 	auto* Sound = Ability ? (Critical ? Ability->CritSound : Ability->ImpactSound).LoadSynchronous() : nullptr;
 	if (!Sound)

@@ -56,9 +56,9 @@ void AMobaActionFX::Beam(AActor* Source, FVector Point, FLinearColor Color)
 			UMobaCuePalette::Emit(*FX, Style->BurstParticle, Point - FX->GetActorLocation(), .28f);
 	}
 }
-void AMobaActionFX::Blade(AActor* Source)
+void AMobaActionFX::Blade(AActor* Source, bool bGold)
 {
-	auto* FX = Begin(Source, Source->GetActorLocation(), FLinearColor(.06f, 2.4f, 4), .42f);
+	auto* FX = Begin(Source, Source->GetActorLocation(), bGold ? FLinearColor(5.f,1.25f,.08f) : FLinearColor(.06f, 2.4f, 4), .42f);
 	if (!FX)
 		return;
 	FX->bOrbit = true;
@@ -73,34 +73,6 @@ void AMobaActionFX::Blade(AActor* Source)
 	auto* Style = UMobaCuePalette::ForWorld(FX->GetWorld())->Styles.Find(MobaTags::GameplayCue_Hainuo_Sweep);
 	if (Style)
 		UMobaCuePalette::Emit(*FX, Style->BurstParticle, FVector::ZeroVector, .38f);
-}
-void AMobaActionFX::Clone(AActor* Source, FVector Point, int32 Index)
-{
-	auto* Hero = Cast<ACharacter>(Source);
-	auto* Palette = Hero ? UMobaCuePalette::ForWorld(Source->GetWorld()) : nullptr;
-	if (!Palette || !Palette->CloneSwings.IsValidIndex(Index))
-		return;
-	auto* Clip = Palette->CloneSwings[Index].Get();
-	const FRotator Facing(0, 90.f * Index + 45, 0);
-	auto* FX = Begin(Source, Point - Facing.Vector() * 155, FLinearColor(1.55f, .64f, .105f), .26f);
-	if (!FX || !Clip)
-		return;
-	auto* Mesh = NewObject<USkeletalMeshComponent>(FX);
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCanEverAffectNavigation(false);
-	Mesh->SetCastShadow(false);
-	Mesh->SetSkeletalMeshAsset(Hero->GetMesh()->GetSkeletalMeshAsset());
-	Mesh->SetupAttachment(FX->GetRootComponent());
-	Mesh->SetRelativeLocationAndRotation(Hero->GetMesh()->GetRelativeLocation(),
-	                                     Facing + Hero->GetMesh()->GetRelativeRotation());
-	Mesh->SetRelativeScale3D(Hero->GetMesh()->GetRelativeScale3D());
-	for (int i = 0; i < Mesh->GetNumMaterials(); ++i)
-		Mesh->SetMaterial(i, FX->Glow);
-	Mesh->RegisterComponent();
-	Mesh->PlayAnimation(Clip, false);
-	Mesh->SetPlayRate(Clip->GetPlayLength() / .26f);
-	if (auto* Style = Palette->Styles.Find(MobaTags::GameplayCue_LiuEr_UltClones))
-		UMobaCuePalette::Emit(*FX, Style->LoopParticle, FVector(0, 0, -55), .55f);
 }
 void AMobaActionFX::Tick(float Delta)
 {

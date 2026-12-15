@@ -15,6 +15,7 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Impact")
 	TSubclassOf<AMobaSkillImpact> ImpactActorClass;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaGoldenStaffActor> StaffClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Impact")
 	float GroundTraceHalfHeight = 240.0f;

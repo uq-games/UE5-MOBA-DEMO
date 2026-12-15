@@ -40,7 +40,21 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	void UpdateAnchor(AActor* Target, const class UMobaCuePalette* Palette, bool bVisible);
 	UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> AnchorCore;
 	UPROPERTY(Transient) TObjectPtr<class UDecalComponent> AnchorGuide;
-	TWeakObjectPtr<USkeletalMeshComponent> HiddenBody;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class USkeletalMesh> BeaconMesh;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> BeaconGlow;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> PulseMaterial;
+	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Beacon;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> BeaconMID;
+	UPROPERTY(Transient) int32 ChargeHits = 0;
+	float BeaconPhase = 0.f;
+	double LastVisualTime = 0;
+	TWeakObjectPtr<USkeletalMeshComponent> ScaledBody;
+	FVector InitialScale = FVector::OneVector;
+	void AddCharge()
+	{
+		if (ActiveStyle.IsValid())
+			++ChargeHits;
+	}
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
 	double RingStart = 0;

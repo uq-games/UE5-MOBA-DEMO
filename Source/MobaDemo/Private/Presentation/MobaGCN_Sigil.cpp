@@ -1,5 +1,8 @@
 #include "Presentation/MobaGCN_Sigil.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
+#include "Hero/LiuEr/MobaLiuErCharacter.h"
+#include "Hero/Milady/MobaMiladyDroneActor.h"
+#include "Engine/SkeletalMesh.h"
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Structure/MobaTurretActor.h"
@@ -60,12 +63,6 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
 		}
 	AttachToActor(Target, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-	if (Params.MatchedTagName == GameplayCue_LiuEr_UltClones)
-		if (auto* Unit = Cast<ACharacter>(Target))
-		{
-			HiddenBody = Unit->GetMesh();
-			HiddenBody->SetVisibility(false, true);
-		}
 	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
 	const auto* Style = Palette ? Palette->Styles.Find(Params.MatchedTagName) : nullptr;
 	StopLayers();
@@ -118,6 +115,33 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			AddLayer(Layer);
 		GetWorldTimerManager().SetTimer(VisualTimer, this, &AMobaGCN_Sigil::UpdateVisuals, .033f, true);
 		OuterRing->SetVisibility(false);
+		if (PulseMaterial)
+		{
+			OuterRing->SetDecalMaterial(PulseMaterial);
+			OuterRing->SetRelativeLocation(FVector::ZeroVector);
+			OuterRing->SetRelativeScale3D(FVector::OneVector);
+		}
+		if (ActiveStyle == GameplayCue_Milady_UltMark && BeaconMesh && BeaconGlow)
+		{
+			Beacon = NewObject<USkeletalMeshComponent>(this);
+			Beacon->SetupAttachment(RootComponent);
+			Beacon->SetCanEverAffectNavigation(false);
+			Beacon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Beacon->SetSkeletalMeshAsset(BeaconMesh);
+			Beacon->RegisterComponent();
+			BeaconMID = UMaterialInstanceDynamic::Create(BeaconGlow, this);
+			for (int32 I = 0; I < Beacon->GetNumMaterials(); ++I)
+				Beacon->SetMaterial(I, BeaconMID);
+			ChargeHits = 0;
+			BeaconPhase = 0;
+			LastVisualTime = RingStart;
+		}
+		if (ActiveStyle == GameplayCue_Milady_Frenzy && Pawn)
+		{
+			ScaledBody = Pawn->GetMesh();
+			InitialScale = ScaledBody->GetRelativeScale3D();
+			ScaledBody->SetRelativeScale3D(InitialScale * 1.14);
+		}
 		Inner->DecalSize = FVector(240, Radius / .96f, Radius / .96f);
 		Inner->SetDecalMaterial(Style->Ground);
 		if (auto* Material = Inner->CreateDynamicMaterialInstance())
@@ -150,6 +174,13 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 void AMobaGCN_Sigil::StopLayers()
 {
 	GetWorldTimerManager().ClearTimer(VisualTimer);
+	if (IsValid(Beacon))
+		Beacon->DestroyComponent();
+	Beacon = nullptr;
+	BeaconMID = nullptr;
+	if (ScaledBody.IsValid())
+		ScaledBody->SetRelativeScale3D(InitialScale);
+	ScaledBody.Reset();
 	for (auto& FX : Particles)
 		if (IsValid(FX))
 		{
@@ -212,8 +243,8 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 		AnchorGuide->SetDecalMaterial(Palette->GuideMaterial);
 		AnchorGuide->RegisterComponent();
 		GuideRoot = Root;
-		GuideTransformHandle = Root->TransformUpdated.AddWeakLambda(
-		    this, [this](USceneComponent*, EUpdateTransformFlags, ETeleportType) {
+		GuideTransformHandle =
+		    Root->TransformUpdated.AddWeakLambda(this, [this](USceneComponent*, EUpdateTransformFlags, ETeleportType) {
 			    if (IsValid(AnchorGuide) && AnchorGuide->IsVisible())
 				    AlignAnchorGuide();
 		    });
@@ -270,6 +301,51 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		if (IsValid(FX))
 			FX->SetVisibility(bVisible);
 	const float Age = GetWorld()->GetTimeSeconds() - RingStart;
+	if (const auto* Drone = Cast<AMobaMiladyDroneActor>(Target))
+	{
+		const float Fade = Drone->FadeAlpha;
+		Inner->SetRelativeScale3D(FVector(1, Fade, Fade));
+		for (auto& FX : Particles)
+			if (IsValid(FX))
+				FX->SetWorldScale3D(FVector(Style->ParticleScale * Fade));
+	}
+	if (ActiveStyle == GameplayCue_Hainuo_Domain && PulseMaterial)
+	{
+		const float Size = 680.f * FMath::SmoothStep(0.f, .42f, Age);
+		OuterRing->DecalSize = FVector(240, Size / .96f, Size / .96f);
+		OuterRing->MarkRenderStateDirty();
+		OuterRing->SetVisibility(bVisible && Age < .48f);
+	}
+	if (ActiveStyle == GameplayCue_LiuEr_Enhanced && PulseMaterial)
+	{
+		auto* Caster = Cast<AMobaLiuErCharacter>(Target);
+		auto* Lock = Caster && Caster->IsLocallyControlled() ? Caster->LeapTarget() : nullptr;
+		OuterRing->SetVisibility(bVisible && Lock);
+		if (Lock)
+		{
+			OuterRing->SetWorldLocation(Lock->GetActorLocation());
+			OuterRing->DecalSize = FVector(250, 77, 77);
+			OuterRing->MarkRenderStateDirty();
+		}
+	}
+	if (Beacon && BeaconMID)
+	{
+		const float Heat = FMath::Min(12, ChargeHits) * .13f;
+		const double Now = GetWorld()->GetTimeSeconds();
+		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
+		LastVisualTime = Now;
+		const float Pulse = .5f + .5f * FMath::Sin(BeaconPhase * 2);
+		const float Z = Target->IsA<ACharacter>() ? 293.f : 410.f;
+		Beacon->SetVisibility(bVisible);
+		Beacon->SetRelativeLocationAndRotation(
+		    FVector(50 * FMath::Cos(BeaconPhase), 50 * FMath::Sin(BeaconPhase), Z + 12 * Pulse),
+		    FRotator(-12, FMath::RadiansToDegrees(BeaconPhase), 13));
+		Beacon->SetRelativeScale3D(FVector(1.1f + Heat * .24f));
+		BeaconMID->SetScalarParameterValue(TEXT("Heat"), Heat + Pulse * .3f);
+		OuterRing->SetVisibility(bVisible && PulseMaterial);
+		OuterRing->DecalSize = FVector(320, 120 + 75 * Pulse, 120 + 75 * Pulse);
+		OuterRing->MarkRenderStateDirty();
+	}
 	if (ActiveStyle == GameplayCue_Milady_Activating && Lifted.IsValid())
 	{
 		float Fall = FMath::Min(Age / .2f, 1.f);
@@ -297,19 +373,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		return;
 	NextPulse = Age + Style->RepeatInterval;
 	++PulseIndex;
-	if (ActiveStyle == GameplayCue_LiuEr_UltClones)
-	{
-		if (PulseIndex > 3)
-			return;
-		for (int32 i = 0; i < Particles.Num(); ++i)
-			if (auto* FX = Particles[i].Get(); IsValid(FX))
-			{
-				const float Angle = 45.f + (PulseIndex - i) * 90.f;
-				FX->SetRelativeLocation(FRotator(0, Angle, 0).Vector() * 175 + FVector(0, 0, -65));
-				FX->ActivateSystem(true);
-			}
-	}
-	else if (IsValid(Particles[0]))
+	if (IsValid(Particles[0]))
 		Particles[0]->ActivateSystem(true);
 }
 
@@ -325,9 +389,6 @@ void AMobaGCN_Sigil::RestoreMesh()
 	if (Lifted.IsValid())
 		Lifted->SetRelativeLocation(OriginalLocation);
 	Lifted.Reset();
-	if (HiddenBody.IsValid())
-		HiddenBody->SetVisibility(true, true);
-	HiddenBody.Reset();
 }
 void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
 {

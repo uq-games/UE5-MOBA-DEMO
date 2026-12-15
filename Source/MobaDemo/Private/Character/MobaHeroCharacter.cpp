@@ -58,6 +58,7 @@ void AMobaHeroCharacter::OnRep_PlayerState()
 
 void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	RestoreAnimationRate();
 	GetWorldTimerManager().ClearTimer(StageExpiry);
 	StopKinetic();
 	DetachAbilitySystem();
@@ -158,6 +159,7 @@ void AMobaHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaHeroCharacter, StageClip);
+	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, RecoveryClip, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, ComboIndex, COND_OwnerOnly);
 }
 
@@ -287,4 +289,31 @@ void AMobaHeroCharacter::CastFeedback(UGameplayAbility* Ability)
 		if (PC && PC->GetPawn() != this && UMobaVisionSubsystem::CanSee(PC->GetPawn(), this))
 			PC->Client_PlayFeedback(Skill->ActivationSound.ToSoftObjectPath());
 	}
+}
+
+void AMobaHeroCharacter::PlayLocalHitStop(float Duration, float SlowRate)
+{
+	if (GetNetMode()==NM_DedicatedServer || !GetMesh() || IsDead()) return;
+	if (!HitStopTimer.IsValid()) SavedAnimRate=GetMesh()->GlobalAnimRateScale;
+	GetMesh()->GlobalAnimRateScale=SavedAnimRate*SlowRate;
+	GetWorldTimerManager().SetTimer(HitStopTimer,this,&AMobaHeroCharacter::RestoreAnimationRate,Duration,false);
+}
+void AMobaHeroCharacter::RestoreAnimationRate()
+{
+	if (!HitStopTimer.IsValid()) return;
+	GetWorldTimerManager().ClearTimer(HitStopTimer);
+	if (GetMesh()) GetMesh()->GlobalAnimRateScale=SavedAnimRate;
+}
+void AMobaHeroCharacter::SetRecoveryClip(UAnimMontage* Clip)
+{
+	if (!HasAuthority() || RecoveryClip==Clip) return;
+	RecoveryClip=Clip;
+	ForceNetUpdate();
+}
+void AMobaHeroCharacter::CancelRecovery()
+{
+	if (!RecoveryClip || IsDead() || IsHardMovementBlocked()) return;
+	if (auto* Anim=GetMesh()->GetAnimInstance(); Anim && Anim->Montage_IsPlaying(RecoveryClip))
+		Anim->Montage_Stop(.14f, RecoveryClip);
+	if (HasAuthority()) SetRecoveryClip(nullptr);
 }

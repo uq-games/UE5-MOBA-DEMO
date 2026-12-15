@@ -10,16 +10,20 @@
 #include "TimerManager.h"
 #include "Presentation/MobaActionFX.h"
 #include "Net/UnrealNetwork.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 void AMobaMiladyDroneActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaMiladyDroneActor, Scan);
+	DOREPLIFETIME_CONDITION(AMobaMiladyDroneActor, FlightEnd, COND_InitialOnly);
 }
 void AMobaMiladyDroneActor::OnRep_Scan()
 {
+	if (FadeAlpha < .05f)
+		return;
 	LastShotTime = GetWorld()->GetTimeSeconds();
-	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5));
+	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5) * FadeAlpha);
 }
 
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -49,6 +53,10 @@ void AMobaMiladyDroneActor::BeginPlay()
 {
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
+	if (GetNetMode() != NM_DedicatedServer && FlightMaterial)
+		for (int32 I = 0; I < Model->GetNumMaterials(); ++I)
+			if (auto* MID = Model->CreateDynamicMaterialInstance(I, FlightMaterial))
+				FadeMaterials.Add(MID);
 	Model->SetWorldScale3D(FVector(1.45));
 	RestRotation = Model->GetRelativeRotation();
 	UMobaCuePalette::DisplayActorCue(ASC, FlightEffect.GetDefaultObject(), true);
@@ -61,7 +69,9 @@ void AMobaMiladyDroneActor::Launch(float Range, bool bChild, float Power)
 	FlightRight = FVector::CrossProduct(FVector::UpVector, FlightForward).GetSafeNormal2D();
 	Remaining = Range;
 	bFragment = bChild;
-	Speed = bChild ? 830 : 650;
+	Speed = 650;
+	FragmentRange = Range;
+	FlightEnd = GetActorLocation() + FlightForward * Range;
 	Damage = Power;
 	GetWorldTimerManager().SetTimer(PulseTimer, this, &AMobaMiladyDroneActor::Pulse, .25f, true, bChild ? .08f : .2f);
 	SetLifeSpan(Range / Speed + .1f);
@@ -72,6 +82,10 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 	if (GetNetMode() != NM_DedicatedServer)
 	{
 		const double Now = GetWorld()->GetTimeSeconds();
+		const float Left = FVector::Dist2D(GetActorLocation(), FlightEnd);
+		FadeAlpha = FMath::SmoothStep(0.f, 170.f, Left);
+		for (auto& MID : FadeMaterials)
+			MID->SetScalarParameterValue(TEXT("FadeAlpha"), FadeAlpha);
 		const double Shot = FMath::Clamp((Now - LastShotTime) / .18, 0., 1.);
 		Model->SetRelativeLocationAndRotation(FVector(0, 0, 6 * FMath::Sin(Now * 11)),
 		                                      RestRotation + FRotator(-8 * FMath::Sin(PI * Shot), 0, 0));
@@ -87,18 +101,27 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 	}
 	const float Step = FMath::Min(Remaining, Speed * Delta);
 	FVector MoveDelta = FlightForward * Step;
-	if (bFragment && LateralSign != 0.f && LateralOffset < LateralTarget)
+	if (bFragment)
 	{
-		const float SideStep = FMath::Min(LateralTarget - LateralOffset, LateralSpeed * Delta);
-		LateralOffset += SideStep;
-		MoveDelta += FlightRight * (LateralSign * SideStep);
+		const float Left = Remaining - Step;
+		const float Travelled = FragmentRange - Left;
+		const float Width =
+		    95.f * FMath::SmoothStep(0.f, FMath::Min(117.f, FragmentRange * .45f), Travelled) *
+		    FMath::SmoothStep(FMath::Min(145.f, FragmentRange * .1f), FMath::Min(333.f, FragmentRange * .55f), Left);
+		MoveDelta += FlightRight * (LateralSign * (Width - LateralOffset));
+		LateralOffset = Width;
 	}
 	SetActorLocation(GetActorLocation() + MoveDelta);
 	if (!MoveDelta.IsNearlyZero())
 		SetActorRotation(MoveDelta.GetSafeNormal2D().Rotation());
 	Remaining -= Step;
 	if (Remaining <= 0.f)
-		Destroy();
+	{
+		GetWorldTimerManager().ClearTimer(PulseTimer);
+		ForceNetUpdate();
+		SetActorTickEnabled(false);
+		SetLifeSpan(.065f);
+	}
 }
 void AMobaMiladyDroneActor::Pulse()
 {
@@ -201,8 +224,7 @@ void AMobaMiladyDroneActor::Split()
 		Part->FlightRight = BaseRight;
 		Part->LateralSign = Sign;
 		Part->LateralOffset = 0.f;
-		Part->LateralTarget = 92.f;
-		Part->LateralSpeed = 520.f;
+		Part->FlightEnd = FlightEnd;
 		Part->Contacts = SharedContacts;
 	}
 	Destroy();

@@ -69,14 +69,16 @@ void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
 	CameraBoom->SetRelativeRotation(Rotation);
 }
 
-void AMobaCameraRig::ImpactKick()
+void AMobaCameraRig::ImpactKick(bool bHeavy)
 {
+	KickSize = bHeavy ? 10.f : 4.f;
+	KickDuration = bHeavy ? .2f : .14f;
 	KickStart = GetWorld()->GetTimeSeconds();
 }
 void AMobaCameraRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
 	Super::CalcCamera(DeltaTime, OutResult);
-	float A = (GetWorld()->GetTimeSeconds() - KickStart) / .14f;
+	float A = (GetWorld()->GetTimeSeconds() - KickStart) / KickDuration;
 	if (A >= 0 && A < 1)
-		OutResult.Location.Z += 7.5f * (1 - A) * FMath::Sin(4 * PI * A);
+		OutResult.Location.Z += KickSize * (1 - A) * FMath::Sin(4 * PI * A);
 }

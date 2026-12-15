@@ -66,6 +66,11 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	{
 		HandleDeath(Killer);
 	}
+	void FlashHit(class UMaterialInterface* Material);
+	void ClearFlash();
+	FTimerHandle FlashTimer;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> Flash;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInterface> PreviousOverlay;
 	virtual float GetCombatRadius() const override;
 	virtual FGameplayTag GetUnitTypeTag() const override
 	{

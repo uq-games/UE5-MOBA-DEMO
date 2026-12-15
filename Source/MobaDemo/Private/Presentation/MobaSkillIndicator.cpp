@@ -120,8 +120,8 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 	Draw(OuterRangeDecal, OuterRangeMaterial, State.HeroLocation, Range, Range);
 	if (P.Shape == EShape::Line)
 	{
-		const float Side = P.Width * .68f + (P.SecondaryAngleDeg > 0 ? P.CastRange * .16f : 0.f);
-		Draw(AimShapeDecal, LineArrowMaterial, State.AimCenter, Range*.5f, Side, State.AimDirection.Rotation().Yaw);
+		const float Side = P.bRectangle ? P.Width * .5f : P.Width * .68f + (P.SecondaryAngleDeg > 0 ? P.CastRange * .16f : 0.f);
+		Draw(AimShapeDecal, P.bRectangle ? RectangleMaterial.Get() : LineArrowMaterial.Get(), State.AimCenter, Range*.5f, Side, State.AimDirection.Rotation().Yaw);
 	}
 	else
 		Draw(AimShapeDecal, bSelf ? SelfAoEMaterial.Get() : (bPoint ? TargetAoEMaterial.Get() : nullptr),

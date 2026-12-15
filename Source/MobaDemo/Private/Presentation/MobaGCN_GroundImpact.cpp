@@ -8,6 +8,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Presentation/MobaSkillImpact.h"
 #include "Presentation/MobaActionFX.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Hero/LiuEr/MobaGoldenStaffActor.h"
 #include "MobaGameplayTags.h"
 #include "Camera/MobaCameraRig.h"
 
@@ -23,8 +25,6 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	const FVector Center = Parameters.Location;
 	UE_LOG(LogTemp, Verbose, TEXT("Ground cue %s on %s at %s"), *Parameters.MatchedTagName.ToString(),
 	       *World->GetName(), *Center.ToString());
-	if (Parameters.MatchedTagName == MobaTags::GameplayCue_LiuEr_Slam && Parameters.NormalizedMagnitude > 0)
-		AMobaActionFX::Clone(Target, Center, FMath::RoundToInt(Parameters.NormalizedMagnitude * 4) - 1);
 	if (Parameters.MatchedTagName == MobaTags::GameplayCue_Hainuo_Sweep && Parameters.RawMagnitude > 280)
 		AMobaActionFX::Blade(Target);
 	const FVector Up(0.0, 0.0, GroundTraceHalfHeight);
@@ -52,17 +52,27 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 			return false;
 	}
 	const auto Tag = Parameters.MatchedTagName;
-	const bool Heavy = (Tag == MobaTags::GameplayCue_LiuEr_Slam && Parameters.NormalizedMagnitude == 0) ||
-	                   (Tag == MobaTags::GameplayCue_LiuEr_Rush && Parameters.NormalizedMagnitude >= 1) ||
-	                   Tag == MobaTags::GameplayCue_Hainuo_TurretRewind ||
-	                   Tag == MobaTags::GameplayCue_Milady_UltDetonate;
-	if (Heavy && LocalViewer && LocalViewer->IsLocalController())
-		if (auto* Rig = Cast<AMobaCameraRig>(LocalViewer->GetViewTarget());
-		    Rig && FVector::Dist2D(Center, Rig->GetActorLocation()) < 1050)
-			Rig->ImpactKick();
+	const bool Ultimate = Tag == MobaTags::GameplayCue_LiuEr_Slam && Parameters.RawMagnitude >= 420;
+	const bool Heavy = Ultimate || Tag == MobaTags::GameplayCue_LiuEr_Finisher ||
+	                   Tag == MobaTags::GameplayCue_Hainuo_TurretRewind || Tag == MobaTags::GameplayCue_Milady_UltDetonate;
+	const bool Light = Tag == MobaTags::GameplayCue_Hainuo_Sweep || Tag == MobaTags::GameplayCue_LiuEr_Cleave ||
+	                   Tag == MobaTags::GameplayCue_LiuEr_Slam;
+	if (Heavy || Light)
+	{
+		if (auto* Hero = Cast<AMobaHeroCharacter>(Target))
+			Hero->PlayLocalHitStop(Heavy ? .055f : .045f);
+		if (LocalViewer && LocalViewer->IsLocalController())
+			if (auto* Rig = Cast<AMobaCameraRig>(LocalViewer->GetViewTarget());
+			    Rig && FVector::Dist2D(Center,Rig->GetActorLocation())<1050)
+				Rig->ImpactKick(Heavy);
+	}
 	FActorSpawnParameters Spawn;
 	Spawn.ObjectFlags |= RF_Transient;
 	Spawn.Owner = Target;
+	if (Ultimate && StaffClass)
+		World->SpawnActor<AMobaGoldenStaffActor>(StaffClass, Ground.ImpactPoint, FRotator::ZeroRotator, Spawn);
+	if (Tag == MobaTags::GameplayCue_LiuEr_Finisher)
+		AMobaActionFX::Blade(Target, true);
 	if (AMobaSkillImpact* Impact =
 	        World->SpawnActor<AMobaSkillImpact>(ImpactActorClass, Ground.ImpactPoint + FVector(0.0, 0.0, GroundZOffset),
 	                                            FRotator(0, Parameters.Normal.Rotation().Yaw, 0), Spawn))

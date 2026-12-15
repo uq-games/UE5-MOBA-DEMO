@@ -100,6 +100,15 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 		{
 			if (IMobaCombatUnitInterface::CanAttack(GetOwner(), Hit.GetActor()))
 			{
+				if (bPiercing)
+				{
+					if (!PiercedActors.Contains(Hit.GetActor()))
+					{
+						PiercedActors.Add(Hit.GetActor());
+						Impact(*Hit.GetActor());
+					}
+					continue;
+				}
 				SetActorLocation(Hit.Location);
 				Impact(*Hit.GetActor());
 				return;
@@ -129,10 +138,13 @@ void AMobaProjectileBase::Impact(AActor& Target)
 			if (IsSignal() ||
 			    SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC).WasSuccessfullyApplied())
 				OnServerHit(Target, Final);
-			if (ImpactCueTag.IsValid())
+			if (ImpactCueTag.IsValid() && ImpactCueTag != MobaTags::GameplayCue_Combat_Hit)
 				TargetASC->ExecuteGameplayCue(ImpactCueTag, FGameplayCueParameters(Context));
 		}
 	}
+	// The damage execution emits one Combat.Hit cue per victim.
+	if (bPiercing && Mode == EMobaProjectileMode::LinearDirection)
+		return;
 	bImpacted = true;
 	OnRep_Impact();
 	ForceNetUpdate();

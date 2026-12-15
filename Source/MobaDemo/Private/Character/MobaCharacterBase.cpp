@@ -1,4 +1,5 @@
 #include "Character/MobaCharacterBase.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -103,6 +104,7 @@ void AMobaCharacterBase::BeginPlay()
 void AMobaCharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	UnbindCombatStateCallbacks();
+	ClearFlash();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -438,4 +440,22 @@ bool AMobaCharacterBase::IsTargetableForCombat() const
 	return AbilitySystemComponent.IsValid() && AbilitySystemComponent->GetAvatarActor() == this && !IsDead() &&
 	       !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Combat_Untargetable) &&
 	       !AbilitySystemComponent->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
+}
+
+void AMobaCharacterBase::FlashHit(UMaterialInterface* Material)
+{
+	if (!Material || GetNetMode()==NM_DedicatedServer || !GetMesh()) return;
+	if (!Flash) Flash = UMaterialInstanceDynamic::Create(Material,this);
+	if (GetMesh()->GetOverlayMaterial()!=Flash)
+		PreviousOverlay = GetMesh()->GetOverlayMaterial();
+	Flash->SetScalarParameterValue(TEXT("Birth"),GetWorld()->GetTimeSeconds());
+	GetMesh()->SetOverlayMaterial(Flash);
+	GetWorldTimerManager().SetTimer(FlashTimer,this,&AMobaCharacterBase::ClearFlash,.08f,false);
+}
+void AMobaCharacterBase::ClearFlash()
+{
+	GetWorldTimerManager().ClearTimer(FlashTimer);
+	if (Flash && GetMesh() && GetMesh()->GetOverlayMaterial()==Flash)
+		GetMesh()->SetOverlayMaterial(PreviousOverlay);
+	PreviousOverlay=nullptr;
 }

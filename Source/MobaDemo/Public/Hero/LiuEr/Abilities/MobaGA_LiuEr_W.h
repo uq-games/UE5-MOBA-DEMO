@@ -10,7 +10,20 @@ class MOBADEMO_API UMobaGA_LiuEr_W : public UMobaGA_LiuErBase
 	virtual bool UsesCursorData() const override { return true; }
 	void ReleaseW(FVector Point);
 	virtual bool BeginSequence(AActor* Source) override;
-	virtual void Advance() override;
+	void Advance();
+	enum class EPhase : uint8
+	{
+		Idle,
+		Charging,
+		Travelling
+	};
+	EPhase Phase = EPhase::Idle;
+	FActiveGameplayEffectHandle PhaseEffect;
+	FTimerHandle SequenceTimer;
+	int32 Step = 0;
+	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
+	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
+
 	virtual float ChargeDuration() const override { return 1.5f; }
 	virtual bool TryHandleActiveInputRelease(const FGameplayTag& Input, const FVector& Point) override;
 	virtual bool TryHandleCursorRedirect(const FVector& Point) override;

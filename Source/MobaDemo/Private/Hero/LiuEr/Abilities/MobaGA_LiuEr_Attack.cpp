@@ -11,38 +11,42 @@
 
 using namespace MobaTags;
 
+float UMobaGA_LiuEr_Attack::GetCastRangeFor(const UAbilitySystemComponent& ASC) const
+{
+	return ASC.HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack) ? AMobaLiuErCharacter::LeapReach
+	                                                                  : Super::GetCastRangeFor(ASC);
+}
 UAnimMontage* UMobaGA_LiuEr_Attack::PrepareAttack(AActor* Source)
 {
-	auto* ASC = CastChecked<UMobaAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	auto* ASC = GetAbilitySystemComponentFromActorInfo();
 	bEnhanced = ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
-
-	if (bEnhanced && HasAuthority(&CurrentActivationInfo))
+	if (bEnhanced && Source->HasAuthority())
 		Consume(*ASC, State_Buff_LiuErEnhancedAttack);
 	return bEnhanced && HeavyMontage ? HeavyMontage.Get() : NextAttack(Source);
 }
 bool UMobaGA_LiuEr_Attack::BeginSequence(AActor* Source)
 {
-	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
-	auto* ASC = CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	Step = 0;
-	if (bEnhanced)
-	{
-		ComboTarget = PickTarget(Hero, GetCastRangeFor(*ASC));
-		if (!ComboTarget.IsValid())
-		{
-			Complete();
-			return true;
-		}
-		bComboCrit = ASC->RollCrit();
-		bAwarded = false;
-		Phase = EPhase::Combo;
-	}
-	else
+	if (!bEnhanced)
 		return false;
-	PhaseEffect = Status(Hero, SequenceEffect);
-	const bool Charging = Phase == EPhase::Charging;
-	Hero->GetWorldTimerManager().SetTimer(SequenceTimer, this, &UMobaGA_LiuEr_Attack::Advance,
-	                                      Charging ? .05f : (bEnhanced ? .11f : .15f), true, Charging ? .05f : .01f);
+	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
+	TWeakObjectPtr<AActor> Lock = Hero->LeapTarget();
+	const FVector Start = Hero->GetActorLocation();
+	FVector Goal = Start;
+	if (auto* Target = Lock.Get())
+	{
+		const FVector Dir = (Target->GetActorLocation() - Start).GetSafeNormal2D();
+		Hero->SetActorRotation(Dir.Rotation());
+		Goal = SafeDash(*Hero, FMath::Max(0.f, IMobaCombatUnitInterface::EdgeDistance(*Hero, *Target) - 38.f), Dir);
+	}
+	Travel(*Hero, Goal, .255f, Lock.IsValid() ? 145.f : 0.f, [this, Hero, Lock]() {
+		const FVector Point = Hero->GetActorLocation() + Hero->GetActorForwardVector() * 96.f;
+		Impact(GameplayCue_LiuEr_Finisher, Point, 210);
+		auto* Victim = Lock.Get();
+		if (CanHit(Hero, Victim) && UMobaVisionSubsystem::CanSee(Hero, Victim) &&
+		    IMobaCombatUnitInterface::EdgeDistance(*Hero, *Victim) <= 185 &&
+		    ApplyBasicAttackDamage(Victim, 2.25f * CalculateSkillDamage(), true))
+			Hero->AddEnergy(2);
+	});
 	return true;
 }
 void UMobaGA_LiuEr_Attack::ResolveHit_Implementation(AActor* Source)
@@ -55,54 +59,4 @@ void UMobaGA_LiuEr_Attack::ResolveHit_Implementation(AActor* Source)
 				Impact(GameplayCue_LiuEr_Strike, Target->GetActorLocation(), 80);
 				Hero->AddEnergy(2);
 			}
-}
-void UMobaGA_LiuEr_Attack::Advance()
-{
-	auto* Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
-	if (!IsActive())
-		return;
-	if (!IsValid(Hero) || Hero->IsDead())
-	{
-		Complete(true);
-		return;
-	}
-	auto* ASC = Hero->GetAbilitySystemComponent();
-	++Step;
-	if (Phase == EPhase::Combo)
-	{
-		auto* Target = ComboTarget.Get();
-		if (!Target || !CanHit(Hero, Target) || !UMobaVisionSubsystem::CanSee(Hero, Target))
-		{
-			Complete(true);
-			return;
-		}
-		double Distance = IMobaCombatUnitInterface::EdgeDistance(*Hero, *Target);
-		if (Step == 4)
-		{
-			const FVector Dir = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
-			const FVector Before = Hero->GetActorLocation();
-			Hero->GetWorldTimerManager().ClearTimer(SequenceTimer);
-			const auto Goal = SafeDash(*Hero, FMath::Clamp<double>(Distance - 5., 0., 210.), Dir);
-			Impact(GameplayCue_LiuEr_Finisher, (Before + Target->GetActorLocation()) * .5,
-			       FVector::Dist2D(Before, Target->GetActorLocation()) * .5f + 55.f);
-			Travel(*Hero, Goal, .14f, 0, [this, Hero, ASC]() {
-				auto* Victim = ComboTarget.Get();
-				if (Victim && CanHit(Hero, Victim) && UMobaVisionSubsystem::CanSee(Hero, Victim) &&
-				    IMobaCombatUnitInterface::EdgeDistance(*Hero, *Victim) <= GetCastRangeFor(*ASC) &&
-				    ApplyBasicAttackDamage(Victim, 1.25f * CalculateSkillDamage()))
-					Hero->AddEnergy(2);
-			});
-		}
-		else if (Distance <= GetCastRangeFor(*ASC) &&
-		         ApplyBasicAttackDamageWithCrit(Target, CalculateSkillDamage() / 3.f, bComboCrit))
-		{
-			Impact(GameplayCue_LiuEr_Strike, Target->GetActorLocation(), 70);
-			if (!bAwarded)
-			{
-				Hero->AddEnergy(2);
-				bAwarded = true;
-			}
-		}
-		return;
-	}
 }

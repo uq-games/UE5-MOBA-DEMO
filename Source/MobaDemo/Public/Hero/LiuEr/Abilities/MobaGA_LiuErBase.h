@@ -13,8 +13,6 @@ class MOBADEMO_API UMobaGA_LiuErBase : public UMobaHeroSkill
 
   protected:
 	virtual UAnimMontage* PrepareAttack(AActor* Source) override;
-	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
-	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
 	UPROPERTY(EditDefaultsOnly)
 	TObjectPtr<UAnimMontage> HeavyMontage;
 	UPROPERTY(EditDefaultsOnly)
@@ -30,21 +28,6 @@ class MOBADEMO_API UMobaGA_LiuErBase : public UMobaHeroSkill
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> AirborneEffect;
 
-  protected:
-	enum class EPhase : uint8
-	{
-		Idle,
-		Combo,
-		Charging,
-		Travelling,
-		Strikes,
-		Channel
-	};
-	EPhase Phase = EPhase::Idle;
-	FActiveGameplayEffectHandle PhaseEffect;
-	FTimerHandle SequenceTimer;
-	int32 Step = 0;
-	void Slash(class AMobaLiuErCharacter& Hero, bool bVault);
-	void Complete(bool Cancelled = false);
-	virtual void Advance() {}
+	TArray<AActor*> ScanRectangle(const FVector& Origin, FVector Direction, float Length, float HalfWidth) const;
+	void Slash(class AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction);
 };

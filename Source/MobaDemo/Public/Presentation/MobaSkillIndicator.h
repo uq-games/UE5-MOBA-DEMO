@@ -53,6 +53,7 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> OuterRangeMaterial;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> LineArrowMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> RectangleMaterial;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> TargetAoEMaterial;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> SelfAoEMaterial;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> TetherMaterial;

@@ -25,11 +25,13 @@ void AMobaSignalDevice::OnServerHit(AActor& Target, float Damage)
 	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Match_Ended))
 		return;
 	Hero->Mark(&Target, FMath::RoundToInt(Damage), Frenzy);
-	if (!UMobaGameplayAbility::CanApplyCrowdControl(&Target))
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(&Target);
+	const bool Tower = Unit && Unit->GetUnitTypeTag() == Unit_Structure_Tower;
+	if (!Tower && !UMobaGameplayAbility::CanApplyCrowdControl(&Target))
 		return;
 	auto* To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Target);
 	for (const auto& Control : {StunEffect, Slow})
-		if (Control)
+		if (Control && (!Tower || Control == StunEffect))
 			To->ApplyGameplayEffectToSelf(Control.GetDefaultObject(), 1,
 			                              Hero->GetAbilitySystemComponent()->MakeEffectContext());
 }

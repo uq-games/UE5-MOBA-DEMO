@@ -43,17 +43,42 @@ UAnimMontage* UMobaGA_LiuErBase::PrepareAttack(AActor* Source)
 	}
 	return NextAttack(Source);
 }
-void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault)
+TArray<AActor*> UMobaGA_LiuErBase::ScanRectangle(const FVector& Origin, FVector Direction, float Length,
+                                                 float HalfWidth) const
 {
-	float Scale = Hero.GetEnergyRangeScale();
-	float Distance = bVault ? 0 : Preview.ForwardOffset * Scale;
-	float Radius = Preview.Radius * Scale;
-	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, GetAttackCenter(Hero, Distance), Radius);
+	TArray<AActor*> Result;
+	AActor* Source = GetAvatarActorFromActorInfo();
+	const FVector Forward = Direction.GetSafeNormal2D();
+	if (!IsActive() || !IsValid(Source) || !Source->HasAuthority() || Forward.IsNearlyZero())
+		return Result;
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+	// Broad phase uses the same registered combat units as vision. Z never changes the horizontal hit footprint.
+	for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
+	{
+		auto* Target = Weak.IsValid() ? Weak->GetOwner() : nullptr;
+		if (!CanHit(Source, Target))
+			continue;
+		const FVector Delta = Target->GetActorLocation() - Origin;
+		const double X = Delta.Dot(Forward);
+		const float Radius = CastChecked<IMobaCombatUnitInterface>(Target)->GetCombatRadius();
+		if (X >= 0 && X <= Length && FMath::Abs(Delta.Dot(Right)) <= HalfWidth + Radius)
+			Result.AddUnique(Target);
+	}
+	return Result;
+}
+
+void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction)
+{
+	FMobaAbilityPreviewInfo Box;
+	if (!PreviewFor(*Hero.GetAbilitySystemComponent(), Box))
+		return;
+	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, Origin + Direction * (Box.CastRange * .5),
+	       Box.CastRange * .5f);
 	const float AD = Hero.GetAttributeSet()->GetAttackDamage();
 	const float Damage = bVault ? 170 + 34 * (Rank() - 1) + 1.5f * AD : CalculateSkillDamage() + 25 * (Rank() - 1);
 	float Heal = 0;
 	bool Hit = false;
-	for (auto* Target : FindActorsInAimSphere(Distance, Radius))
+	for (auto* Target : ScanRectangle(Origin, Direction, Box.CastRange, Box.Width * .5f))
 	{
 		if (!CanHit(&Hero, Target))
 			continue;
@@ -75,29 +100,4 @@ void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault)
 		Hero.AddEnergy(15);
 	if (Heal > 0)
 		UMobaRecoveryEffect::Restore(Hero.GetAbilitySystemComponent(), UMobaRecoveryEffect::StaticClass(), Heal, 0);
-}
-void UMobaGA_LiuErBase::Complete(bool Cancelled)
-{
-	if (IsActive())
-		EndAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo, true, Cancelled);
-}
-void UMobaGA_LiuErBase::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
-                                   FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
-{
-	if (auto* World = GetWorld())
-		World->GetTimerManager().ClearTimer(SequenceTimer);
-	auto Old = Phase;
-	Phase = EPhase::Idle;
-	if (auto* ASC = Cast<UMobaAbilitySystemComponent>(Info->AbilitySystemComponent.Get());
-	    ASC && HasAuthority(&Activation))
-	{
-		if (PhaseEffect.IsValid())
-			ASC->RemoveActiveGameplayEffect(PhaseEffect);
-		PhaseEffect.Invalidate();
-		if (Cancelled && Old == EPhase::Charging)
-			ASC->RefundCooldownFraction(Cooldown_Skill_W, .2f);
-		if (Cancelled && Old == EPhase::Channel)
-			ASC->RefundCooldownFraction(Cooldown_Skill_E, .3f);
-	}
-	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
 }

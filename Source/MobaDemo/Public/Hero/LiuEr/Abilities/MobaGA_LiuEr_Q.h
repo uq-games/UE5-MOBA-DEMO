@@ -7,6 +7,5 @@ class MOBADEMO_API UMobaGA_LiuEr_Q : public UMobaGA_LiuErBase
 {
 	GENERATED_BODY()
   public:
-	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const override;
 	virtual void ResolveHit_Implementation(AActor* Source) override;
 };

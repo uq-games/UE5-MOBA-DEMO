@@ -428,6 +428,8 @@ void AMobaPlayerController::ChannelMove()
 		bHoldingCharge = false;
 		CancelPreview(ActivePreviewInputTag);
 	}
+	if (auto* Hero = Cast<AMobaHeroCharacter>(GetPawn()))
+		Hero->CancelRecovery();
 	Server_ChannelInput(GetPawn(), 0, Point, FGameplayTag());
 }
 void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, uint8 Action, FVector_NetQuantize Point,
@@ -449,6 +451,7 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 			ASC->TryActivateAbilityByInputTag(MobaTags::Ability_Utility_Recall);
 		return;
 	}
+	if (Action == 0) Hero->CancelRecovery();
 	if (Action == 0 && Recall)
 		Recall->K2_CancelAbility();
 	if (Action == 2)

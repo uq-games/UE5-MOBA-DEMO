@@ -33,6 +33,7 @@ struct MOBADEMO_API FMobaAbilityPreviewInfo
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float Width = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CastRange = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float SecondaryAngleDeg = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bRectangle = false;
 };
 
 /**

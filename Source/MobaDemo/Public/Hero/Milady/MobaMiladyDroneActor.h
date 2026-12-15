@@ -36,6 +36,14 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 
   private:
 	void Pulse();
+	UPROPERTY(Replicated) FVector_NetQuantize FlightEnd = FVector::ZeroVector;
+	UPROPERTY(Transient) TArray<TObjectPtr<class UMaterialInstanceDynamic>> FadeMaterials;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> FlightMaterial;
+
+  public:
+	UPROPERTY(BlueprintReadOnly, Transient) float FadeAlpha = 1.f;
+
+  private:
 	struct FContact
 	{
 		double LastTime = -10.0;
@@ -53,8 +61,7 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 	FVector FlightRight = FVector::RightVector;
 	float LateralSign = 0.f;
 	float LateralOffset = 0.f;
-	float LateralTarget = 92.f;
-	float LateralSpeed = 520.f;
+	float FragmentRange = 0.f;
 	FTimerHandle PulseTimer;
 	double LastShotTime = -1.;
 	FRotator RestRotation = FRotator::ZeroRotator;

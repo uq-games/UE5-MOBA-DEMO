@@ -11,16 +11,8 @@
 
 using namespace MobaTags;
 
-bool UMobaGA_LiuEr_Q::PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const
-{
-	if (!Super::PreviewFor(ASC, Out))
-		return false;
-	Out.Shape = EMobaAbilityPreviewType::Line;
-	Out.Width = Out.Radius * 1.15f;
-	return true;
-}
 void UMobaGA_LiuEr_Q::ResolveHit_Implementation(AActor* Source)
 {
 	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
-	Slash(*Hero, false);
+	Slash(*Hero, false, Hero->GetActorLocation(), GetAttackDirection());
 }

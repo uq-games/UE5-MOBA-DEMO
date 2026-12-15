@@ -14,7 +14,7 @@ using namespace MobaTags;
 bool UMobaGA_LiuEr_W::BeginSequence(AActor* Source)
 {
 	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
-	auto* ASC = CastChecked<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+
 	Step = 0;
 	Phase = EPhase::Charging;
 	PhaseEffect = Status(Hero, SequenceEffect);
@@ -53,9 +53,12 @@ void UMobaGA_LiuEr_W::ReleaseW(FVector Point)
 	const FVector Landing =
 	    SafeDash(*Hero, FMath::Min<float>(Delta.Size2D(), GetCastRangeFor(*Hero->GetAbilitySystemComponent())),
 		         Delta.GetSafeNormal2D());
-	Travel(*Hero, Landing, .24f, 190.f, [this, Hero]() {
+	const FVector Origin = Hero->GetActorLocation();
+	const FVector Heading = Delta.IsNearlyZero() ? GetAttackDirection() : Delta.GetSafeNormal2D();
+	Hero->SetActorRotation(Heading.Rotation());
+	Travel(*Hero, Landing, .24f, 190.f, [this, Hero, Origin, Heading]() {
 		Stage(1);
-		Slash(*Hero, true);
+		Slash(*Hero, true, Origin, Heading);
 	});
 }
 void UMobaGA_LiuEr_W::Advance()
@@ -65,13 +68,32 @@ void UMobaGA_LiuEr_W::Advance()
 		return;
 	if (!IsValid(Hero) || Hero->IsDead())
 	{
-		Complete(true);
+		K2_CancelAbility();
 		return;
 	}
-	auto* ASC = Hero->GetAbilitySystemComponent();
+
 	++Step;
 	Hero->AddEnergy(1);
 	if (Step >= 30)
 		ReleaseW(CursorLocation);
 	return;
+}
+
+void UMobaGA_LiuEr_W::EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
+                                 FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled)
+{
+	if (auto* World = GetWorld())
+		World->GetTimerManager().ClearTimer(SequenceTimer);
+	auto Old = Phase;
+	Phase = EPhase::Idle;
+	if (auto* ASC = Cast<UMobaAbilitySystemComponent>(Info->AbilitySystemComponent.Get());
+	    ASC && HasAuthority(&Activation))
+	{
+		if (PhaseEffect.IsValid())
+			ASC->RemoveActiveGameplayEffect(PhaseEffect);
+		PhaseEffect.Invalidate();
+		if (Cancelled && Old == EPhase::Charging)
+			ASC->RefundCooldownFraction(Cooldown_Skill_W, .2f);
+	}
+	Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
 }

@@ -20,6 +20,13 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 
   public:
 	AMobaHeroCharacter();
+	void PlayLocalHitStop(float Duration, float SlowRate = .08f);
+	void RestoreAnimationRate();
+	void SetRecoveryClip(UAnimMontage* Clip);
+	void CancelRecovery();
+	UPROPERTY(Replicated,Transient) TObjectPtr<UAnimMontage> RecoveryClip;
+	FTimerHandle HitStopTimer;
+	float SavedAnimRate = 1.f;
 	void StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds, TFunction<void()> OnComplete,
 	                      TFunction<void()> OnInterrupted);
 	void StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight,
