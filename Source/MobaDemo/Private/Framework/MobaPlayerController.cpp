@@ -1,37 +1,37 @@
 #include "Framework/MobaPlayerController.h"
-#include "Hero/Common/MobaGA_Recall.h"
-#include "Hero/Common/MobaHeroSkill.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "AbilitySystem/MobaAbilityCharges.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "AbilitySystemBlueprintLibrary.h"
 #include "Camera/MobaCameraControlComponent.h"
+#include "CascadeFunctionLibrary.h"
 #include "Character/MobaHeroCharacter.h"
 #include "CollisionQueryParams.h"
+#include "Components/WidgetComponent.h"
+#include "Economy/MobaInventoryComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Framework/MobaCheatManager.h"
 #include "Framework/MobaClickMoveComponent.h"
-#include "Framework/MobaInputConfig.h"
-#include "Framework/MobaPlayerState.h"
-#include "InputAction.h"
-#include "InputMappingContext.h"
-#include "MobaGameplayTags.h"
-#include "Presentation/MobaSkillIndicator.h"
-#include "UI/MobaHUDWidget.h"
-#include "Vision/MobaVision.h"
-#include "AbilitySystemBlueprintLibrary.h"
-#include "Components/WidgetComponent.h"
-#include "Economy/MobaInventoryComponent.h"
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaGameState.h"
-#include "Framework/MobaCheatManager.h"
-#include "Kismet/GameplayStatics.h"
-#include "Sound/SoundBase.h"
+#include "Framework/MobaInputConfig.h"
+#include "Framework/MobaPlayerState.h"
+#include "Hero/Common/MobaGA_Recall.h"
+#include "Hero/Common/MobaHeroSkill.h"
 #include "Hero/MobaHeroDefinition.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
-#include "Presentation/MobaDamageNumber.h"
-#include "CascadeFunctionLibrary.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
+#include "MobaGameplayTags.h"
 #include "Particles/ParticleSystem.h"
+#include "Presentation/MobaDamageNumber.h"
+#include "Presentation/MobaSkillIndicator.h"
+#include "Sound/SoundBase.h"
+#include "UI/MobaHUDWidget.h"
+#include "Vision/MobaVision.h"
 
 void AMobaPlayerController::Server_RequestRematch_Implementation()
 {
@@ -52,7 +52,8 @@ void AMobaPlayerController::PlayLocalEffect(const TSoftObjectPtr<USoundBase>& Cl
 {
 	const auto* World = GetWorld();
 	if (!World || !IsLocalController() || GetNetMode() == NM_DedicatedServer || Clip.IsNull() ||
-	    !World->AllowAudioPlayback() || !World->GetAudioDeviceRaw() || FParse::Param(FCommandLine::Get(), TEXT("nosound")))
+	    !World->AllowAudioPlayback() || !World->GetAudioDeviceRaw() ||
+	    FParse::Param(FCommandLine::Get(), TEXT("nosound")))
 		return;
 	if (auto* Sound = Clip.LoadSynchronous())
 	{
@@ -387,8 +388,21 @@ const APawn* AMobaPlayerController::GetLivingCameraTarget() const
 	return IsValid(Hero) && !Hero->IsDead() ? Hero : nullptr;
 }
 
+void AMobaPlayerController::MoveWhilePeeking()
+{
+	if (!IsLocalController() || !GetPawn() || !CameraControl->bMinimapPeeking)
+		return;
+	ChannelMove();
+	ClickMove->MoveFromPeek(CameraControl->PeekTarget);
+}
+void AMobaPlayerController::InterruptIdleAttack()
+{
+	if (IsLocalController() && ClickMove->YieldToManualInput() && GetPawn())
+		Server_ChannelInput(GetPawn(), 3, FVector::ZeroVector, MobaTags::Ability_Attack_Basic);
+}
 void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 {
+	InterruptIdleAttack();
 	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
 	if (!IsLocalController() || !IsValid(Hero))
 	{
@@ -417,6 +431,7 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 
 void AMobaPlayerController::ChannelMove()
 {
+	InterruptIdleAttack();
 	if (!IsLocalController() || !GetPawn())
 		return;
 	FVector Point;
@@ -442,6 +457,14 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 	auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	if (!ASC || ASC->GetAvatarActor() != Hero || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
 		return;
+	// Only an explicit local command may cancel an idle swing. Never cancel a
+	// committed movement sequence or bypass a cooldown on the server.
+	if (Action == 3 && Input == MobaTags::Ability_Attack_Basic && !Hero->MovingBySkill())
+	{
+		if (auto* Basic = ASC->ActiveInput(Input))
+			Basic->K2_CancelAbility();
+		return;
+	}
 	auto* Recall = Cast<UMobaGA_Recall>(ASC->ActiveInput(MobaTags::Ability_Utility_Recall));
 	if (Action == 1)
 	{
@@ -451,7 +474,8 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 			ASC->TryActivateAbilityByInputTag(MobaTags::Ability_Utility_Recall);
 		return;
 	}
-	if (Action == 0) Hero->CancelRecovery();
+	if (Action == 0)
+		Hero->CancelRecovery();
 	if (Action == 0 && Recall)
 		Recall->K2_CancelAbility();
 	if (Action == 2)
@@ -470,6 +494,7 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 }
 void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 {
+	InterruptIdleAttack();
 	if (const APawn* LivingPawn = GetLivingCameraTarget())
 	{
 		auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
@@ -513,7 +538,8 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 		}
 		if (bSamePawn)
 		{
-			// Restrict assistance to the synchronous target-data read for a single-target cast.
+			// Restrict assistance to the synchronous target-data read for a
+			// single-target cast.
 			const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
 			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
 			const auto* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr;
@@ -620,7 +646,8 @@ void AMobaPlayerController::UpdateSkillPreview()
 
 AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const
 {
-	auto Eligible = [&](AActor* Unit) {
+	auto Eligible = [&](AActor* Unit)
+	{
 		if (!IMobaCombatUnitInterface::CanAttack(&Hero, Unit) || Unit->IsHidden() ||
 		    !UMobaVisionSubsystem::CanSee(&Hero, Unit) ||
 		    FVector::Dist2D(Hero.GetActorLocation(), Unit->GetActorLocation()) > Range)

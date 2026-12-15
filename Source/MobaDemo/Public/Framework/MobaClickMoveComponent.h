@@ -15,11 +15,19 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
-public:
+  public:
 	UMobaClickMoveComponent();
 
 	void OnMoveStarted();
-	UFUNCTION(BlueprintPure) FVector ProjectedDestination() const { return LastProjectedMoveGoal.Get(FVector::ZeroVector); }
+	void MoveFromPeek(FVector Fallback);
+	bool YieldToManualInput();
+	UPROPERTY(Transient, BlueprintReadOnly) bool bIdleAttackActive = false;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Combat")
+	bool bAutoAttack = true;
+	UFUNCTION(BlueprintPure) FVector ProjectedDestination() const
+	{
+		return LastProjectedMoveGoal.Get(FVector::ZeroVector);
+	}
 	void OnMoveTriggered();
 	void OnMoveEnded();
 	void CancelMoveCommand();
@@ -27,9 +35,12 @@ public:
 	void UpdateMovement(float DeltaTime);
 	void UpdateMoveCursorPreview();
 	AActor* GetAimTarget() const;
-	UFUNCTION(BlueprintPure, Category="Movement") bool IsChasing() const { return ChaseTimer.IsValid(); }
+	UFUNCTION(BlueprintPure, Category = "Movement") bool IsChasing() const
+	{
+		return ChaseTimer.IsValid();
+	}
 
-protected:
+  protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -60,7 +71,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Chase")
 	FGameplayTag BasicAttackInputTag;
 
-private:
+  private:
 	AMobaPlayerController& GetController() const;
 	bool ResolveGround(FVector& Out) const;
 	void IssueMoveToCursor(bool bForceRepath);
@@ -71,6 +82,9 @@ private:
 	bool IsChaseTargetValid() const;
 	void CancelChase();
 	void UpdateChase();
+	void ConsiderIdleAttack();
+	FTimerHandle IdleTimer;
+	double ManualUntil = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AMobaMoveFeedback> MoveFeedback;

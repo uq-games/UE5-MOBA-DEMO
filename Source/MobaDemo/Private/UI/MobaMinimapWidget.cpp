@@ -1,24 +1,25 @@
 #include "UI/MobaMinimapWidget.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
-#include "Camera/MobaCameraControlComponent.h"
-#include "Character/MobaCharacterBase.h"
-#include "Structure/MobaStructureBase.h"
-#include "Framework/MobaGameState.h"
-#include "Framework/MobaPlayerState.h"
-#include "Vision/MobaVision.h"
-#include "MobaGameplayTags.h"
-#include "EngineUtils.h"
 #include "AI/MobaNeutralCamp.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "TimerManager.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "Hero/MobaHeroDefinition.h"
-#include "Presentation/MobaStatusTimeline.h"
-#include "Engine/Texture2D.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
+#include "Camera/MobaCameraControlComponent.h"
+#include "Character/MobaCharacterBase.h"
+#include "Engine/Texture2D.h"
+#include "EngineUtils.h"
+#include "Framework/MobaGameState.h"
+#include "Framework/MobaPlayerController.h"
+#include "Framework/MobaPlayerState.h"
+#include "Hero/Hainuo/MobaHainuoAnchor.h"
+#include "Hero/Hainuo/MobaHainuoCharacter.h"
+#include "Hero/MobaHeroDefinition.h"
+#include "MobaGameplayTags.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Rendering/DrawElements.h"
+#include "Structure/MobaStructureBase.h"
+#include "TimerManager.h"
+#include "Vision/MobaVision.h"
 
 void UMobaMinimapWidget::NativeConstruct()
 {
@@ -33,12 +34,14 @@ void UMobaMinimapWidget::NativeDestruct()
 {
 	if (UWorld* World = GetWorld())
 		World->GetTimerManager().ClearTimer(Timer);
+	EndPeek();
 	Markers.Reset();
 	bHasLocalAnchor = false;
 	Super::NativeDestruct();
 }
 
-// Project onto camera right and negative forward. The arena fits the square without stretching.
+// Project onto camera right and negative forward. The arena fits the square
+// without stretching.
 FVector2D UMobaMinimapWidget::WorldToMinimapUV(const FVector& P, FGameplayTag Team) const
 {
 	const FVector2D D = FVector2D(P) - (WorldMin + WorldMax) * .5;
@@ -55,7 +58,7 @@ void UMobaMinimapWidget::PanCameraToMinimapUV(const FVector2D& UV)
 	const double S = (WorldMax.X - WorldMin.X + WorldMax.Y - WorldMin.Y) * (LocalTeam == MobaTags::Team_Red ? -.5 : .5);
 	const FVector2D Point = (WorldMax + WorldMin) * .5 + FVector2D(D.X - D.Y, D.X + D.Y) * S;
 	if (auto* Camera = PC->FindComponentByClass<UMobaCameraControlComponent>())
-		Camera->FocusGround(
+		Camera->BeginMinimapPeek(
 		    FVector(FMath::Clamp(Point.X, WorldMin.X, WorldMax.X), FMath::Clamp(Point.Y, WorldMin.Y, WorldMax.Y), 95));
 }
 void UMobaMinimapWidget::Pan(const FGeometry& Geo, const FPointerEvent& Event)
@@ -64,16 +67,40 @@ void UMobaMinimapWidget::Pan(const FGeometry& Geo, const FPointerEvent& Event)
 	if (Size.X > 0 && Size.Y > 0)
 		PanCameraToMinimapUV(Geo.AbsoluteToLocal(Event.GetScreenSpacePosition()) / Size);
 }
+void UMobaMinimapWidget::EndPeek()
+{
+	bDragging = false;
+	if (auto* PC = GetOwningPlayer())
+		if (auto* Camera = PC->FindComponentByClass<UMobaCameraControlComponent>())
+			Camera->EndMinimapPeek();
+}
+void UMobaMinimapWidget::NativeOnMouseCaptureLost(const FCaptureLostEvent& Event)
+{
+	EndPeek();
+	Super::NativeOnMouseCaptureLost(Event);
+}
+void UMobaMinimapWidget::NativeOnFocusLost(const FFocusEvent& Event)
+{
+	EndPeek();
+	Super::NativeOnFocusLost(Event);
+}
 FReply UMobaMinimapWidget::NativeOnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& E)
 {
+	if (bDragging && E.IsMouseButtonDown(EKeys::LeftMouseButton) && E.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
+			PC->MoveWhilePeeking();
+		return FReply::Handled();
+	}
 	if (E.GetEffectingButton() != EKeys::LeftMouseButton)
 		return FReply::Unhandled();
+	bDragging = true;
 	Pan(Geo, E);
 	return FReply::Handled().CaptureMouse(TakeWidget());
 }
 FReply UMobaMinimapWidget::NativeOnMouseMove(const FGeometry& Geo, const FPointerEvent& E)
 {
-	if (!HasMouseCapture() || !E.IsMouseButtonDown(EKeys::LeftMouseButton))
+	if (!bDragging || !E.IsMouseButtonDown(EKeys::LeftMouseButton))
 		return FReply::Unhandled();
 	Pan(Geo, E);
 	return FReply::Handled();
@@ -82,6 +109,7 @@ FReply UMobaMinimapWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPo
 {
 	if (E.GetEffectingButton() != EKeys::LeftMouseButton)
 		return FReply::Unhandled();
+	EndPeek();
 	return FReply::Handled().ReleaseMouseCapture();
 }
 void UMobaMinimapWidget::UpdateMarkers()
@@ -107,7 +135,8 @@ void UMobaMinimapWidget::UpdateMarkers()
 	}
 	if (auto* Rig = PC->GetViewTarget())
 		CameraUV = WorldToMinimapUV(Rig->GetActorLocation(), LocalTeam);
-	// Same world-local registry and source radii as the fog pass. Buildings remain relevant under fog.
+	// Same world-local registry and source radii as the fog pass. Buildings
+	// remain relevant under fog.
 	for (const auto& Weak : System->Units)
 	{
 		auto* V = Weak.Get();
@@ -144,10 +173,10 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	const int32 Base = Super::NativePaint(Args, Geo, Clip, Elements, Layer, Style, bEnabled);
 	FPaintContext C(Geo, Clip, Elements, Base + 1, Style, bEnabled);
 	const FVector2D Size = Geo.GetLocalSize();
-	auto Line = [&](FVector2D A, FVector2D B, FLinearColor Color, float W) {
-		UWidgetBlueprintLibrary::DrawLine(C, A, B, Color, true, W);
-	};
-	auto Ring = [&](FVector2D Center, double R, FLinearColor Color, int Sides, float Width) {
+	auto Line = [&](FVector2D A, FVector2D B, FLinearColor Color, float W)
+	{ UWidgetBlueprintLibrary::DrawLine(C, A, B, Color, true, W); };
+	auto Ring = [&](FVector2D Center, double R, FLinearColor Color, int Sides, float Width)
+	{
 		TArray<FVector2D> Points;
 		Points.Reserve(Sides + 1);
 		for (int i = 0; i <= Sides; ++i)
@@ -161,7 +190,8 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	const FVector2D Pad(10, 10);
 	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.035f, .095f, .12f), 38);
 	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.16f, .29f, .32f), 1.5f);
-	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint) {
+	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint)
+	{
 		TArray<FVector2D> Points;
 		for (int32 I = 0; I <= 32; ++I)
 		{
@@ -171,7 +201,8 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 		if (Amount > 0)
 			UWidgetBlueprintLibrary::DrawLines(C, Points, Tint, true, 2.f);
 	};
-	auto Rect = [&](FVector2D P, FVector2D R, FLinearColor Color) {
+	auto Rect = [&](FVector2D P, FVector2D R, FLinearColor Color)
+	{
 		const FVector2D D(R.X, -R.Y);
 		Line(P - R, P + D, Color, 2);
 		Line(P + D, P + R, Color, 2);
@@ -194,7 +225,8 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 			const FLinearColor Color = M.Team == MobaTags::Team_Neutral ? Gold : (M.bFriendly ? Cyan : Red);
 			if (Heroes && M.Portrait)
 			{
-				// Keep both faces readable in melee without changing the underlying map coordinates.
+				// Keep both faces readable in melee without changing the underlying map
+				// coordinates.
 				for (const auto& Other : Markers)
 					if (&Other != &M && Other.Portrait && Other.Source.IsValid())
 					{
@@ -266,13 +298,16 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 			if (Heroes)
 				Ring(P, R, FLinearColor::White, N, 1.7f);
 		}
-	// Keep the real UV for camera controls. Displace overlapping badges only in Slate,
-	// with a leader to the underlying location. Never consider hidden units.
-	auto Place = [&](FVector2D Origin, FLinearColor Tint) {
-		auto Free = [&](FVector2D P) {
+	// Keep the real UV for camera controls. Displace overlapping badges only in
+	// Slate, with a leader to the underlying location. Never consider hidden
+	// units.
+	auto Place = [&](FVector2D Origin, FLinearColor Tint)
+	{
+		auto Free = [&](FVector2D P)
+		{
 			return P.X > 12 && P.Y > 12 && P.X < Size.X - 12 && P.Y < Size.Y - 12 &&
-			       !Occupied.ContainsByPredicate(
-			           [P](FVector2D Other) { return (Other - P).SizeSquared() < 27. * 27.; });
+			       !Occupied.ContainsByPredicate([P](FVector2D Other)
+			                                     { return (Other - P).SizeSquared() < 27. * 27.; });
 		};
 		if (!Free(Origin))
 		{
@@ -318,7 +353,7 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 			Arc(P, 6,
 			    FMath::Clamp(Left / FMath::Max(1.f, It->NextSpawnTime <= It->InitialSpawnDelay + 10
 			                                            ? It->InitialSpawnDelay
-														: It->RespawnDelay),
+			                                            : It->RespawnDelay),
 			                 0.f, 1.f),
 			    Gold);
 		}

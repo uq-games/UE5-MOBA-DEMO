@@ -40,5 +40,7 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static void ClickWidget(class UButton* Button);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool MapPointer(class UUserWidget* MapWidget, FVector2D UV, FName Action);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool ClickMap(class UUserWidget* MapWidget, FVector2D UV);
 };

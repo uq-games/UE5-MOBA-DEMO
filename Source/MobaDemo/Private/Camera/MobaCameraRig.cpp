@@ -13,13 +13,19 @@ AMobaCameraRig::AMobaCameraRig()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->SetRelativeRotation(FRotator(-55.0f, -45.0f, 0.0f));
-	CameraBoom->TargetArmLength = 1350.0f;
+	CameraBoom->TargetArmLength = MaxZoomLength;
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bUsePawnControlRotation = false;
 
 	TopDownCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
 	TopDownCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	TopDownCamera->bUsePawnControlRotation = false;
+}
+
+void AMobaCameraRig::BeginPlay()
+{
+	Super::BeginPlay();
+	CameraBoom->TargetArmLength = ZoomGoal = MaxZoomLength;
 }
 
 void AMobaCameraRig::FollowPawn(const APawn* Target, float DeltaSeconds, bool bSnap)
@@ -58,8 +64,9 @@ void AMobaCameraRig::Pan(FVector2D ScreenDirection, float DeltaSeconds)
 
 void AMobaCameraRig::AdjustZoom(float AxisValue)
 {
-	CameraBoom->TargetArmLength = FMath::Clamp(CameraBoom->TargetArmLength - AxisValue * ZoomStep, MinZoomLength,
-	                                           FMath::Max(MinZoomLength, MaxZoomLength));
+	ZoomGoal = FMath::Clamp((bZooming ? ZoomGoal : CameraBoom->TargetArmLength) - AxisValue * ZoomStep, MinZoomLength,
+	                        FMath::Max(MinZoomLength, MaxZoomLength));
+	bZooming = true;
 }
 
 void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
@@ -71,14 +78,37 @@ void AMobaCameraRig::ApplyTeamView(bool bRedTeam)
 
 void AMobaCameraRig::ImpactKick(bool bHeavy)
 {
-	KickSize = bHeavy ? 10.f : 4.f;
-	KickDuration = bHeavy ? .2f : .14f;
-	KickStart = GetWorld()->GetTimeSeconds();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!bHeavy && KickSize > 20 && Now - KickStart < .16)
+		return;
+	KickSize = bHeavy ? 36.f : 16.f;
+	KickDuration = bHeavy ? .27f : .16f;
+	KickStart = Now;
 }
 void AMobaCameraRig::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
+	if (bZooming)
+	{
+		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, ZoomGoal, DeltaTime, 16.f);
+		if (FMath::IsNearlyEqual(CameraBoom->TargetArmLength, ZoomGoal, .5f))
+		{
+			CameraBoom->TargetArmLength = ZoomGoal;
+			bZooming = false;
+		}
+	}
 	Super::CalcCamera(DeltaTime, OutResult);
-	float A = (GetWorld()->GetTimeSeconds() - KickStart) / KickDuration;
-	if (A >= 0 && A < 1)
-		OutResult.Location.Z += KickSize * (1 - A) * FMath::Sin(4 * PI * A);
+	const float A = (GetWorld()->GetTimeSeconds() - KickStart) / KickDuration;
+	ImpactOffset = FVector::ZeroVector;
+	ImpactFOV = 0;
+	if (A < 0 || A >= 1)
+		return;
+	const FVector Forward = OutResult.Rotation.Vector().GetSafeNormal2D();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+	const float Fade = FMath::Square(1.f - A);
+	const float X = .74f * FMath::Cos(7.f * PI * A) + .16f * FMath::Sin(13.f * PI * A);
+	const float Y = .61f * FMath::Sin(5.f * PI * A + .95f);
+	ImpactOffset = (Right * X + Forward * Y) * KickSize * Fade;
+	ImpactFOV = KickSize > 20 ? -2.15f * Fade * FMath::Cos(3.f * PI * A) : 0.f;
+	OutResult.Location += ImpactOffset;
+	OutResult.FOV += ImpactFOV;
 }

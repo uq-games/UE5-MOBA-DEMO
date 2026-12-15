@@ -1,13 +1,13 @@
 #include "Camera/MobaCameraControlComponent.h"
-#include "MobaGameplayTags.h"
-#include "Framework/MobaPlayerState.h"
 #include "Camera/MobaCameraRig.h"
 #include "Character/MobaCharacterBase.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "Framework/MobaPlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
+#include "MobaGameplayTags.h"
 
 void UMobaCameraControlComponent::BeginPlay()
 {
@@ -23,7 +23,8 @@ void UMobaCameraControlComponent::BeginPlay()
 	Spawn.Owner = Controller;
 	Spawn.ObjectFlags |= RF_Transient;
 	UClass* RigClass = CameraRigClass ? CameraRigClass.Get() : AMobaCameraRig::StaticClass();
-	CameraRig = GetWorld()->SpawnActor<AMobaCameraRig>(RigClass, Controller->GetFocalLocation(), FRotator::ZeroRotator, Spawn);
+	CameraRig =
+	    GetWorld()->SpawnActor<AMobaCameraRig>(RigClass, Controller->GetFocalLocation(), FRotator::ZeroRotator, Spawn);
 	UpdateView(GetLivingTarget(), 0.0f);
 }
 
@@ -45,11 +46,13 @@ void UMobaCameraControlComponent::BindInput(UEnhancedInputComponent& Input, cons
 	}
 	if (ToggleCameraLockAction)
 	{
-		Input.BindAction(ToggleCameraLockAction, ETriggerEvent::Started, this, &UMobaCameraControlComponent::ToggleCameraLock);
+		Input.BindAction(ToggleCameraLockAction, ETriggerEvent::Started, this,
+		                 &UMobaCameraControlComponent::ToggleCameraLock);
 	}
 	if (RecenterCameraAction)
 	{
-		Input.BindAction(RecenterCameraAction, ETriggerEvent::Started, this, &UMobaCameraControlComponent::RecenterCamera);
+		Input.BindAction(RecenterCameraAction, ETriggerEvent::Started, this,
+		                 &UMobaCameraControlComponent::RecenterCamera);
 	}
 	if (CameraPanAction)
 	{
@@ -76,10 +79,18 @@ void UMobaCameraControlComponent::UpdateView(const APawn* LivingTarget, float De
 		}
 	}
 	const APawn* Target = bLockCameraToHero ? LivingTarget : nullptr;
-	CameraRig->FollowPawn(Target, DeltaSeconds);
-	if (!Target)
+	if (bMinimapPeeking || (bReturning && Target))
 	{
-		CameraRig->Pan(PanInputDirection, DeltaSeconds);
+		const FVector Goal = bMinimapPeeking ? PeekTarget : Target->GetActorLocation();
+		CameraRig->SetActorLocation(FMath::VInterpTo(CameraRig->GetActorLocation(), Goal, DeltaSeconds, 16.f));
+		if (!bMinimapPeeking && FVector::Dist(CameraRig->GetActorLocation(), Goal) < 10)
+			bReturning = false;
+	}
+	else
+	{
+		CameraRig->FollowPawn(Target, DeltaSeconds);
+		if (!Target)
+			CameraRig->Pan(PanInputDirection, DeltaSeconds);
 	}
 	if (Controller->GetViewTarget() != CameraRig)
 	{
@@ -94,15 +105,20 @@ const APawn* UMobaCameraControlComponent::GetLivingTarget() const
 	return IsValid(Pawn) && !Pawn->IsDead() ? Pawn : nullptr;
 }
 
-void UMobaCameraControlComponent::FocusGround(FVector Point)
+void UMobaCameraControlComponent::BeginMinimapPeek(FVector Point)
 {
 	if (IsValid(CameraRig) && !Point.ContainsNaN())
 	{
-		bLockCameraToHero = false;
-		ClearPan();
-		CameraRig->FollowPawn(nullptr, 0);
-		CameraRig->SetActorLocation(Point);
+		bMinimapPeeking = true;
+		PeekTarget = Point;
+		bReturning = false;
 	}
+}
+void UMobaCameraControlComponent::EndMinimapPeek()
+{
+	if (bMinimapPeeking)
+		bReturning = bLockCameraToHero;
+	bMinimapPeeking = false;
 }
 
 void UMobaCameraControlComponent::ToggleCameraLock()
@@ -117,6 +133,7 @@ void UMobaCameraControlComponent::RecenterCamera()
 {
 	if (const APawn* Target = GetLivingTarget(); CameraRig && Target)
 	{
+		bMinimapPeeking = bReturning = false;
 		bLockCameraToHero = true;
 		CameraRig->FollowPawn(Target, 0.0f, true);
 	}

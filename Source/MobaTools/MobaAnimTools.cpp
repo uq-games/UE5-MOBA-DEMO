@@ -97,6 +97,29 @@ bool UMobaAnimTools::ConfigureLocomotion(UAnimBlueprint* Blueprint, UAnimSequenc
 	return false;
 }
 
+bool UMobaAnimTools::MapPointer(UUserWidget* MapWidget, FVector2D UV, FName Action)
+{
+	if (!IsValid(MapWidget) || !MapWidget->IsVisible() || MapWidget->GetWorld()->WorldType != EWorldType::PIE)
+		return false;
+	const auto Widget = MapWidget->GetCachedWidget();
+	if (!Widget.IsValid())
+		return false;
+	const FGeometry Geo = MapWidget->GetCachedGeometry();
+	const FVector2D Screen = Geo.LocalToAbsolute(UV * FVector2D(Geo.GetLocalSize()));
+	TSet<FKey> Held;
+	if (Action != "Release")
+		Held.Add(EKeys::LeftMouseButton);
+	if (Action == "Move")
+		Held.Add(EKeys::RightMouseButton);
+	const FPointerEvent Pointer(0, Screen, Screen, Held,
+	                            Action == "Move" ? EKeys::RightMouseButton : EKeys::LeftMouseButton, 0, FModifierKeysState());
+	if (Action == "Drag")
+		return Widget->OnMouseMove(Geo,Pointer).IsEventHandled();
+	if (Action == "Release")
+		return Widget->OnMouseButtonUp(Geo,Pointer).IsEventHandled();
+	return Widget->OnMouseButtonDown(Geo,Pointer).IsEventHandled();
+}
+
 bool UMobaAnimTools::ClickMap(UUserWidget* MapWidget, FVector2D UV)
 {
 	if (!IsValid(MapWidget) || !MapWidget->IsVisible())

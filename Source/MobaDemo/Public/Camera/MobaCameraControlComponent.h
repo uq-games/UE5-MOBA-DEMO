@@ -14,12 +14,16 @@ class MOBADEMO_API UMobaCameraControlComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
-public:
-	void FocusGround(FVector Point);
+  public:
+	void BeginMinimapPeek(FVector Point);
+	void EndMinimapPeek();
+	UPROPERTY(Transient, BlueprintReadOnly) bool bMinimapPeeking = false;
+	FVector PeekTarget = FVector::ZeroVector;
+	bool bReturning = false;
 	void BindInput(UEnhancedInputComponent& Input, const UInputAction* ZoomAction);
 	void UpdateView(const APawn* LivingTarget, float DeltaSeconds);
 
-protected:
+  protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -35,7 +39,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> CameraPanAction;
 
-private:
+  private:
 	const APawn* GetLivingTarget() const;
 	void ToggleCameraLock();
 	void RecenterCamera();

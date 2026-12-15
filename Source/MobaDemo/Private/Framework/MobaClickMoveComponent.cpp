@@ -1,17 +1,19 @@
 #include "Framework/MobaClickMoveComponent.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "AbilitySystem/MobaAttributeSet.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Framework/MobaPlayerController.h"
 #include "MobaGameplayTags.h"
 #include "NavigationData.h"
-#include "Structure/MobaStructureBase.h"
-#include "EngineUtils.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
 #include "Presentation/MobaMoveFeedback.h"
+#include "Structure/MobaStructureBase.h"
+#include "Vision/MobaVision.h"
 
 UMobaClickMoveComponent::UMobaClickMoveComponent()
 {
@@ -21,11 +23,14 @@ UMobaClickMoveComponent::UMobaClickMoveComponent()
 void UMobaClickMoveComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	if (!GetController().IsLocalController() || GetNetMode() == NM_DedicatedServer || !MoveFeedbackClass)
+	if (!GetController().IsLocalController() || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
+	GetWorld()->GetTimerManager().SetTimer(IdleTimer, this, &UMobaClickMoveComponent::ConsiderIdleAttack, .21f, true);
+	if (!MoveFeedbackClass)
+		return;
 	FActorSpawnParameters Spawn;
 	Spawn.Owner = GetOwner();
 	Spawn.ObjectFlags |= RF_Transient;
@@ -38,6 +43,7 @@ void UMobaClickMoveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(ChaseTimer);
+		World->GetTimerManager().ClearTimer(IdleTimer);
 	}
 	if (IsValid(MoveFeedback))
 	{
@@ -181,7 +187,8 @@ void UMobaClickMoveComponent::UpdateChase()
 	if (IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy) <= BasicAttack->GetCastRangeFor(*ASC))
 	{
 		StopAutoMove();
-		// The click authorizes one attack. GAS reads this direction synchronously during local activation.
+		// The click authorizes one attack. GAS reads this direction synchronously
+		// during local activation.
 		TGuardValue<TWeakObjectPtr<AActor>> AimGuard(CombatAimTarget, ChaseTarget);
 		if (ASC->TryActivateAbilityByInputTag(BasicAttackInputTag))
 		{
@@ -205,7 +212,8 @@ void UMobaClickMoveComponent::UpdateMoveCursorPreview()
 		return;
 	}
 
-	// Use the current camera even on frames where the move command keeps its cached path.
+	// Use the current camera even on frames where the move command keeps its
+	// cached path.
 	FVector Point;
 	if (CanIssueMoveCommand() && ResolveGround(Point))
 	{
@@ -280,7 +288,8 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 		if (!bLoggedMissingClientNavMesh)
 		{
 			UE_LOG(LogTemp, Warning,
-			       TEXT("Click-to-move requires local navigation data. Check the map NavMesh and Allow Client Side "
+			       TEXT("Click-to-move requires local navigation data. Check the map "
+			            "NavMesh and Allow Client Side "
 			            "Navigation."));
 			bLoggedMissingClientNavMesh = true;
 		}
@@ -309,7 +318,8 @@ void UMobaClickMoveComponent::UpdatePathToLocation(APawn& InPawn, const FVector&
 	FNavLocation Goal;
 	const UNavigationPath* Path = nullptr;
 	// A point projected inside an isolated polygon can be valid yet unreachable.
-	// For a structure, try the adjacent walkable edge before giving up on the click.
+	// For a structure, try the adjacent walkable edge before giving up on the
+	// click.
 	for (int32 Attempt = 0; Attempt < (Edge.IsNearlyZero() ? 1 : 5); ++Attempt)
 	{
 		const FVector Tangent(-Edge.Y, Edge.X, 0);
@@ -423,4 +433,104 @@ bool UMobaClickMoveComponent::CanIssueMoveCommand() const
 {
 	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
 	return IsValid(Hero) && !Hero->IsMoveCommandBlocked();
+}
+
+void UMobaClickMoveComponent::MoveFromPeek(FVector Fallback)
+{
+	if (!GetController().IsLocalController() || !CanIssueMoveCommand())
+		return;
+	CancelMoveCommand();
+	APawn* Pawn = GetController().GetPawn();
+	FVector Point;
+	// A pointer captured by Slate can be outside the viewport. Prefer the same
+	// ground ray as an ordinary right click, then use the point being inspected.
+	if (!ResolveGround(Point))
+		Point = Fallback;
+	UpdatePathToLocation(*Pawn, Point, true);
+	if (!LastProjectedMoveGoal.IsSet() && !Point.Equals(Fallback))
+		UpdatePathToLocation(*Pawn, Fallback, true);
+}
+
+bool UMobaClickMoveComponent::YieldToManualInput()
+{
+	ManualUntil = GetWorld()->GetTimeSeconds() + .48;
+	if (!bIdleAttackActive)
+		return false;
+	bIdleAttackActive = false;
+	auto* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
+	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	if (!ASC || Hero->MovingBySkill())
+		return false;
+	if (auto* Basic = ASC->ActiveInput(BasicAttackInputTag))
+	{
+		Basic->K2_CancelAbility();
+		return true;
+	}
+	return false;
+}
+
+void UMobaClickMoveComponent::ConsiderIdleAttack()
+{
+	using namespace MobaTags;
+	auto& PC = GetController();
+	auto* Hero = Cast<AMobaHeroCharacter>(PC.GetPawn());
+	auto* ASC = IsValid(Hero) ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	if (!ASC || ASC->GetAvatarActor() != Hero || !Hero->IsLocallyControlled() || !PC.IsLocalController())
+	{
+		bIdleAttackActive = false;
+		return;
+	}
+	if (!ASC->ActiveInput(BasicAttackInputTag))
+		bIdleAttackActive = false;
+	if (!bAutoAttack || bIdleAttackActive || GetWorld()->GetTimeSeconds() < ManualUntil || PC.HasSkillPreview() ||
+	    !Hero->IsTargetableForCombat() || Hero->IsHardMovementBlocked() || Hero->MovingBySkill() ||
+	    ChaseTimer.IsValid() || bMoveInputHeld || PathPawn.IsValid() || Hero->GetVelocity().SizeSquared2D() > 100 ||
+	    ASC->HasMatchingGameplayTag(State_InBush) || ASC->HasMatchingGameplayTag(State_Ability_Recalling) ||
+	    ASC->HasMatchingGameplayTag(State_Combat_Casting) || !ASC->CanActivateAbilityByInputTag(BasicAttackInputTag))
+		return;
+	const auto* Vision = GetWorld()->GetSubsystem<UMobaVisionSubsystem>();
+	const auto* Attack = ASC->GetAbilityByInputTag(BasicAttackInputTag);
+	if (!Attack || !Vision || Vision->BushAt(Hero->GetActorLocation()) >= 0)
+		return;
+	for (const auto& Spec : ASC->GetActivatableAbilities())
+		if (Spec.IsActive())
+			return;
+	const float Range = Attack->GetCastRangeFor(*ASC);
+	AActor* Best = nullptr;
+	int32 Priority = MAX_int32;
+	float BestDistance = MAX_flt;
+	for (const auto& Weak : Vision->Units)
+	{
+		auto* Enemy = Weak.IsValid() ? Weak->GetOwner() : nullptr;
+		if (!IsValid(Enemy) || Enemy == Hero || Enemy->IsHidden() || !UMobaVisionSubsystem::CanSee(Hero, Enemy) ||
+		    !IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
+			continue;
+		const float Distance = IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy);
+		if (Distance > Range)
+			continue;
+		const auto Type = CastChecked<IMobaCombatUnitInterface>(Enemy)->GetUnitTypeTag();
+		int32 Rank = 4;
+		if (Type.MatchesTag(Unit_Hero))
+			Rank = 0;
+		else if (Type.MatchesTag(Unit_Minion) || Type.MatchesTag(Unit_Summon))
+		{
+			const auto* Unit = Cast<AMobaCharacterBase>(Enemy);
+			const auto* Stats = Unit ? Unit->GetAttributeSet() : nullptr;
+			Rank = Stats && Stats->GetHealth() <= Stats->GetMaxHealth() * .3f ? 1 : 2;
+		}
+		else if (Type.MatchesTag(Unit_Neutral))
+			Rank = 3;
+		else if (!Type.MatchesTag(Unit_Structure))
+			continue;
+		if (Rank < Priority || (Rank == Priority && Distance < BestDistance))
+		{
+			Best = Enemy;
+			BestDistance = Distance;
+			Priority = Rank;
+		}
+	}
+	if (!Best)
+		return;
+	TGuardValue<TWeakObjectPtr<AActor>> Aim(CombatAimTarget, TWeakObjectPtr<AActor>(Best));
+	bIdleAttackActive = ASC->TryActivateAbilityByInputTag(BasicAttackInputTag);
 }

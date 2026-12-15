@@ -25,31 +25,46 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	const class UMobaHeroDefinition* LocalHeroDefinition() const;
 	void PlayLocalEffect(const TSoftObjectPtr<class USoundBase>& Clip) const;
 	UFUNCTION(Server, Reliable) void Server_RequestRematch();
-	UFUNCTION(Client, Unreliable) void Client_Announce(FGameplayTag Event, FGameplayTag Team);
+	UFUNCTION(Client, Unreliable)
+	void Client_Announce(FGameplayTag Event, FGameplayTag Team);
 	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(FSoftObjectPath Clip);
 	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> ShopSound;
 	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> LevelSound;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UParticleSystem> LevelBurst;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaDamageNumber> RewardNumber;
-	UFUNCTION(Client, Unreliable) void Client_Reward(FVector_NetQuantize Location, int32 Gold, bool Leveled);
+	UFUNCTION(Client, Unreliable)
+	void Client_Reward(FVector_NetQuantize Location, int32 Gold, bool Leveled);
 
-	UFUNCTION(Server, Reliable) void Server_DemoCommand(uint8 Action, int32 Value);
-	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_SelectHero(FName HeroId);
+	UFUNCTION(Server, Reliable)
+	void Server_DemoCommand(uint8 Action, int32 Value);
+	UFUNCTION(Server, Reliable, BlueprintCallable)
+	void Server_SelectHero(FName HeroId);
 	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_LockInHero();
-	UFUNCTION(Server, Reliable, BlueprintCallable) void Server_StartSoloBotMatch(FName DesiredEnemyHeroId);
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop") void Server_PurchaseItem(FName ItemId);
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop") void Server_SellItem(int32 SlotIndex);
+	UFUNCTION(Server, Reliable, BlueprintCallable)
+	void Server_StartSoloBotMatch(FName DesiredEnemyHeroId);
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop")
+	void Server_PurchaseItem(FName ItemId);
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "Shop")
+	void Server_SellItem(int32 SlotIndex);
 	void ToggleShop();
 	void QuickBuy();
-	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> ScoreboardAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ScoreboardAction;
 	void OpenScoreboard();
 	void CloseScoreboard();
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UInputAction> QuickBuyAction;
 	void ChannelMove();
+	void MoveWhilePeeking();
+	bool HasSkillPreview() const
+	{
+		return bHoldingCharge || ActivePreviewInputTag.IsValid();
+	}
+	void InterruptIdleAttack();
 	UFUNCTION(Server, Reliable)
 	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point, FGameplayTag Input);
 	bool bHoldingCharge = false;
-	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> ShopAction;
+	UPROPERTY(EditDefaultsOnly, Category = "Input")
+	TObjectPtr<UInputAction> ShopAction;
 
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -109,7 +124,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	AActor* PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const;
 	const APawn* GetLivingCameraTarget() const;
 
-	// Legacy serialized slots used by the current controller Blueprint before input migration.
+	// Legacy serialized slots used by the current controller Blueprint before
+	// input migration.
 	UPROPERTY()
 	TObjectPtr<UInputAction> BasicAttackAction;
 

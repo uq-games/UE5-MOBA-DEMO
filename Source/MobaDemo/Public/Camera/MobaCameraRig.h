@@ -16,6 +16,10 @@ class MOBADEMO_API AMobaCameraRig : public AActor
   public:
 	AMobaCameraRig();
 
+	virtual void BeginPlay() override;
+	UPROPERTY(Transient, BlueprintReadOnly)
+	FVector ImpactOffset = FVector::ZeroVector;
+	UPROPERTY(Transient, BlueprintReadOnly) float ImpactFOV = 0;
 	void ImpactKick(bool bHeavy = true);
 	float KickSize = 0, KickDuration = .14f;
 	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
@@ -49,11 +53,13 @@ class MOBADEMO_API AMobaCameraRig : public AActor
 	float MinZoomLength = 800.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
-	float MaxZoomLength = 2000.0f;
+	float MaxZoomLength = 2100.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera", meta = (ClampMin = "0.0"))
 	float ZoomStep = 120.0f;
 
   private:
+	float ZoomGoal = 0;
+	bool bZooming = false;
 	TWeakObjectPtr<const APawn> FollowedPawn;
 };

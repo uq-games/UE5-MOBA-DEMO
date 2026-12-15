@@ -11,9 +11,9 @@ def framing():
     rig=defaults(b)
     rig.modify()
     boom=comp(rig,'camera_boom')
-    boom.set_editor_properties(dict(target_arm_length=1770.,relative_rotation=u.Rotator(pitch=-51.0,yaw=-45.,roll=0.)))
+    boom.set_editor_properties(dict(target_arm_length=2100.,relative_rotation=u.Rotator(pitch=-51.0,yaw=-45.,roll=0.)))
     comp(rig,'top_down_camera').set_editor_property('field_of_view',67.)
-    setup(b,min_zoom_length=1150.,max_zoom_length=2530.,zoom_step=140.)
+    setup(b,min_zoom_length=1150.,max_zoom_length=2100.,zoom_step=140.)
     for path,size,bar in [('Character/BP_Hero_LiuEr',1.33,237),('Character/BP_Hero_Milady',1.39,243),('Character/BP_Hero_Hainuo',1.32,239),('Minions/BP_Summon_LiuErClone',1.33,237)]:
         b=load(base+path)
         obj=defaults(b)
