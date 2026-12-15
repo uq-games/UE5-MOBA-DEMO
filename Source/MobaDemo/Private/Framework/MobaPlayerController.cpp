@@ -1,6 +1,6 @@
 #include "Framework/MobaPlayerController.h"
-#include "Presentation/MobaStatusTimeline.h"
-#include "Hero/MobaHeroSkill.h"
+#include "Hero/Common/MobaGA_Recall.h"
+#include "Hero/Common/MobaHeroSkill.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Camera/MobaCameraControlComponent.h"
@@ -18,8 +18,6 @@
 #include "MobaGameplayTags.h"
 #include "Presentation/MobaSkillIndicator.h"
 #include "UI/MobaHUDWidget.h"
-#include "Hero/MobaMilady.h"
-#include "Hero/MobaHainuo.h"
 #include "Vision/MobaVision.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Components/WidgetComponent.h"
@@ -402,16 +400,13 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 		if (InputTag == MobaTags::Ability_Utility_Recall)
 		{
 			ClickMove->CancelMoveCommand();
-			Server_ChannelInput(Hero, 1, FVector::ZeroVector);
+			Server_ChannelInput(Hero, 1, FVector::ZeroVector, FGameplayTag());
 			return;
 		}
 		const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
-		if (InputTag == MobaTags::Ability_Skill_Q && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive))
-		{
-			if (auto* Caster = Cast<AMobaMilady>(Hero))
-				Caster->Server_SplitDrone();
+		if (const auto* Skill = Cast<UMobaHeroSkill>(Ability);
+		    Skill && Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
 			return;
-		}
 		const bool bStopsClickMove = Ability && Ability->StopsClickMove();
 		if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
 		{
@@ -428,14 +423,15 @@ void AMobaPlayerController::ChannelMove()
 	AActor* Target = nullptr;
 	if (!CursorPoint(*GetPawn(), Point, Target))
 		Point = GetPawn()->GetActorLocation();
-	if (bHoldingVault)
+	if (bHoldingCharge)
 	{
-		bHoldingVault = false;
+		bHoldingCharge = false;
 		CancelPreview(ActivePreviewInputTag);
 	}
-	Server_ChannelInput(GetPawn(), 0, Point);
+	Server_ChannelInput(GetPawn(), 0, Point, FGameplayTag());
 }
-void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, uint8 Action, FVector_NetQuantize Point)
+void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, uint8 Action, FVector_NetQuantize Point,
+                                                               FGameplayTag Input)
 {
 	auto* Hero = Cast<AMobaHeroCharacter>(Sender);
 	if (!HasAuthority() || !IsValid(Hero) || Hero != GetPawn() || Hero->GetController() != this || Hero->IsDead() ||
@@ -455,51 +451,41 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 	}
 	if (Action == 0 && Recall)
 		Recall->K2_CancelAbility();
-	if (!Hero->IsA<AMobaLiuErCharacter>())
-		return;
-	if (auto* W = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_W));
-	    W && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging))
+	if (Action == 2)
 	{
-		if (Action == 0)
-			W->K2_CancelAbility();
-		if (Action == 2)
-			W->ReleaseW(Point);
+		if (auto* Skill = Cast<UMobaHeroSkill>(ASC->ActiveInput(Input)))
+			Skill->TryHandleActiveInputRelease(Input, Point);
 	}
-	if (Action == 0)
-		if (auto* E = Cast<UMobaGA_LiuEr>(ASC->ActiveInput(MobaTags::Ability_Skill_E)))
-			E->Redirect(Point);
+	else if (Action == 0)
+	{
+		for (const auto& Tag :
+		     TArray<FGameplayTag>{MobaTags::Ability_Skill_Q, MobaTags::Ability_Skill_W, MobaTags::Ability_Skill_E})
+			if (auto* Skill = Cast<UMobaHeroSkill>(ASC->ActiveInput(Tag));
+			    Skill && Skill->TryHandleCursorRedirect(Point))
+				break;
+	}
 }
 void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 {
 	if (const APawn* LivingPawn = GetLivingCameraTarget())
 	{
-		if (InputTag == MobaTags::Ability_Skill_Q)
+		auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+		auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+		const auto* Skill = ASC ? Cast<UMobaHeroSkill>(ASC->GetAbilityByInputTag(InputTag)) : nullptr;
+		if (Skill && Skill->ShouldBypassPreviewOnPress(*ASC))
 		{
-			if (auto* Milady = Cast<AMobaMilady>(GetPawn()))
-			{
-				const auto* ASC = Cast<UMobaAbilitySystemComponent>(Milady->GetAbilitySystemComponent());
-				if (ASC && (ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive) ||
-				            ASC->ActiveInput(MobaTags::Ability_Skill_Q) != nullptr))
-				{
-					CancelPreview(ActivePreviewInputTag);
-					Milady->Server_SplitDrone();
-					return;
-				}
-			}
+			CancelPreview(ActivePreviewInputTag);
+			if (Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
+				return;
 		}
 		CheckSkillFeedback(InputTag);
 		ActivePreviewInputTag = InputTag;
 		PreviewPawn = LivingPawn;
-		if (InputTag == MobaTags::Ability_Skill_W && LivingPawn->IsA<AMobaLiuErCharacter>())
+		if (Skill && Skill->ChargeDuration() > 0 && ASC->CanActivateAbilityByInputTag(InputTag))
 		{
-			const auto* Hero = Cast<AMobaHeroCharacter>(LivingPawn);
-			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-			if (ASC && ASC->CanActivateAbilityByInputTag(InputTag))
-			{
-				bHoldingVault = true;
-				VaultPreviewStart = GetWorld()->GetTimeSeconds();
-				ActivateAbilityInput(InputTag);
-			}
+			bHoldingCharge = true;
+			ChargePreviewStart = GetWorld()->GetTimeSeconds();
+			ActivateAbilityInput(InputTag);
 		}
 	}
 }
@@ -509,17 +495,17 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 	if (InputTag == ActivePreviewInputTag)
 	{
 		const bool bSamePawn = PreviewPawn.IsValid() && PreviewPawn.Get() == GetLivingCameraTarget();
-		const bool Release = bHoldingVault && InputTag == MobaTags::Ability_Skill_W;
-		bHoldingVault = false;
+		const bool Release = bHoldingCharge;
+		bHoldingCharge = false;
 		CancelPreview(InputTag);
 		if (bSamePawn && Release)
 		{
 			FVector Point;
 			AActor* Actor = nullptr;
 			if (CursorPoint(*GetPawn(), Point, Actor))
-				Server_ChannelInput(GetPawn(), 2, Point);
+				Server_ChannelInput(GetPawn(), 2, Point, InputTag);
 			else
-				Server_ChannelInput(GetPawn(), 0, FVector::ZeroVector);
+				Server_ChannelInput(GetPawn(), 0, FVector::ZeroVector, FGameplayTag());
 			return;
 		}
 		if (bSamePawn)
@@ -541,11 +527,11 @@ void AMobaPlayerController::CancelPreview(FGameplayTag InputTag)
 {
 	if (InputTag == ActivePreviewInputTag)
 	{
-		if (bHoldingVault)
+		if (bHoldingCharge)
 		{
-			bHoldingVault = false;
+			bHoldingCharge = false;
 			if (PreviewPawn.Get() == GetPawn())
-				Server_ChannelInput(GetPawn(), 0, FVector::ZeroVector);
+				Server_ChannelInput(GetPawn(), 0, FVector::ZeroVector, FGameplayTag());
 		}
 		ActivePreviewInputTag = FGameplayTag();
 		PreviewPawn.Reset();
@@ -590,44 +576,10 @@ void AMobaPlayerController::UpdateSkillPreview()
 	if (Preview.Shape == EMobaAbilityPreviewType::Line)
 	{
 		State.AimCenter += State.AimDirection * (Preview.CastRange * .5f);
-		if (Hero->IsA<AMobaMilady>() && ActivePreviewInputTag == MobaTags::Ability_Skill_Q)
-			Preview.SecondaryAngleDeg = 18;
-		if (Hero->IsA<AMobaHainuo>())
+		if (const auto* Skill = Cast<UMobaHeroSkill>(Ability))
 		{
-			const bool bDash = ActivePreviewInputTag == MobaTags::Ability_Skill_W;
-			const FVector End = State.HeroLocation + State.AimDirection * Preview.CastRange;
-			bool bMelee = false;
-			for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
-			{
-				auto* Other = Weak.IsValid() ? Weak->GetOwner() : nullptr;
-				if (!IMobaCombatUnitInterface::CanAttack(Hero, Other) || Other->IsHidden() ||
-				    !UMobaVisionSubsystem::CanSee(Hero, Other))
-					continue;
-				if (bDash)
-				{
-					if (Other->IsA<AMobaHeroCharacter>() && FVector::Dist2D(End, Other->GetActorLocation()) <= 550)
-					{
-						bMelee = true;
-						break;
-					}
-					continue;
-				}
-				const FVector Delta = Other->GetActorLocation() - State.HeroLocation;
-				if (Delta.Size2D() > Preview.CastRange || FVector::DotProduct(Delta, State.AimDirection) <= 0)
-					continue;
-				const auto* TargetASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Other);
-				if (TargetASC && TargetASC->HasMatchingGameplayTag(MobaTags::State_Mark_Hainuo))
-				{
-					if (State.SecondaryTargetLocations.Num() < 6)
-						State.SecondaryTargetLocations.Add(Other->GetActorLocation());
-					if (ActivePreviewInputTag == MobaTags::Ability_Skill_Q &&
-					    ASC->HasMatchingGameplayTag(MobaTags::State_Form_Ranged))
-						if (auto* Track = Other->FindComponentByClass<UMobaStatusTimeline>())
-							Track->HighlightEcho();
-				}
-			}
-			State.bUseCustomAccentColor = bDash;
-			State.CustomAccentColor = bMelee ? FLinearColor(.95f, .76f, .25f) : FLinearColor(.12f, .78f, 1);
+			State.Preview = Preview;
+			Skill->DecoratePreview(*Hero, State);
 		}
 	}
 	else if (Preview.Shape == EMobaAbilityPreviewType::TargetLocationCircle ||
@@ -651,10 +603,11 @@ void AMobaPlayerController::UpdateSkillPreview()
 		}
 	}
 	State.Preview = Preview;
-	State.bIsCharging = bHoldingVault && ActivePreviewInputTag == MobaTags::Ability_Skill_W &&
-	                    ASC->HasMatchingGameplayTag(MobaTags::State_Ability_LiuErWCharging);
+	const auto* Charge = Cast<UMobaHeroSkill>(Ability);
+	State.bIsCharging = bHoldingCharge && Charge && Charge->IsCharging(*ASC);
 	if (State.bIsCharging)
-		State.ChargeProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - VaultPreviewStart) / 1.5, 0., 1.);
+		State.ChargeProgress = FMath::Clamp(
+		    (GetWorld()->GetTimeSeconds() - ChargePreviewStart) / FMath::Max(.01f, Charge->ChargeDuration()), 0., 1.);
 	float Remaining, Duration;
 	State.bOnCooldown = !State.bIsCharging && ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
 	State.bReady = State.bIsCharging || ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);

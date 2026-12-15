@@ -1,4 +1,6 @@
-#include "Hero/MobaMilady.h"
+#include "Hero/Milady/MobaMiladyDroneActor.h"
+#include "Hero/Milady/MobaMiladyCharacter.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "Presentation/MobaCuePalette.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -72,7 +74,7 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 		const double Now = GetWorld()->GetTimeSeconds();
 		const double Shot = FMath::Clamp((Now - LastShotTime) / .18, 0., 1.);
 		Model->SetRelativeLocationAndRotation(FVector(0, 0, 6 * FMath::Sin(Now * 11)),
-		    RestRotation + FRotator(-8 * FMath::Sin(PI * Shot), 0, 0));
+		                                      RestRotation + FRotator(-8 * FMath::Sin(PI * Shot), 0, 0));
 	}
 	if (!HasAuthority())
 		return;
@@ -178,7 +180,8 @@ void AMobaMiladyDroneActor::Split()
 	if (!HasAuthority() || bFragment || Remaining < 10)
 		return;
 	auto SharedContacts = MakeShared<FContacts>();
-	const FVector BaseForward = FlightForward.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : FlightForward;
+	const FVector BaseForward =
+	    FlightForward.IsNearlyZero() ? GetActorForwardVector().GetSafeNormal2D() : FlightForward;
 	const FVector BaseRight = FVector::CrossProduct(FVector::UpVector, BaseForward).GetSafeNormal2D();
 	for (float Sign : {-1.f, 1.f})
 	{

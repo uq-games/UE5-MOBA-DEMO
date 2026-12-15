@@ -47,8 +47,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UInputAction> QuickBuyAction;
 	void ChannelMove();
 	UFUNCTION(Server, Reliable)
-	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point);
-	bool bHoldingVault = false;
+	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point, FGameplayTag Input);
+	bool bHoldingCharge = false;
 	UPROPERTY(EditDefaultsOnly, Category = "Input") TObjectPtr<UInputAction> ShopAction;
 
 	virtual void BeginPlay() override;
@@ -104,7 +104,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	void CommitPreview(FGameplayTag InputTag);
 	void CancelPreview(FGameplayTag InputTag);
 	void UpdateSkillPreview();
-	double VaultPreviewStart = 0;
+	double ChargePreviewStart = 0;
 	float CommittingLockRange = 0;
 	AActor* PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const;
 	const APawn* GetLivingCameraTarget() const;

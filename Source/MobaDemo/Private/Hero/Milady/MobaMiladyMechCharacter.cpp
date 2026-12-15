@@ -1,4 +1,6 @@
-#include "Hero/MobaMilady.h"
+#include "Hero/Milady/MobaMiladyMechCharacter.h"
+#include "Hero/Milady/MobaMiladyCharacter.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Framework/MobaLaneSpawner.h"
@@ -10,7 +12,7 @@ using namespace MobaTags;
 UMobaMechStats::UMobaMechStats()
 {
 	auto Add = [this](FGameplayAttribute Attr, FGameplayTag Key) {
-		auto &Mod = Modifiers.AddDefaulted_GetRef();
+		auto& Mod = Modifiers.AddDefaulted_GetRef();
 		Mod.Attribute = Attr;
 		Mod.ModifierOp = EGameplayModOp::Override;
 		FSetByCallerFloat Value;
@@ -33,7 +35,7 @@ void AMobaMiladyMechCharacter::BeginPlay()
 	Super::BeginPlay();
 	if (!HasAuthority())
 		return;
-	auto *Hero = Cast<AMobaMilady>(SummonerActor.Get());
+	auto* Hero = Cast<AMobaMilady>(SummonerActor.Get());
 	if (!Hero || !Hero->GetAttributeSet())
 		return;
 	const float Power = Hero->GetAttributeSet()->GetAbilityPower();
@@ -52,14 +54,14 @@ void AMobaMiladyMechCharacter::BeginPlay()
 			continue;
 		TArray<TObjectPtr<AActor>> Route;
 		const float Sign = GetTeamTag() == Team_Blue ? 1.f : -1.f;
-		for (const auto &Goal : It->Route())
+		for (const auto& Goal : It->Route())
 			if (Goal && (Goal->GetActorLocation().X - GetActorLocation().X) * Sign > 0)
 				Route.Add(Goal);
 		InitializeLane(GetTeamTag(), Route);
 		break;
 	}
 }
-void AMobaMiladyMechCharacter::HandleDeath(AActor *Killer)
+void AMobaMiladyMechCharacter::HandleDeath(AActor* Killer)
 {
 	if (HasAuthority())
 		bKilledByEnemy = true;
@@ -72,7 +74,7 @@ void AMobaMiladyMechCharacter::LifeSpanExpired()
 }
 void AMobaMiladyMechCharacter::TriggerMechSelfDestruct()
 {
-	auto *Hero = Cast<AMobaMilady>(SummonerActor.Get());
+	auto* Hero = Cast<AMobaMilady>(SummonerActor.Get());
 	if (!HasAuthority() || bKilledByEnemy || bMatchEndingCleanup || bExploded || IsDead() || !IsValid(Hero) ||
 	    !Hero->GetAttributeSet() || !Hero->GetController() ||
 	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Match_Ended))
@@ -88,9 +90,9 @@ void AMobaMiladyMechCharacter::TriggerMechSelfDestruct()
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	GetWorld()->OverlapMultiByObjectType(Hits, GetActorLocation(), FQuat::Identity, Objects,
 	                                     FCollisionShape::MakeSphere(240));
-	TSet<AActor *> Seen;
-	for (const auto &Hit : Hits)
-		if (auto *Enemy = Hit.GetActor(); Enemy && !Seen.Contains(Enemy))
+	TSet<AActor*> Seen;
+	for (const auto& Hit : Hits)
+		if (auto* Enemy = Hit.GetActor(); Enemy && !Seen.Contains(Enemy))
 		{
 			Seen.Add(Enemy);
 			Hero->DamageEnemy(Enemy, Damage);
@@ -103,25 +105,25 @@ AMobaSummonAIController::AMobaSummonAIController()
 	AttackInterval = .86f;
 	ThinkInterval = .15f;
 }
-AActor *AMobaSummonAIController::SelectPriorityTarget() const
+AActor* AMobaSummonAIController::SelectPriorityTarget() const
 {
-	auto *Mech = Cast<AMobaMiladyMechCharacter>(GetPawn());
+	auto* Mech = Cast<AMobaMiladyMechCharacter>(GetPawn());
 	if (!Mech)
 		return nullptr;
 	TArray<FOverlapResult> Hits;
 	FCollisionObjectQueryParams Objects(ECC_Pawn);
 	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
 	GetWorld()->OverlapMultiByObjectType(Hits, Mech->GetActorLocation(), FQuat::Identity, Objects,
-										 FCollisionShape::MakeSphere(AggroRadius));
-	AActor *Best = nullptr;
+	                                     FCollisionShape::MakeSphere(AggroRadius));
+	AActor* Best = nullptr;
 	float Nearest = AggroRadius;
-	for (auto &Hit : Hits)
+	for (auto& Hit : Hits)
 	{
-		auto *Other = Hit.GetActor();
+		auto* Other = Hit.GetActor();
 		if (!IMobaCombatUnitInterface::CanAttack(Mech, Other) || !UMobaVisionSubsystem::CanSee(Mech, Other))
 			continue;
-		auto *I = Cast<IAbilitySystemInterface>(Other);
-		auto *OtherASC = I ? I->GetAbilitySystemComponent() : nullptr;
+		auto* I = Cast<IAbilitySystemInterface>(Other);
+		auto* OtherASC = I ? I->GetAbilitySystemComponent() : nullptr;
 		if (OtherASC && OtherASC->HasMatchingGameplayTag(State_Mark_MiladyUlt))
 			return Other;
 		if (CastChecked<IMobaCombatUnitInterface>(Other)->GetUnitTypeTag().MatchesTag(Unit_Structure))
