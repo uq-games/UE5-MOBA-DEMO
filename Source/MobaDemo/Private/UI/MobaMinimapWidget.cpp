@@ -189,9 +189,10 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	auto Box = [&](FVector2D P, FVector2D Extent, FLinearColor Fill, FLinearColor Outline, float Width, float Radius)
 	{
 		FSlateRoundedBoxBrush Brush(Fill, Radius, Outline, Width, FVector2f(Extent));
+		Brush.OutlineSettings.bUseBrushTransparency = false;
 		FSlateDrawElement::MakeBox(
 		    Elements, ++Z, Geo.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(FVector2f(P - Extent * .5))),
-		    &Brush);
+		    &Brush, ESlateDrawEffect::None, Fill);
 	};
 	const FLinearColor Gold(1, .71f, .24f), Cyan(.1f, .85f, 1), Red(1, .18f, .15f), Ink(.004f, .014f, .028f);
 	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint)

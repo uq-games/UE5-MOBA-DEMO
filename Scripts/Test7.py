@@ -114,7 +114,8 @@ def vault(server,clients,pcs):
  yield from clear(x,'W')
  events(z,True)
  yield from hold(b,'SkillW',pos(z),.36)
- yield .39  # Allow the 0.24 s leap and the release to reach the server.
+ # Release is followed by a 0.38 s montage contact and a possible network frame.
+ yield from waitfor(lambda:bool(events(z)),.60)
  check('release executes early',events(z)==[260] and not tagged(x,'State.Ability.LiuErWCharging') and dist(x,z)<230,events(z))
 def rush(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,210,480)
@@ -261,7 +262,8 @@ def forms(server,clients,pcs):
  press(b,'Move')
  yield from cast(r,'A',x,.38)
  values('domain takes ordinary AA damage',events(x),[60*.55/1.15])
- yield from cast(r,'Q',x,.31)  # The enemy's new slam contacts 0.15 s into its windup.
+ yield from cast(r,'Q',x,0)
+ yield from waitfor(lambda:len(events(x))>=2,.48)  # Sample after the 0.24 s Q contact.
  check('root stops move, blocks enemy stun',not tagged(x,'State.CrowdControl.Stun') and (pos(x)-spot).length()<10 and len(events(x))==2,events(x))
  values('domain mitigates basic and skill',events(x),[60*.55/1.15,161*.55/1.15])
  yield .04
@@ -272,11 +274,17 @@ def forms(server,clients,pcs):
  goto(x,-350,510)
  yield from clear(x,'W')
  ranged_start=pos(x)
- yield from cast(b,'W',around(x,400,0),.7)
+ yield from cast(b,'W',around(x,400,0),0)
+ # Haste starts on the server at landing, after windup and traversal.
+ haste='State.Buff.HainuoHaste'
+ yield from waitfor(lambda:tagged(x,haste),.86)
+ landed=now(server)
  anchor=x.get_editor_property('anchor')
  check('ranged W fixes anchor at start point',anchor and (pos(anchor)-ranged_start).length()<30 and dist(x,anchor)>250,(str(pos(x)),str(ranged_start)))
  values('same ranged W half haste',[attr(x,'MoveSpeed')],[445*1.2])
- yield 1.75
+ yield from waitfor(lambda:not tagged(x,haste),2.16)
+ elapsed=now(server)-landed
+ check('two second ranged haste from landing',not tagged(x,haste) and 1.87<=elapsed<=2.16,elapsed)
  values('haste expired',[attr(x,'MoveSpeed')],[445])
 def tower7(server,clients,pcs):
  x,z=heroes(server)

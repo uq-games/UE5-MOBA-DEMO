@@ -78,7 +78,9 @@ for h,names in locomotion.items():
         bind('Attack',aa[0],.24,attacks=aa,heavy_montage=heavy)
         bind('Q',action('Cleave','Q',.24,('Primary_Melee_E_Slow',.01,.958,.72)),.24)
         charge=action('Charge',None,0,('RMB_Targeting_Start',0,None,.22),('RMB_Targeting_Loop',0,None,.48),loop=True)
-        rush=action('Advance','W',.38,('RMB_Push',.075,.515,.31),('Primary_Melee_C_Slow',.205,.685,.34))
+        # The RMB push scales the pole far beyond the playable view mid-dash.
+        flip_end=min(.51,seq('Q_Flip_Fwd').get_play_length())
+        rush=action('Advance','W',.38,('Q_Flip_Fwd',0,flip_end,.31),('Primary_Melee_C_Slow',.205,.685,.34))
         bind('W',charge,.38,stages=[rush])
         bind('E',action('Pillar','E',.34,('Cast',0,None,.95)),.34)
     elif h=='Hainuo':

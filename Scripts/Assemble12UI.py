@@ -40,7 +40,9 @@ for i in range(3):
     place('Art'+k,x,-190,372,372,5,mid)
     for j,letter in enumerate('QWE'):
         paint('Seal'+k+letter,'HUD_SkillFrame',x+120*(j-1),96,79,79,8,mid,panel)
-image('DetailGlass',dock,0,323,1350,161,8,mid,panel)
+image('DetailGlass',dock,0,323,1440,169,8,mid,panel)
+place('PassiveDetails',0,283,1170,33,10,mid)
+place('HeroDetails',0,347,1170,93,10,mid)
 for name in ['SoloButton','LockHeroButton']:
     b=tree[name]
     b.modify()
@@ -59,19 +61,40 @@ image('Dock',dock,0,-87,962,188,0)
 place('HeroPortrait',-355,-86,106,106,1)
 image('HeroRim',portrait,-355,-86,126,126,2)
 image('MatchPanel',score,0,37,604,78,0,top)
+for n in ('MatchClock','BlueScore','RedScore','PersonalKills','PersonalDeaths','PersonalGold'):
+    w=tree[n]
+    w.modify()
+    w.set_render_translation(u.Vector2D(0,6))
+for n in ('HeroPortrait','NextIcon'):
+    w=tree[n]
+    w.modify()
+    brush=w.get_editor_property('brush')
+    brush.set_editor_property('draw_as',u.SlateBrushDrawType.ROUNDED_BOX)
+    w.set_editor_property('brush',brush)
+tree['ShopButton'].set_background_color(u.LinearColor(0,0,0,0))
+paint('ShopTrim','HUD_SkillFrame',386,-85,73,94,1)
 for i,k in enumerate('QWET'):
     paint('Carving'+k,'HUD_SkillFrame',-132+88*i,-105,84,84,3)
 for i in range(6):
     paint('Socket'+str(i),'HUD_SkillFrame',220+(i%3)*52,-111+(i//3)*52,49,49,4).set_render_opacity(.69)
 paint('MapRim','HUD_SkillFrame',149,149,279,279,3,corner)
-place('Minimap',149,149,260,260,2,corner,hit=True)
-image('QuickPlate',dock,46,0,100,121,0,left)
-place('QuickBuyButton',46,0,86,112,1,left,hit=True)
-place('NextIcon',46,-11,60,60,2,left)
-place('QuickRim',46,-11,76,76,3,left)
-paint('QuickTrim','HUD_SkillFrame',46,-11,68,68,4,left)
-label('NextItem',15,46,35,76,25,3,left,gold)
-label('QuickKey',12,75,14,30,24,5,left,gold,'[G]')
+mini=place('Minimap',149,149,260,260,2,corner,hit=True)
+# This embedded instance predates the compact map and can override the WBP defaults.
+u.log('PHASE12 nested map original '+str(mini.get_editor_property('world_min')))
+mini.set_editor_properties(dict(world_min=u.Vector2D(-6200,-1650),world_max=u.Vector2D(6200,1650)))
+quick_panel=sample12('HeroSelect_CardFrame',"""
+float4 frame=Texture2DSample(Artwork,ArtworkSampler,UV);
+float2 d=abs(UV-.5);
+float inside=1.-smoothstep(.45,.47,max(max(d.x,d.y),(d.x+d.y)*.54));
+return float4(lerp(float3(.005,.025,.045),frame.rgb,frame.a),max(frame.a,.94*inside));
+""")
+image('QuickPlate',quick_panel,51,0,101,124,0,left)
+place('QuickBuyButton',51,0,88,112,1,left,hit=True)
+place('NextIcon',51,-11,56,56,2,left)
+place('QuickRim',51,-11,67,67,3,left)
+paint('QuickTrim','HUD_SkillFrame',51,-11,65,65,4,left)
+label('NextItem',14,38,35,57,25,3,left,gold)
+label('QuickKey',11,75,35,27,24,5,left,gold,'[G]')
 v=image('DeathShade',shade,0,0,1,1,-1,corner)
 slot=v.get_editor_property('slot')
 slot.set_anchors(u.Anchors(u.Vector2D(0,0),u.Vector2D(1,1)))

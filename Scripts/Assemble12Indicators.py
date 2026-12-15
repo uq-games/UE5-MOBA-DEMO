@@ -72,12 +72,17 @@ main="""
 float edge=1.-smoothstep(1.6,4.5+aa,abs(d-3.));
 float core=max(edge,mark);
 float mask=smoothstep(-aa,aa,d);
-float3 color=lerp(PrimaryColor.rgb*1.38,CoreColor.rgb,saturate(.5*hot+.32*core));
-return float4(color*(1.+.68*core+hot),mask*saturate(wash+.88*core+hot)*lerp(1.,.7,Echo));
+// An ink keyline inside the luminous rail keeps it readable over pale stone.
+float ink=1.-smoothstep(1.5,3.8+aa,abs(d-8.));
+float3 shade=pow(saturate(PrimaryColor.rgb),float3(2.1,1.65,1.3));
+float3 color=lerp(shade*.43,shade*1.56,saturate(core+.4*hot));
+color=lerp(color,CoreColor.rgb*1.58,.63*hot);
+color=lerp(color,shade*.065,.9*ink*(1.-edge));
+return float4(color,mask*saturate(1.45*wash+.9*core+.68*ink+hot)*lerp(1.,.7,Echo));
 """
 outline="""
 float thin=1.-smoothstep(.8,1.8+aa,abs(d-2.));
-return float4(PrimaryColor.rgb*1.35,.16*thin);
+return float4(PrimaryColor.rgb*.78,.17*thin);
 """
 def material(kind,code,through):
     m=create(folder+'M12_'+kind+('_Outline' if through else ''),u.Material,u.MaterialFactoryNew())

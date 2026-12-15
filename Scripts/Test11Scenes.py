@@ -188,6 +188,7 @@ def sea11(server,clients,pcs):
 def volt11(server,clients,pcs):
     x,z,b,r=yield from show9(server,clients,pcs,525,1920)
     yield from cast(b,'Q',around(x,850,0),.27)
+    yield from waitfor(lambda:len(drones(server))==len(drones(b))==1,.32)
     check('single plane in both worlds',len(drones(server))==len(drones(b))==1)
     capture(b,'P11_05_Single')
     yield from cast(b,'Q',around(x,850,0),.02)

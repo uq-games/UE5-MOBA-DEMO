@@ -131,6 +131,14 @@ def structures11():
 resize()
 structures11()
 avenue()
+# The stacked red gateway cuts across the spawn point in the rotated team camera.
+# Scale the two sections together about the foot of the lower arch.
+for suffix,z,sz in [('A',6.,1.10),('B',745.,1.05)]:
+    gate=by['Red_Spire_Gate_'+suffix]
+    v,s=gate.get_actor_location(),gate.get_actor_scale3d()
+    place_at(gate,v.x,v.y,6.+(z-6.)*.29,(s.x,s.y,sz*.29))
+    origin,extent=gate.get_actor_bounds(False)
+    u.log(f'P12 red gate {suffix} max Z {origin.z+extent.z:.1f}')
 # Tile and medallion meshes are the visible skin of the walkable Deck.
 for name,actor in by.items():
     floor=name.startswith(('Deck_', 'Tile_')) or name in ('Center_Arena_Medallion','Center_Arena_OuterDisc')

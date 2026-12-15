@@ -39,6 +39,11 @@ def select_run(server,clients,pcs):
  for i in range(65):
   if len(units(server,H))==2 and all(pc.get_controlled_pawn() and pc.get_controlled_pawn().get_attribute_set() for pc in (b,r)):break
   yield .1
+ # Keep single-cast damage/cooldown probes isolated from unsolicited hits.
+ # auto12 verifies the unmodified default on both clients.
+ if case!='auto12':
+  for pc in (b,r):
+   pc.get_component_by_class(cls('ClickMoveComponent')).set_editor_property('auto_attack',False)
  state['battle']=G.get_time_seconds(server)
  yield .3
  check('both locked, selected pawns at fountains',all('IN_PROGRESS' in phase(w) for w in [server,*clients]) and all(ps(pc).get_editor_property('hero_locked_in') and pick(pc)==h and 'BP_Hero_'+h in pc.get_controlled_pawn().get_class().get_name() and abs(pos(pc.get_controlled_pawn()).x-sign*5500)<45 for pc,h,sign in zip((b,r),choices,(-1,1))),[phase(server),str(pos(b.get_controlled_pawn())),str(pos(r.get_controlled_pawn()))])

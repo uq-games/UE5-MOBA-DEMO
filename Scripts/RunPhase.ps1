@@ -16,10 +16,10 @@ if ($Action -eq 'Build'){
  if ($Phase -eq '10' -and ($scriptPath.EndsWith('/AssembleCombatFX.py') -or $scriptPath.EndsWith('/Assemble10Final.py'))) {
   $argsUE += '-MobaDomainOnly'
  }
- if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py')) {
+ if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test11Overhaul.py')) {
+ if ($scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE = @($argsUE) + '-LogCmds="LogTemp Verbose"'
  }
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
@@ -28,6 +28,26 @@ if ($Action -eq 'Build'){
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
+ if ($Phase -eq '12') {
+  $markers=@{
+   'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
+   'Assemble12Camera.py'='PHASE12 CAMERA PASS'
+   'Assemble12Indicators.py'='PHASE12 INDICATORS PASS 14/14'
+   'Assemble12UI.py'='PHASE12 UI PASS'
+   'build_mojia_1v1_map.py'='PHASE11 MAP PASS 6/6'
+   'Test12Polish.py'='PHASE12 POLISH PASS 5/5'
+   'Test11Overhaul.py'='PHASE11 OVERHAUL PASS 7/7'
+  }
+  $log="$out\$Action.log"
+  $expected=$markers[[IO.Path]::GetFileName($scriptPath)]
+  if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
+  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 12 gate failed. See $log"}
+  if ($scriptPath.EndsWith('/Test12Polish.py')) {
+   foreach ($hit in @('LiuEr_Leap','LiuEr_Pillar','LiuEr_Cleave','LiuEr_Advance','Hainuo_Traverse','Milady_Launch')) {
+    if (!(Select-String -LiteralPath $log -SimpleMatch "Authoritative montage contact AM12_$hit" -Quiet)) {throw "Missing contact $hit"}
+   }
+  }
+ }
  if ($Phase -eq '11') {
   $markers=@{
    'build_mojia_1v1_map.py'='PHASE11 MAP PASS 6/6'

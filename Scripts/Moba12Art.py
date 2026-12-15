@@ -19,7 +19,8 @@ for n in names:
     assert isinstance(t,u.Texture2D)
     t.modify()
     t.set_editor_properties(dict(compression_settings=u.TextureCompressionSettings.TC_EDITOR_ICON,
-        lod_group=u.TextureGroup.TEXTUREGROUP_UI,mip_gen_settings=u.TextureMipGenSettings.TMGS_NO_MIPMAPS,
+        lod_group=u.TextureGroup.TEXTUREGROUP_UI,mip_gen_settings=u.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
+        filter=u.TextureFilter.TF_TRILINEAR,
         address_x=u.TextureAddress.TA_CLAMP,address_y=u.TextureAddress.TA_CLAMP,srgb=True,never_stream=True))
     paintings[n[2:]]=save(t)
     u.log('PHASE12 IMPORT '+t.get_path_name())

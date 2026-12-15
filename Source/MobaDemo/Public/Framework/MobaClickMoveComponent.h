@@ -22,7 +22,7 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	void MoveFromPeek(FVector Fallback);
 	bool YieldToManualInput();
 	UPROPERTY(Transient, BlueprintReadOnly) bool bIdleAttackActive = false;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Combat")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat")
 	bool bAutoAttack = true;
 	UFUNCTION(BlueprintPure) FVector ProjectedDestination() const
 	{

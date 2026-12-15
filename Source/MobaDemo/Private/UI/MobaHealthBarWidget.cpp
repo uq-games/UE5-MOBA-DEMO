@@ -5,6 +5,7 @@
 #include "Components/WidgetComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "Character/MobaHeroCharacter.h"
+#include "Character/MobaMinionCharacter.h"
 #include "Structure/MobaStructureBase.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Components/Image.h"
@@ -40,6 +41,10 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
+	// Two opposing melee ranks can stand only one capsule diameter apart.
+	// Scale their plates uniformly so badges keep their silhouette.
+	const float PlateScale = InASC->GetAvatarActor()->IsA<AMobaMinionCharacter>() ? .57f : 1.f;
+	SetRenderScale(FVector2D(PlateScale, PlateScale));
 	Timeline = InASC->GetAvatarActor()->FindComponentByClass<UMobaStatusTimeline>();
 	if (Timeline.IsValid())
 		Timeline->Changed.AddUObject(this, &UMobaHealthBarWidget::RefreshStatus);
@@ -257,13 +262,24 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 	for (const auto& Player : State->PlayerArray)
 	{
 		const auto* Hero = IsValid(Player) ? Cast<AMobaHeroCharacter>(Player->GetPawn()) : nullptr;
-		if (!UMobaStatusTimeline::Visible(Hero))
+		if (Hero == Unit || !UMobaStatusTimeline::Visible(Hero))
 			continue;
 		const auto* Bar = Hero->FindComponentByClass<UWidgetComponent>();
 		FVector2D Point;
 		if (!Bar || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Bar->GetComponentLocation(), Point, true))
 			continue;
 		const FVector2D Gap = Origin + Shift - Point;
+		if (Unit->IsA<AMobaHeroCharacter>())
+		{
+			// In a duel lift the upper plate only. Break an exact tie in favour of the local player.
+			if (FMath::Abs(Gap.X) >= 207 || Gap.Y > 0 || (Gap.Y == 0 && Viewer->GetPawn() != Unit))
+				continue;
+			const auto* Plate = Bar->GetUserWidgetObject();
+			const auto* Badge = Plate ? Plate->GetWidgetFromName(TEXT("MarkBadgeContainer")) : nullptr;
+			const double Clearance = Badge && Badge->IsVisible() ? 110.0 : 68.0;
+			Shift.Y -= FMath::Max(0.0, Clearance + Gap.Y);
+			continue;
+		}
 		const double Below = bMarked ? 84.0 : 34.0;
 		if (FMath::Abs(Gap.X) >= 176 || Gap.Y <= -48 || Gap.Y >= Below)
 			continue;
@@ -274,7 +290,7 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 		else
 			Shift.Y += Vertical;
 	}
-	return Shift.GetClampedToMaxSize(70);
+	return Shift.GetClampedToMaxSize(Unit->IsA<AMobaHeroCharacter>() ? 110 : 70);
 }
 }
 
@@ -283,12 +299,14 @@ void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
 	Super::NativeTick(Geometry, Delta);
 	Lag.Update(HealthProgressBar, DamageLagBar, Delta);
 	const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
-	if (IsValid(Unit) && !Unit->IsA<AMobaHeroCharacter>() && !Unit->IsA<AMobaStructureBase>())
+	if (IsValid(Unit) && !Unit->IsA<AMobaStructureBase>())
 	{
 		const FVector2D Target = AvoidHeroBars(GetOwningPlayer(), Unit, MarkBadgeContainer && MarkBadgeContainer->IsVisible());
 		const FVector2D Previous = GetRenderTransform().Translation;
 		if (!Previous.Equals(Target, .1))
-			SetRenderTranslation(FMath::Vector2DInterpTo(Previous, Target, Delta, 28.f));
+			SetRenderTranslation(Unit->IsA<AMobaHeroCharacter>() && Target.Y < Previous.Y
+			                         ? Target
+			                         : FMath::Vector2DInterpTo(Previous, Target, Delta, 28.f));
 	}
 	if (BadgePulse > 0)
 	{
