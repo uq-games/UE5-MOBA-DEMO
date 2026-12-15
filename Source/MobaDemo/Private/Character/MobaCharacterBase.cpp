@@ -374,6 +374,8 @@ void AMobaCharacterBase::ApplyDeathPresentation()
 		return;
 	}
 	bDeathPresentationApplied = true;
+	if (IsValid(OverheadHealthBarComponent))
+		OverheadHealthBarComponent->SetVisibility(false);
 	if (GetNetMode() != NM_DedicatedServer && !IsHidden())
 		if (auto* Sound = DeathSound.LoadSynchronous())
 			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), .7f);
@@ -411,6 +413,8 @@ void AMobaCharacterBase::ResetDeathPresentation()
 		return;
 	}
 	bDeathPresentationApplied = false;
+	if (IsValid(OverheadHealthBarComponent))
+		OverheadHealthBarComponent->SetVisibility(true);
 
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, CapsulePawnResponse);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, CapsuleVisibilityResponse);

@@ -113,6 +113,9 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	FMobaDamageLag Lag;
 	bool bLastMelee = false;
 	float BadgePulse = 0;
+	float DeathOpacity = 0;
+	bool bShowDeath = false;
+	bool bCanQuickBuy = false;
 	virtual void NativeDestruct() override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI|Skills")

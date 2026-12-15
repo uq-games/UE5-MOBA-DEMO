@@ -2,7 +2,7 @@
 #include "AI/MobaNeutralCamp.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Materials/MaterialInterface.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Camera/MobaCameraControlComponent.h"
 #include "Character/MobaCharacterBase.h"
@@ -171,46 +171,43 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
                                       bool bEnabled) const
 {
 	const int32 Base = Super::NativePaint(Args, Geo, Clip, Elements, Layer, Style, bEnabled);
-	FPaintContext C(Geo, Clip, Elements, Base + 1, Style, bEnabled);
+	int32 Z = Base;
 	const FVector2D Size = Geo.GetLocalSize();
-	auto Line = [&](FVector2D A, FVector2D B, FLinearColor Color, float W)
-	{ UWidgetBlueprintLibrary::DrawLine(C, A, B, Color, true, W); };
-	auto Ring = [&](FVector2D Center, double R, FLinearColor Color, int Sides, float Width)
+	auto Sprite = [&](UObject* Resource, FVector2D P, FVector2D Dimensions, float Angle = 0.f)
 	{
-		TArray<FVector2D> Points;
-		Points.Reserve(Sides + 1);
-		for (int i = 0; i <= Sides; ++i)
-		{
-			double T = i * UE_TWO_PI / Sides;
-			Points.Add(Center + FVector2D(FMath::Cos(T), FMath::Sin(T)) * R);
-		}
-		UWidgetBlueprintLibrary::DrawLines(C, Points, Color, true, Width);
+		if (!Resource)
+			return;
+		FSlateBrush Brush;
+		Brush.SetResourceObject(Resource);
+		Brush.DrawAs = ESlateBrushDrawType::Image;
+		FSlateDrawElement::MakeRotatedBox(
+		    Elements, ++Z,
+		    Geo.ToPaintGeometry(FVector2f(Dimensions), FSlateLayoutTransform(FVector2f(P - Dimensions * .5))), &Brush,
+		    ESlateDrawEffect::None, Angle);
+	};
+	Sprite(Terrain, Size * .5, Size, LocalTeam == MobaTags::Team_Red ? PI : 0.f);
+	auto Box = [&](FVector2D P, FVector2D Extent, FLinearColor Fill, FLinearColor Outline, float Width, float Radius)
+	{
+		FSlateRoundedBoxBrush Brush(Fill, Radius, Outline, Width, FVector2f(Extent));
+		FSlateDrawElement::MakeBox(
+		    Elements, ++Z, Geo.ToPaintGeometry(FVector2f(Extent), FSlateLayoutTransform(FVector2f(P - Extent * .5))),
+		    &Brush);
 	};
 	const FLinearColor Gold(1, .71f, .24f), Cyan(.1f, .85f, 1), Red(1, .18f, .15f), Ink(.004f, .014f, .028f);
-	const FVector2D Pad(10, 10);
-	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.035f, .095f, .12f), 38);
-	Line(FVector2D(Pad.X, Size.Y - Pad.Y), FVector2D(Size.X - Pad.X, Pad.Y), FLinearColor(.16f, .29f, .32f), 1.5f);
 	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint)
 	{
-		TArray<FVector2D> Points;
+		TArray<FVector2f> Points;
 		for (int32 I = 0; I <= 32; ++I)
 		{
 			const float Angle = -HALF_PI + UE_TWO_PI * Amount * I / 32.f;
-			Points.Add(P + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius);
+			Points.Emplace(FVector2f(P + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius));
 		}
 		if (Amount > 0)
-			UWidgetBlueprintLibrary::DrawLines(C, Points, Tint, true, 2.f);
+			FSlateDrawElement::MakeLines(Elements, ++Z, Geo.ToPaintGeometry(), Points, ESlateDrawEffect::None, Tint,
+			                             true, 1.6f);
 	};
-	auto Rect = [&](FVector2D P, FVector2D R, FLinearColor Color)
-	{
-		const FVector2D D(R.X, -R.Y);
-		Line(P - R, P + D, Color, 2);
-		Line(P + D, P + R, Color, 2);
-		Line(P + R, P - D, Color, 2);
-		Line(P - D, P - R, Color, 2);
-	};
-	Rect(Size * .5f, Size * .5f - FVector2D(2, 2), FLinearColor(.35f, .29f, .16f));
-	Rect(CameraUV * Size, Size * FVector2D(.088f, .059f), FLinearColor(1, 1, 1, .68f));
+	Box(CameraUV * Size, Size * FVector2D(.176, .118), FLinearColor::Transparent, FLinearColor(1, 1, 1, .72f), 1.3f,
+	    1.f);
 	TArray<FVector2D, TInlineAllocator<10>> Occupied;
 	TOptional<FVector2D> Crab;
 	for (bool Heroes : {false, true})
@@ -240,10 +237,9 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 				FSlateRoundedBoxBrush Brush(FLinearColor::White, 13.f, Extent);
 				Brush.SetResourceObject(M.Portrait);
 				FSlateDrawElement::MakeBox(
-				    Elements, ++C.MaxLayer,
-				    Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(FVector2f(P) - Extent * .5f)), &Brush);
-				Ring(P, 14, Ink, 32, 4);
-				Ring(P, 14, Color, 32, 2);
+				    Elements, ++Z, Geo.ToPaintGeometry(Extent, FSlateLayoutTransform(FVector2f(P) - Extent * .5f)),
+				    &Brush);
+				Box(P, {30, 30}, FLinearColor::Transparent, Color, 2, 15);
 				continue;
 			}
 			const bool Building = M.UnitType.MatchesTag(MobaTags::Unit_Structure);
@@ -255,34 +251,16 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 				auto* ASC = Structure->GetAbilitySystemComponent();
 				Occupied.Add(P);
 				const bool Core = M.UnitType == MobaTags::Unit_Structure_Nexus;
-				if (Core)
-				{
-					Ring(P, 10, Ink, 8, 4);
-					Ring(P, 9, Gold, 8, 2);
-					Line(P - FVector2D(0, 4), P + FVector2D(0, 4), Color, 10);
-					Ring(P, 4, Color, 4, 5);
-					Ring(P, 3, FLinearColor::White, 4, 2);
-					if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
-						Ring(P, 13, {.75f, 1, .82f}, 32, 1.5f);
-				}
-				else
-				{
-					for (bool Border : {true, false})
-					{
-						const auto Fill = Border ? Gold : Color;
-						const float Extra = Border ? 2.5f : 0.f;
-						Line(P - FVector2D(0, 4), P + FVector2D(0, 6), Fill, 10 + Extra);
-						for (int X : {-5, 0, 5})
-							Line(P + FVector2D(X, -7), P + FVector2D(X, -2), Fill, 3 + Extra);
-						Line(P + FVector2D(-7, 6), P + FVector2D(7, 6), Fill, 3 + Extra);
-					}
-					Line(P + FVector2D(0, 1), P + FVector2D(0, 6), Ink, 3);
-					if (ASC && (M.bFriendly || UMobaStatusTimeline::Visible(Structure)))
-						Arc(P, 11,
-						    ASC->GetNumericAttribute(UMobaAttributeSet::GetHealthAttribute()) /
-						        FMath::Max(1.f, ASC->GetNumericAttribute(UMobaAttributeSet::GetMaxHealthAttribute())),
-						    Color);
-				}
+				const bool Blue = M.Team == MobaTags::Team_Blue;
+				Sprite(Core ? (Blue ? BlueCrystal : RedCrystal) : (Blue ? BlueTower : RedTower), P,
+				       Core ? FVector2D(26, 26) : FVector2D(22, 22));
+				if (Core && ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Structure_Protected))
+					Arc(P, 13, 1, {.75f, 1, .82f});
+				if (!Core && ASC && (M.bFriendly || UMobaStatusTimeline::Visible(Structure)))
+					Arc(P, 12,
+					    ASC->GetNumericAttribute(UMobaAttributeSet::GetHealthAttribute()) /
+					        FMath::Max(1.f, ASC->GetNumericAttribute(UMobaAttributeSet::GetMaxHealthAttribute())),
+					    Color);
 				continue;
 			}
 			if (M.UnitType == MobaTags::Unit_Neutral_Crab)
@@ -292,16 +270,10 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 				continue;
 			}
 			const double R = Heroes ? 9. : (M.UnitType.MatchesTag(MobaTags::Unit_Minion) ? 3. : 4.5f);
-			const int N = Heroes ? 14 : 4;
-			Ring(P, R + 1, Ink, N, 3);
-			Ring(P, R * .65f, Color, N, static_cast<float>(R * .83));
-			if (Heroes)
-				Ring(P, R, FLinearColor::White, N, 1.7f);
+			Box(P, {R * 2, R * 2}, Color, Ink, 1.f, R);
 		}
-	// Keep the real UV for camera controls. Displace overlapping badges only in
-	// Slate, with a leader to the underlying location. Never consider hidden
-	// units.
-	auto Place = [&](FVector2D Origin, FLinearColor Tint)
+	// Keep overlapping special badges near their true positions. Input always uses the real UV.
+	auto Place = [&](FVector2D Origin)
 	{
 		auto Free = [&](FVector2D P)
 		{
@@ -318,8 +290,7 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 					const FVector2D P = Origin + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
 					if (Free(P))
 					{
-						Line(Origin, P, Ink, 3);
-						Line(Origin, P, Tint, 1);
+						Box(Origin, {5, 5}, Gold, Ink, 1.f, 2.5f);
 						Occupied.Add(P);
 						return P;
 					}
@@ -330,16 +301,7 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	};
 	if (Crab.IsSet())
 	{
-		const auto P = Place(Crab.GetValue(), Gold);
-		Ring(P, 6, Ink, 20, 5);
-		Ring(P, 3, Gold, 16, 5);
-		for (int X : {-1, 1})
-		{
-			const auto Tip = P + FVector2D(X * 8, -5);
-			Line(P + FVector2D(X * 4, 0), Tip, Gold, 2.5f);
-			Ring(Tip, 1.6, Gold, 8, 2);
-			Line(P + FVector2D(X * 3, 2), P + FVector2D(X * 7, 5), Gold, 2);
-		}
+		Sprite(CrabIcon, Place(Crab.GetValue()), {25, 25});
 	}
 	if (const auto* GS = GetWorld()->GetGameState())
 		for (TActorIterator<AMobaNeutralCampSpawner> It(GetWorld()); It; ++It)
@@ -348,8 +310,8 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 			const float Left = It->NextSpawnTime - GS->GetServerWorldTimeSeconds();
 			if (!Creep || Creep->GetUnitTypeTag() != MobaTags::Unit_Neutral_Crab || Left <= 0)
 				continue;
-			const auto P = Place(WorldToMinimapUV(It->GetActorLocation(), LocalTeam) * Size, Gold);
-			Ring(P, 6, Ink, 24, 4);
+			const auto P = Place(WorldToMinimapUV(It->GetActorLocation(), LocalTeam) * Size);
+			Box(P, {14, 14}, Ink, Gold, 1, 7);
 			Arc(P, 6,
 			    FMath::Clamp(Left / FMath::Max(1.f, It->NextSpawnTime <= It->InitialSpawnDelay + 10
 			                                            ? It->InitialSpawnDelay
@@ -363,12 +325,10 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 		const auto* Sea = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
 		if (Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
 		{
-			const auto Badge = Place(AnchorUV * Size, Cyan);
-			Ring(Badge, 7, Ink, 4, 5);
-			Ring(Badge, 7, Cyan, 24, 2.5f);
-			Ring(Badge, 3, Gold, 4, 2.f);
+			const auto Badge = Place(AnchorUV * Size);
+			Sprite(AnchorIcon, Badge, {22, 22});
 			Arc(Badge, 10, Sea->Anchor->RemainingFraction(), Gold);
 		}
 	}
-	return C.MaxLayer;
+	return Z;
 }

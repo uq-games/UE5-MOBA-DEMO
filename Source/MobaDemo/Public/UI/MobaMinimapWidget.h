@@ -25,6 +25,13 @@ class MOBADEMO_API UMobaMinimapWidget : public UUserWidget
 	FVector2D WorldMin = FVector2D(-6200, -1650);
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	FVector2D WorldMax = FVector2D(6200, 1650);
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> Terrain;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> BlueTower;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> RedTower;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> BlueCrystal;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> RedCrystal;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> CrabIcon;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UTexture2D> AnchorIcon;
 	UPROPERTY(BlueprintReadOnly, Transient) TArray<FMobaMinimapMarker> Markers;
 	UPROPERTY(BlueprintReadOnly, Transient) bool bHasLocalAnchor = false;
 	UPROPERTY(BlueprintReadOnly, Transient)

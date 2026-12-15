@@ -92,15 +92,14 @@ void UMobaHUDWidget::RefreshSelection()
 			continue;
 		Button->SetIsEnabled(!PS->bHeroLockedIn);
 		Button->SetRenderTranslation(FVector2D((3 - N) * 145, 0));
-		Button->SetBackgroundColor(Def->HeroId == PS->SelectedHeroId ? FLinearColor(.62f, .36f, .1f)
-		                                                             : FLinearColor(.06f, .17f, .25f));
+		Button->SetBackgroundColor(FLinearColor::Transparent);
 		if (auto* Rim = GetWidgetFromName(*FString::Printf(TEXT("Focus%d"), I)))
-			Rim->SetRenderOpacity(Def->HeroId == PS->SelectedHeroId ? 1.f : .16f);
+			Rim->SetRenderOpacity(Def->HeroId == PS->SelectedHeroId ? 1.f : .52f);
 	}
 	const auto* Def = GS->Hero(PS->SelectedHeroId);
 	if (auto* Lock = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
 		Lock->SetIsEnabled(Def && !PS->bHeroLockedIn);
-	Label("LockLabel", PS->bHeroLockedIn ? TEXT("已锁定") : TEXT("锁定（2P 联机）"));
+	Label("LockLabel", PS->bHeroLockedIn ? TEXT("已锁定") : TEXT("锁定英雄"));
 	// Preview the first card until a player makes a choice. Only a replicated selection can be locked.
 	const auto* Preview = Def ? Def : (N ? GS->HeroCatalog[0].Get() : nullptr);
 	if (!Preview)

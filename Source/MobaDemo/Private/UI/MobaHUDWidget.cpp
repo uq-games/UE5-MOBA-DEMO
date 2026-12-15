@@ -293,8 +293,14 @@ void UMobaHUDWidget::RefreshTimers()
 	    bRespawning
 	        ? static_cast<float>(FMath::Max(0.0, Player->GetRespawnEndTime() - GameState->GetServerWorldTimeSeconds()))
 	        : 0.0f;
-	if (RespawnCountdown)
-		RespawnCountdown->SetText(bRespawning ? FText::AsNumber(FMath::CeilToInt(Remaining)) : FText::GetEmpty());
+	bShowDeath = bRespawning && Remaining > 0 && !bDisplayedResult;
+	// Keep the last complete second while fading out. Both counters use server time.
+	if (bShowDeath)
+	{
+		const FString Seconds = FString::FromInt(FMath::CeilToInt(Remaining));
+		Label9("RespawnCountdown", Seconds);
+		Label9("PortraitSeconds", Seconds);
+	}
 	OnRespawnStateUpdated(bRespawning, Remaining);
 
 	const UMobaAbilitySystemComponent* ASC = OwnASC.Get();
@@ -412,6 +418,7 @@ void UMobaHUDWidget::RefreshEconomy()
 	Label9("LevelBadge", FString::FromInt(Data.Level));
 	const auto* Next = PS->Inventory->Recommended();
 	const bool Ready = Next && Next->Cost <= Data.Gold;
+	bCanQuickBuy = Ready;
 	if (auto* Button = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 	{
 		Button->SetVisibility(Next ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -420,7 +427,7 @@ void UMobaHUDWidget::RefreshEconomy()
 	}
 	Picture("NextIcon", Next ? Next->Icon.Get() : nullptr);
 	Label9("NextItem", Next ? FString::FromInt(Next->Cost) : FString());
-	for (const FName Id : {FName("QuickRim"), FName("QuickKey")})
+	for (const FName Id : {FName("QuickRim"), FName("QuickKey"), FName("QuickPlate"), FName("QuickTrim")})
 		if (auto* Art = GetWidgetFromName(Id))
 			Art->SetVisibility(Next ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	if (auto* Rim = Cast<UImage>(GetWidgetFromName("QuickRim")))
@@ -478,6 +485,22 @@ void UMobaHUDWidget::NativeTick(const FGeometry& Geometry, float Delta)
 {
 	Super::NativeTick(Geometry, Delta);
 	Lag.Update(HealthBar, DamageLagBar, Delta);
+	if (auto* Trim = GetWidgetFromName("QuickTrim"))
+		Trim->SetRenderOpacity(bCanQuickBuy ? .82f + .18f * FMath::Cos(GetWorld()->GetTimeSeconds()*5.f) : .5f);
+	if (bShowDeath || DeathOpacity > 0.f)
+	{
+		DeathOpacity = FMath::FInterpConstantTo(DeathOpacity, bShowDeath ? 1.f : 0.f, Delta, 5.f);
+		for (FName Id : {FName("DeathShade"), FName("DeathBanner"), FName("DeathCaption"),
+		                 FName("RespawnCountdown"), FName("PortraitSeconds")})
+			if (auto* Part = GetWidgetFromName(Id))
+			{
+				Part->SetVisibility(DeathOpacity > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+				Part->SetRenderOpacity(DeathOpacity);
+			}
+		if (auto* Face = Cast<UImage>(GetWidgetFromName("HeroPortrait")))
+			Face->SetColorAndOpacity(FLinearColor::LerpUsingHSV(FLinearColor::White,
+				FLinearColor(.12f,.13f,.16f), DeathOpacity));
+	}
 	if (BadgePulse > 0)
 	{
 		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);
