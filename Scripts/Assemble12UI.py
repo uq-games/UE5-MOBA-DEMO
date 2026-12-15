@@ -41,8 +41,6 @@ for i in range(3):
     for j,letter in enumerate('QWE'):
         paint('Seal'+k+letter,'HUD_SkillFrame',x+120*(j-1),96,79,79,8,mid,panel)
 image('DetailGlass',dock,0,323,1440,169,8,mid,panel)
-place('PassiveDetails',0,283,1170,33,10,mid)
-place('HeroDetails',0,347,1170,93,10,mid)
 for name in ['SoloButton','LockHeroButton']:
     b=tree[name]
     b.modify()
@@ -61,10 +59,6 @@ image('Dock',dock,0,-87,962,188,0)
 place('HeroPortrait',-355,-86,106,106,1)
 image('HeroRim',portrait,-355,-86,126,126,2)
 image('MatchPanel',score,0,37,604,78,0,top)
-for n in ('MatchClock','BlueScore','RedScore','PersonalKills','PersonalDeaths','PersonalGold'):
-    w=tree[n]
-    w.modify()
-    w.set_render_translation(u.Vector2D(0,6))
 for n in ('HeroPortrait','NextIcon'):
     w=tree[n]
     w.modify()
@@ -93,21 +87,15 @@ place('QuickBuyButton',51,0,88,112,1,left,hit=True)
 place('NextIcon',51,-11,56,56,2,left)
 place('QuickRim',51,-11,67,67,3,left)
 paint('QuickTrim','HUD_SkillFrame',51,-11,65,65,4,left)
-label('NextItem',14,38,35,57,25,3,left,gold)
-label('QuickKey',11,75,35,27,24,5,left,gold,'[G]')
 v=image('DeathShade',shade,0,0,1,1,-1,corner)
 slot=v.get_editor_property('slot')
 slot.set_anchors(u.Anchors(u.Vector2D(0,0),u.Vector2D(1,1)))
 slot.set_alignment(u.Vector2D(0,0))
 slot.set_offsets(u.Margin(0,0,0,0))
 image('DeathBanner',banner,0,196,440,114,12,top)
-label('DeathCaption',17,-30,196,152,48,13,top,(1,.82,.64),'复活倒计时')
-label('RespawnCountdown',31,62,195,69,64,13,top,gold)
 label('PortraitSeconds',35,-355,-86,90,80,8,bottom,white)
-for n in ('DeathShade','DeathBanner','DeathCaption','RespawnCountdown','PortraitSeconds'):
+for n in ('DeathShade','DeathBanner','PortraitSeconds'):
     tree[n].set_visibility(hidden)
-finish()
-opening('WBP_OverheadHealthBar','OverheadTracks')
-hide(*(n for n in tree if 'respawn' in n.lower()))
-finish()
+# Use the same layout for a clean art assembly and a typography-only rebuild.
+exec((scripts/'AlignMobaUI.py').read_text(encoding='utf8'))
 u.log('PHASE12 UI PASS')

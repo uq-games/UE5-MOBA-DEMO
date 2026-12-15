@@ -16,6 +16,9 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	static FString DescribeHeroGraph(class UAnimBlueprint* Blueprint);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static void SizeShowcase(class APlayerController* Player);
+	// Absolute center XY and painted size ZW, sampled after Slate has rendered the widget.
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static FVector4 MeasureWidget(class UWidget* Widget);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool CaptureGame(class APlayerController* Player, const FString& Name);
 

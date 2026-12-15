@@ -7,6 +7,7 @@
 #include "Animation/AnimBlueprint.h"
 #include "Animation/AnimSequence.h"
 #include "Components/Button.h"
+#include "Components/Widget.h"
 #include "Blueprint/UserWidget.h"
 #include "Widgets/SWidget.h"
 #include "EdGraph/EdGraph.h"
@@ -332,6 +333,19 @@ void UMobaAnimTools::SizeShowcase(APlayerController* Player)
 		}
 	}
 }
+
+FVector4 UMobaAnimTools::MeasureWidget(UWidget* Widget)
+{
+	if (!IsValid(Widget))
+		return FVector4(0, 0, 0, 0);
+
+	const FGeometry& Geometry = Widget->GetPaintSpaceGeometry();
+	const FVector2D Size(Geometry.GetLocalSize());
+	const FVector2D Center(Geometry.LocalToAbsolute(Size * .5));
+	const FVector2D Extent(Geometry.GetAbsoluteSize());
+	return FVector4(Center.X, Center.Y, Extent.X, Extent.Y);
+}
+
 bool UMobaAnimTools::CaptureGame(APlayerController* Player, const FString& Name)
 {
 	auto* Local = Player ? Player->GetLocalPlayer() : nullptr;

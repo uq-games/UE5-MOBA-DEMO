@@ -16,7 +16,7 @@ if ($Action -eq 'Build'){
  if ($Phase -eq '10' -and ($scriptPath.EndsWith('/AssembleCombatFX.py') -or $scriptPath.EndsWith('/Assemble10Final.py'))) {
   $argsUE += '-MobaDomainOnly'
  }
- if ($scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
+ if ($scriptPath.EndsWith('/TestMobaUI.py') -or $scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
  if ($scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
@@ -28,6 +28,12 @@ if ($Action -eq 'Build'){
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
+ if ($scriptPath.EndsWith('/TestMobaUI.py') -or $scriptPath.EndsWith('/AlignMobaUI.py')) {
+  $log="$out\$Action.log"
+  $expected=if ($scriptPath.EndsWith('/TestMobaUI.py')) {'MOBA UI LAYOUT PASS 10/10'} else {'MOBA TYPOGRAPHY PASS 3/3'}
+  if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
+      (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
+ }
  if ($Phase -eq '12') {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
