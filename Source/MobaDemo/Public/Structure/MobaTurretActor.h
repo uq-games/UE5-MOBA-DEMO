@@ -4,26 +4,12 @@
 #include "MobaTurretActor.generated.h"
 
 class AMobaProjectileBase;
-UCLASS()
-class MOBADEMO_API AMobaTurretActor : public AMobaStructureBase
+UCLASS(Abstract)
+class MOBADEMO_API AMobaDefensiveStructure : public AMobaStructureBase
 {
 	GENERATED_BODY()
   public:
-	AMobaTurretActor();
-	bool RewindTower();
-
-  private:
-	struct FMobaTurretSnapshot
-	{
-		double Timestamp;
-		float Health;
-		bool bDestroyed;
-	};
-	TArray<FMobaTurretSnapshot> History;
-	FTimerHandle Sampling;
-	void SampleHealth();
-
-  public:
+	AMobaDefensiveStructure();
 	UFUNCTION(BlueprintPure, Category = "Attack") AActor* GetLockedTarget() const
 	{
 		return CurrentTarget;
@@ -57,14 +43,36 @@ class MOBADEMO_API AMobaTurretActor : public AMobaStructureBase
 	UFUNCTION(BlueprintImplementableEvent)
 	void OnTurretTargetChanged(AActor* NewTarget, bool bIsTargetingLocalPlayer);
 
+	void SetTarget(AActor* NewTarget);
+	void Scan();
+	FTimerHandle ScanTimer;
   private:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentTarget)
 	TObjectPtr<AActor> CurrentTarget;
 	UFUNCTION()
 	void OnRep_CurrentTarget();
-	void SetTarget(AActor* NewTarget);
-	void Scan();
 	void OnDamage(AActor& Victim, AActor* Attacker, float Damage);
-	FTimerHandle ScanTimer;
 	double NextShot = 0;
+};
+
+UCLASS()
+class MOBADEMO_API AMobaTurretActor : public AMobaDefensiveStructure
+{
+	GENERATED_BODY()
+  public:
+	AMobaTurretActor();
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	bool RewindTower();
+
+  private:
+	struct FMobaTurretSnapshot
+	{
+		double Timestamp;
+		float Health;
+		bool bDestroyed;
+	};
+	TArray<FMobaTurretSnapshot> History;
+	FTimerHandle Sampling;
+	void SampleHealth();
 };

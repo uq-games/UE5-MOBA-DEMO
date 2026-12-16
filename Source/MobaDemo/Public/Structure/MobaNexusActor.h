@@ -1,10 +1,10 @@
 #pragma once
 
-#include "Structure/MobaStructureBase.h"
+#include "Structure/MobaTurretActor.h"
 #include "MobaNexusActor.generated.h"
 
 UCLASS()
-class MOBADEMO_API AMobaNexusActor : public AMobaStructureBase
+class MOBADEMO_API AMobaNexusActor : public AMobaDefensiveStructure
 {
 	GENERATED_BODY()
   public:

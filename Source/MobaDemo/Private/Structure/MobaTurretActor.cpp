@@ -16,9 +16,8 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Character/MobaMinionCharacter.h"
 
-AMobaTurretActor::AMobaTurretActor()
+AMobaDefensiveStructure::AMobaDefensiveStructure()
 {
-	UnitTypeTag = MobaTags::Unit_Structure_Tower;
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	TargetBeam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TargetBeam"));
@@ -26,10 +25,15 @@ AMobaTurretActor::AMobaTurretActor()
 	TargetBeam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TargetBeam->SetVisibility(false);
 }
-void AMobaTurretActor::BeginPlay()
+void AMobaDefensiveStructure::BeginPlay()
 {
 	// Placed towers can still have a serialized Phase 9 ring. Reuse it on clients,
 	// and remove it before component BeginPlay in single-process dedicated PIE.
+	TargetBeam->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	TargetBeam->SetReceivesDecals(false);
+	if (GetNetMode() != NM_DedicatedServer)
+		TargetBeam->SetVectorParameterValueOnMaterials(TEXT("Tint"),
+		    TeamTag == MobaTags::Team_Blue ? FVector(.04, .45, 4.) : FVector(4., .018, .035));
 	const bool ShowRange = GetNetMode() != NM_DedicatedServer && RangeRingMaterial;
 	RangeRingDecal = nullptr;
 	for (auto* Decal : TInlineComponentArray<UDecalComponent*>(this))
@@ -56,15 +60,137 @@ void AMobaTurretActor::BeginPlay()
 		if (!RangeRingDecal->IsRegistered())
 			RangeRingDecal->RegisterComponent();
 		Ring = RangeRingDecal->CreateDynamicMaterialInstance();
-		GetWorldTimerManager().SetTimer(RangeCheck, this, &AMobaTurretActor::UpdateWarning, .066f, true);
+		GetWorldTimerManager().SetTimer(RangeCheck, this, &AMobaDefensiveStructure::UpdateWarning, .066f, true);
 	}
+	if (!HasAuthority())
+		return;
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+		GM->OnUnitDamaged.AddUObject(this, &AMobaDefensiveStructure::OnDamage);
+	GetWorldTimerManager().SetTimer(ScanTimer, this, &AMobaDefensiveStructure::Scan, 0.2f, true);
+}
+void AMobaDefensiveStructure::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorldTimerManager().ClearTimer(ScanTimer);
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+		GM->OnUnitDamaged.RemoveAll(this);
+	GetWorldTimerManager().ClearTimer(RangeCheck);
+	Super::EndPlay(Reason);
+}
+void AMobaDefensiveStructure::StopAttacking()
+{
+	GetWorldTimerManager().ClearTimer(ScanTimer);
+	SetTarget(nullptr);
+}
+void AMobaDefensiveStructure::SetTarget(AActor* NewTarget)
+{
+	if (CurrentTarget == NewTarget)
+		return;
+	CurrentTarget = NewTarget;
+	OnRep_CurrentTarget();
+	ForceNetUpdate();
+}
+void AMobaDefensiveStructure::OnRep_CurrentTarget()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+		return;
+	SetActorTickEnabled(IsValid(CurrentTarget));
+	TargetBeam->SetVisibility(IsValid(CurrentTarget));
+	if (CurrentTarget)
+		Tick(0.f);
+	auto* PC = GetWorld()->GetFirstPlayerController();
+	OnTurretTargetChanged(CurrentTarget, PC && PC->GetPawn() == CurrentTarget && CurrentTarget != nullptr);
+}
+void AMobaDefensiveStructure::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!IsValid(CurrentTarget) || IsUnitDead() || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	{
+		TargetBeam->SetVisibility(false);
+		SetActorTickEnabled(false);
+		return;
+	}
+	const FVector Start = GetActorTransform().TransformPosition(MuzzleOffset);
+	const FVector Delta = CurrentTarget->GetActorLocation() - Start;
+	TargetBeam->SetWorldLocationAndRotation(Start + 0.5 * Delta, Delta.Rotation());
+	TargetBeam->SetWorldScale3D(FVector(Delta.Size() / 100.f, 0.038, 0.038));
+}
+void AMobaDefensiveStructure::OnDamage(AActor& Victim, AActor* Attacker, float)
+{
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(&Victim);
+	if (IsUnitDead() || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended) || !Unit || !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
+	    IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim) != TeamTag ||
+	    !IMobaCombatUnitInterface::CanAttack(this, Attacker))
+		return;
+	if (CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) &&
+	    EdgeDistance(*this, *Attacker) <= AttackRange)
+	{
+		// A dash can bring the attacker under the tower between two vision samples.
+		if (!UMobaVisionSubsystem::CanSee(this, Attacker))
+			GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Update();
+		if (UMobaVisionSubsystem::CanSee(this, Attacker))
+			SetTarget(Attacker);
+	}
+}
+void AMobaDefensiveStructure::Scan()
+{
+	if (IsUnitDead() || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	{
+		StopAttacking();
+		return;
+	}
+	if (!IMobaCombatUnitInterface::CanAttack(this, CurrentTarget) ||
+	    !UMobaVisionSubsystem::CanSee(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
+		SetTarget(FindTarget(*this, AttackRange, true));
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!CurrentTarget || Now < NextShot || ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))
+		return;
+	const FVector Origin = GetActorTransform().TransformPosition(MuzzleOffset);
+	AMobaProjectileBase::Launch(*this, ProjectileClass, Origin,
+	                            (CurrentTarget->GetActorLocation() - Origin).GetSafeNormal(), CurrentTarget,
+	                            DamageEffectClass, BaseAttackDamage);
+	NextShot = Now + FMath::Max(0.1f, AttackInterval);
+}
+void AMobaDefensiveStructure::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaDefensiveStructure, CurrentTarget);
+}
+
+void AMobaDefensiveStructure::UpdateWarning()
+{
+	auto* PC = GetWorld()->GetFirstPlayerController();
+	APawn* Local = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr;
+	bool Visible = Local && !IsUnitDead() && Ring && !ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended);
+	RangeRingDecal->SetVisibility(Visible);
+	if (!Visible)
+		return;
+	const bool Hostile = IMobaTeamAgentInterface::AreHostile(this, Local);
+	const bool Danger =
+	    Hostile && EdgeDistance(*this, *Local) < AttackRange + 95 &&
+	    (CurrentTarget == Local || !IsValid(CurrentTarget) || !CurrentTarget->IsA<AMobaMinionCharacter>());
+	Ring->SetScalarParameterValue("Danger", Danger ? 1.f : 0.f);
+	Ring->SetVectorParameterValue("PrimaryColor", Danger    ? FLinearColor(1, .012f, .018f)
+	                                              : Hostile ? FLinearColor(.69f, .29f, .048f)
+	                                                        : FLinearColor(.05f, .48f, .64f));
+	Ring->SetVectorParameterValue("CoreColor", Danger ? FLinearColor(1, .11f, .06f) : FLinearColor(.9f, .8f, .48f));
+}
+
+AMobaTurretActor::AMobaTurretActor()
+{
+	UnitTypeTag = MobaTags::Unit_Structure_Tower;
+}
+void AMobaTurretActor::BeginPlay()
+{
+	Super::BeginPlay();
 	if (!HasAuthority())
 		return;
 	SampleHealth();
 	GetWorldTimerManager().SetTimer(Sampling, this, &AMobaTurretActor::SampleHealth, .5f, true);
-	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
-		GM->OnUnitDamaged.AddUObject(this, &AMobaTurretActor::OnDamage);
-	GetWorldTimerManager().SetTimer(ScanTimer, this, &AMobaTurretActor::Scan, 0.2f, true);
+}
+void AMobaTurretActor::EndPlay(const EEndPlayReason::Type Reason)
+{
+	GetWorldTimerManager().ClearTimer(Sampling);
+	Super::EndPlay(Reason);
 }
 void AMobaTurretActor::SampleHealth()
 {
@@ -74,7 +200,7 @@ void AMobaTurretActor::SampleHealth()
 }
 bool AMobaTurretActor::RewindTower()
 {
-	if (!HasAuthority() || History.IsEmpty())
+	if (!HasAuthority() || UnitTypeTag != MobaTags::Unit_Structure_Tower || History.IsEmpty())
 		return false;
 	const double Cutoff = GetWorld()->GetTimeSeconds() - 5.;
 	const auto* Old = &History[0];
@@ -94,111 +220,4 @@ bool AMobaTurretActor::RewindTower()
 	Rewind.RawMagnitude = 255.f;
 	ASC->ExecuteGameplayCue(MobaTags::GameplayCue_Hainuo_TurretRewind, Rewind);
 	return true;
-}
-void AMobaTurretActor::EndPlay(const EEndPlayReason::Type Reason)
-{
-	GetWorldTimerManager().ClearTimer(ScanTimer);
-	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
-		GM->OnUnitDamaged.RemoveAll(this);
-	GetWorldTimerManager().ClearTimer(RangeCheck);
-	GetWorldTimerManager().ClearTimer(Sampling);
-	Super::EndPlay(Reason);
-}
-void AMobaTurretActor::StopAttacking()
-{
-	GetWorldTimerManager().ClearTimer(ScanTimer);
-	SetTarget(nullptr);
-}
-void AMobaTurretActor::SetTarget(AActor* NewTarget)
-{
-	if (CurrentTarget == NewTarget)
-		return;
-	CurrentTarget = NewTarget;
-	OnRep_CurrentTarget();
-	ForceNetUpdate();
-}
-void AMobaTurretActor::OnRep_CurrentTarget()
-{
-	if (GetNetMode() == NM_DedicatedServer)
-		return;
-	SetActorTickEnabled(IsValid(CurrentTarget));
-	TargetBeam->SetVisibility(IsValid(CurrentTarget));
-	if (CurrentTarget)
-		Tick(0.f);
-	auto* PC = GetWorld()->GetFirstPlayerController();
-	OnTurretTargetChanged(CurrentTarget, PC && PC->GetPawn() == CurrentTarget && CurrentTarget != nullptr);
-}
-void AMobaTurretActor::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	if (!IsValid(CurrentTarget) || IsUnitDead())
-	{
-		TargetBeam->SetVisibility(false);
-		SetActorTickEnabled(false);
-		return;
-	}
-	const FVector Start = GetActorTransform().TransformPosition(MuzzleOffset);
-	const FVector Delta = CurrentTarget->GetActorLocation() - Start;
-	TargetBeam->SetWorldLocationAndRotation(Start + 0.5 * Delta, Delta.Rotation());
-	TargetBeam->SetWorldScale3D(FVector(Delta.Size() / 100.f, 0.025, 0.025));
-}
-void AMobaTurretActor::OnDamage(AActor& Victim, AActor* Attacker, float)
-{
-	const auto* Unit = Cast<IMobaCombatUnitInterface>(&Victim);
-	if (IsUnitDead() || !Unit || !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
-	    IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim) != TeamTag ||
-	    !IMobaCombatUnitInterface::CanAttack(this, Attacker))
-		return;
-	if (CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) &&
-	    EdgeDistance(*this, *Attacker) <= AttackRange)
-	{
-		// A dash can bring the attacker under the tower between two vision samples.
-		if (!UMobaVisionSubsystem::CanSee(this, Attacker))
-			GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Update();
-		if (UMobaVisionSubsystem::CanSee(this, Attacker))
-			SetTarget(Attacker);
-	}
-}
-void AMobaTurretActor::Scan()
-{
-	if (IsUnitDead() || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
-	{
-		StopAttacking();
-		return;
-	}
-	if (!IMobaCombatUnitInterface::CanAttack(this, CurrentTarget) ||
-	    !UMobaVisionSubsystem::CanSee(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
-		SetTarget(FindTarget(*this, AttackRange, true));
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (!CurrentTarget || Now < NextShot || ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))
-		return;
-	const FVector Origin = GetActorTransform().TransformPosition(MuzzleOffset);
-	AMobaProjectileBase::Launch(*this, ProjectileClass, Origin,
-	                            (CurrentTarget->GetActorLocation() - Origin).GetSafeNormal(), CurrentTarget,
-	                            DamageEffectClass, BaseAttackDamage);
-	NextShot = Now + FMath::Max(0.1f, AttackInterval);
-}
-void AMobaTurretActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AMobaTurretActor, CurrentTarget);
-}
-
-void AMobaTurretActor::UpdateWarning()
-{
-	auto* PC = GetWorld()->GetFirstPlayerController();
-	APawn* Local = PC && PC->IsLocalController() ? PC->GetPawn() : nullptr;
-	bool Visible = Local && !IsUnitDead() && Ring;
-	RangeRingDecal->SetVisibility(Visible);
-	if (!Visible)
-		return;
-	const bool Hostile = IMobaTeamAgentInterface::AreHostile(this, Local);
-	const bool Danger =
-	    Hostile && EdgeDistance(*this, *Local) < AttackRange + 95 &&
-	    (CurrentTarget == Local || !IsValid(CurrentTarget) || !CurrentTarget->IsA<AMobaMinionCharacter>());
-	Ring->SetScalarParameterValue("Danger", Danger ? 1.f : 0.f);
-	Ring->SetVectorParameterValue("PrimaryColor", Danger    ? FLinearColor(1, .012f, .018f)
-	                                              : Hostile ? FLinearColor(.69f, .29f, .048f)
-	                                                        : FLinearColor(.05f, .48f, .64f));
-	Ring->SetVectorParameterValue("CoreColor", Danger ? FLinearColor(1, .11f, .06f) : FLinearColor(.9f, .8f, .48f));
 }

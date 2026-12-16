@@ -426,7 +426,7 @@ void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
 	HandleCombatReward(Victim, KillerActor, Type);
 	if (Type.MatchesTag(MobaTags::Unit_Structure_Tower))
 	{
-		if (auto* Tower = Cast<AMobaTurretActor>(&Victim))
+		if (auto* Tower = Cast<AMobaDefensiveStructure>(&Victim))
 			Tower->StopAttacking();
 		for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
 			It->RefreshProtectionState();
@@ -472,7 +472,7 @@ void AMobaGameMode::EndMatch(const FGameplayTag& Winner)
 			PS->Summons->Clear();
 	for (TActorIterator<AMobaLaneSpawner> It(GetWorld()); It; ++It)
 		It->StopSpawning();
-	for (TActorIterator<AMobaTurretActor> It(GetWorld()); It; ++It)
+	for (TActorIterator<AMobaDefensiveStructure> It(GetWorld()); It; ++It)
 		It->StopAttacking();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
