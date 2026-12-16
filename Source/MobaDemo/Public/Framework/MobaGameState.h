@@ -31,6 +31,12 @@ class MOBADEMO_API AMobaGameState : public AGameStateBase
 
   public:
 	AMobaGameState();
+	UPROPERTY(EditDefaultsOnly, Category="Presentation") TObjectPtr<class UMobaBattleAudio> BattleAudio;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+private:
+	TSharedPtr<struct FStreamableHandle> LoadedCues;
+public:
 	UPROPERTY(EditDefaultsOnly, Category = "Presentation") TObjectPtr<class UMobaCuePalette> CombatEffects;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TArray<TObjectPtr<class UMobaHeroDefinition>> HeroCatalog;
 	UPROPERTY(Replicated, BlueprintReadOnly) double HeroSelectEndTime = 0;

@@ -205,6 +205,7 @@ bool AMobaMilady::DamageEnemy(AActor* Enemy, float Amount)
 		return false;
 	auto Context = From->MakeEffectContext();
 	Context.AddInstigator(From->GetOwnerActor(), this);
+	Context.AddSourceObject(GetClass());
 	auto Spec = From->MakeOutgoingSpec(DamageEffect, 1, Context);
 	if (!Spec.IsValid())
 		return false;

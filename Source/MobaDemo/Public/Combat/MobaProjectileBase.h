@@ -22,6 +22,8 @@ class MOBADEMO_API AMobaProjectileBase : public AActor
 	GENERATED_BODY()
   public:
 	AMobaProjectileBase();
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TSoftObjectPtr<class USoundBase> ImpactSound;
+	UPROPERTY(EditDefaultsOnly, Category="Audio") TSoftObjectPtr<class USoundBase> LaunchSound;
 	static AMobaProjectileBase *Launch(AActor &Source, TSubclassOf<AMobaProjectileBase> Class, const FVector &Origin,
 									   const FVector &Direction, AActor *Target, TSubclassOf<UGameplayEffect> DamageEffect,
 									   float Damage);

@@ -1,4 +1,5 @@
 #include "Combat/MobaProjectileBase.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "GameFramework/Pawn.h"
 #include "Combat/MobaCombatUnitInterface.h"
@@ -56,6 +57,7 @@ void AMobaProjectileBase::BeginPlay()
 				FlightFX.Add(FX);
 		if (bLevelFlight)
 			Ribbon = AMobaVolumeFX::Create(this, "Spear", GetActorLocation(), GetActorRotation(), 0);
+		UMobaBattleAudio::Emit(this, LaunchSound, GetActorLocation());
 		OnProjectileLaunched();
 	}
 }
@@ -135,6 +137,8 @@ void AMobaProjectileBase::Impact(AActor& Target)
 	{
 		auto Context = SourceASC->MakeEffectContext();
 		Context.AddInstigator(SourceASC->GetOwnerActor(), GetOwner());
+		// Replicate a stable class reference, never the short-lived projectile instance.
+		Context.AddSourceObject(GetClass());
 		auto Spec = SourceASC->MakeOutgoingSpec(Effect, 1.f, Context);
 		if (Spec.IsValid())
 		{

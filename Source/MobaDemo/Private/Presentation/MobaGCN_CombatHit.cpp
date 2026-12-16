@@ -1,5 +1,8 @@
 #include "Presentation/MobaGCN_CombatHit.h"
-#include "Kismet/GameplayStatics.h"
+#include "Presentation/MobaBattleAudio.h"
+#include "Combat/MobaProjectileBase.h"
+#include "AbilitySystemBlueprintLibrary.h"
+#include "AbilitySystemComponent.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Presentation/MobaGCN_Sigil.h"
 #include "Presentation/MobaStatusTimeline.h"
@@ -43,11 +46,30 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		if(auto* Hero=Cast<AMobaHeroCharacter>(Parameters.GetEffectCauser()))
 			Hero->PlayLocalHitStop(.045f);
 	const bool Magic = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Magic);
-	auto* Sound = Ability ? (Critical ? Ability->CritSound : Ability->ImpactSound).LoadSynchronous() : nullptr;
-	if (!Sound)
-		Sound = HitSound.LoadSynchronous();
-	if (Sound)
-		UGameplayStatics::PlaySoundAtLocation(this, Sound, Target->GetActorLocation(), Critical ? .7f : .28f);
+	const auto* SourceClass = Cast<UClass>(Parameters.EffectContext.GetSourceObject());
+	const auto* Shot = SourceClass ? Cast<AMobaProjectileBase>(SourceClass->GetDefaultObject()) : nullptr;
+	const auto* Victim = Cast<IMobaCombatUnitInterface>(Target);
+	const auto* Attacker = Cast<IMobaCombatUnitInterface>(Parameters.GetEffectCauser());
+	const auto Type = Attacker ? Attacker->GetUnitTypeTag() : FGameplayTag();
+	if (Victim && Victim->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
+		UMobaBattleAudio::Play(Target, Type.MatchesTag(MobaTags::Unit_Hero) ? "StructureHit" : "SwarmStone");
+	else if (Shot && !Shot->ImpactSound.IsNull())
+		UMobaBattleAudio::Emit(Target, Shot->ImpactSound, Target->GetActorLocation());
+	else if (Ability && !Ability->ImpactSound.IsNull())
+	{
+		const auto& Clip = Critical && !Ability->CritSound.IsNull() ? Ability->CritSound : Ability->ImpactSound;
+		UMobaBattleAudio::Emit(Target, Clip, Target->GetActorLocation());
+	}
+	else if (Type.MatchesTag(MobaTags::Unit_Summon))
+		UMobaBattleAudio::Play(Target, "MechHit");
+	else if (SourceClass && SourceClass->IsChildOf(AMobaHeroCharacter::StaticClass()))
+	{
+		const auto* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
+		const bool Marked = ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Mark_MiladyUlt);
+		UMobaBattleAudio::Play(Target, Marked ? "MagneticHit" : "LaserHit", .65f);
+	}
+	else if (!Type.MatchesTag(MobaTags::Unit_Hero))
+		UMobaBattleAudio::Emit(Target, HitSound, Target->GetActorLocation());
 	bool bPlayedHit = false;
 	if (DamageNumberClass && FMath::IsFinite(Parameters.RawMagnitude) && Parameters.RawMagnitude > 0.0f)
 	{

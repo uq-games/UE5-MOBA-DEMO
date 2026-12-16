@@ -1,5 +1,10 @@
 #include "Framework/MobaGameState.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "Presentation/MobaBattleAudio.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundMix.h"
 #include "Hero/MobaHeroDefinition.h"
 #include "Character/MobaHeroCharacter.h"
 
@@ -65,4 +70,24 @@ void AMobaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AMobaGameState, BattleStart);
 	DOREPLIFETIME(AMobaGameState, MatchResult);
 	DOREPLIFETIME(AMobaGameState, HeroSelectEndTime);
+}
+
+void AMobaGameState::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!BattleAudio || GetNetMode() == NM_DedicatedServer || !GetWorld()->AllowAudioPlayback())
+		return;
+	TArray<FSoftObjectPath> Paths;
+	for (const auto& Entry : BattleAudio->Clips)
+		if (!Entry.Value.IsNull())
+			Paths.Add(Entry.Value.ToSoftObjectPath());
+	if (!BattleAudio->ImpactDuck.IsNull())
+		Paths.Add(BattleAudio->ImpactDuck.ToSoftObjectPath());
+	LoadedCues = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths);
+}
+
+void AMobaGameState::EndPlay(const EEndPlayReason::Type Reason)
+{
+	LoadedCues.Reset();
+	Super::EndPlay(Reason);
 }
