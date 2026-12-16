@@ -1,4 +1,12 @@
 #include "MobaAudioTools.h"
+#include "Presentation/MobaBattleAudio.h"
+#include "Components/AudioComponent.h"
+#include "ActiveSound.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "UObject/UObjectIterator.h"
 #include "EdGraph/EdGraphNode.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundClass.h"
@@ -132,4 +140,44 @@ bool UMobaAudioTools::VariantGraph(USoundCue* Cue, const TArray<USoundWave*>& Wa
 			return false;
 	}
 	return true;
+}
+
+int32 UMobaAudioTools::WorldComponents(AActor* Listener)
+{
+	if (!IsValid(Listener))
+		return -1;
+	int32 Count = 0;
+	for (TObjectIterator<UAudioComponent> It; It; ++It)
+		if (It->GetWorld() == Listener->GetWorld())
+			++Count;
+	return Count;
+}
+
+int32 UMobaAudioTools::ActiveVoices(AActor* Listener, FName Key)
+{
+	const auto* Bank = UMobaBattleAudio::Find(Listener);
+	const auto* Clip = Bank ? Bank->Clips.Find(Key) : nullptr;
+	auto* Device = Clip ? Listener->GetWorld()->GetAudioDeviceRaw() : nullptr;
+	if (!Device || !Clip->Get())
+		return -1;
+	int32 Count = 0;
+	FAudioThread::RunCommandOnAudioThread([Device, Sound = Clip->Get(), &Count]()
+	{
+		for (const auto* Voice : Device->GetActiveSounds())
+			if (Voice && Voice->GetSound() == Sound)
+				++Count;
+	});
+	FAudioCommandFence Fence;
+	Fence.BeginFence();
+	Fence.Wait();
+	return Count;
+}
+
+int32 UMobaAudioTools::SwarmVolley(const TArray<AActor*>& Mechs)
+{
+	int32 Submitted = 0;
+	for (auto* Unit : Mechs)
+		if (IsValid(Unit) && Unit->GetNetMode() == NM_Client && UMobaBattleAudio::Play(Unit, "MechHit"))
+			++Submitted;
+	return Submitted;
 }

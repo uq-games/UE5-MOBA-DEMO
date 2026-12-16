@@ -89,6 +89,10 @@ def render(key,i):
             x*=np.exp(-t/(rate*.27))
         if name=='reverse':
             x=x[:int(.29*rate)][::-1]
+        if key=='Deploy' and name=='motor':
+            x*=np.exp(-np.arange(len(x))/5100)
+        if key=='TurretLockAlert':
+            x=x[:4750]
         if name=='sub':
             x=band(x,40,60)*np.exp(-np.arange(len(x))/8600)
         if key in loops and j==0 and len(x)<n:
@@ -100,6 +104,8 @@ def render(key,i):
         x[-fade:]*=np.linspace(1,0,fade)
         y[start:start+len(x)]+=float(gain)*x
     y=band(y,26 if bus!='UI' else 75,16800)
+    if key=='PoleWind':
+        y=band(y,125,1250)
     if key=='SpearHit':
         y+=2.65*band(y,3000,6000)*np.exp(-np.arange(n)/4800)
     if key in ('Swing','StaffHit','Pillar','Finisher','Landing','Implode'):

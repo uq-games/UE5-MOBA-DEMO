@@ -70,7 +70,13 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			OriginalLocation = Lifted->GetRelativeLocation();
 			bPoleRising = Params.MatchedTagName == GameplayCue_LiuEr_PoleVault;
 			if (bPoleRising)
+			{
+				// This compressed crouch folds simulated shoulder vertices through the back
+				// even after a reset. Use the authored cape weights for the held pose only.
+				SavedClothBlend = Lifted->ClothBlendWeight;
+				Lifted->ClothBlendWeight = 0.f;
 				Lifted->ForceClothNextUpdateTeleportAndReset();
+			}
 			if (Params.MatchedTagName == GameplayCue_Milady_Activating)
 				Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
 		}
@@ -97,7 +103,10 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		Carrier = Target;
 		if (UMobaStatusTimeline::Visible(Target))
 		{
-			if (ActiveStyle == GameplayCue_Hainuo_Anchor)
+			// PortalOut arrives before the new form tag. Use the form cue itself.
+			if (ActiveStyle == GameplayCue_Hainuo_FormMelee)
+				UMobaBattleAudio::Play(Target, "ToMelee", .5f);
+			else if (ActiveStyle == GameplayCue_Hainuo_Anchor)
 				UMobaBattleAudio::Play(Target, "Anchor", .45f);
 			else if (ActiveStyle == GameplayCue_Milady_UltMark)
 				UMobaBattleAudio::Play(Target, "Shock", .8f);
@@ -521,15 +530,24 @@ void AMobaGCN_Sigil::ShrinkRing()
 	if (Fraction <= .05f)
 		GetWorldTimerManager().ClearTimer(RingTimer);
 }
+void AMobaGCN_Sigil::RestorePoleCloth()
+{
+	if (SavedClothBlend.IsSet() && Lifted.IsValid())
+	{
+		Lifted->ClothBlendWeight = SavedClothBlend.GetValue();
+		Lifted->ForceClothNextUpdateTeleportAndReset();
+	}
+	SavedClothBlend.Reset();
+	bPoleRising = false;
+}
+
 void AMobaGCN_Sigil::RestoreMesh()
 {
 	if (Lifted.IsValid())
 	{
 		Lifted->SetRelativeLocation(OriginalLocation);
-		if (ActiveStyle == GameplayCue_LiuEr_PoleVault)
-			Lifted->ForceClothNextUpdateTeleportAndReset();
 	}
-	bPoleRising = false;
+	RestorePoleCloth();
 	Lifted.Reset();
 }
 void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
@@ -552,6 +570,10 @@ void AMobaGCN_Sigil::ClearSigil()
 }
 bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueParameters&)
 {
+	if (ActiveStyle == GameplayCue_Hainuo_FormMelee && Carrier.IsValid() && Target == Carrier.Get() &&
+	    UMobaStatusTimeline::Visible(Target))
+		if (const auto* Hero = Cast<AMobaHeroCharacter>(Target); Hero && !Hero->IsDead())
+			UMobaBattleAudio::Play(Target, "ToStaff", .5f);
 	if (Carrier.IsValid() && Target == Carrier.Get() && UMobaStatusTimeline::Visible(Target) && Inner->IsVisible())
 	{
 		const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
@@ -564,7 +586,7 @@ bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueP
 	if (Lifted.IsValid() && ActiveStyle == GameplayCue_LiuEr_PoleVault)
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Target); Hero && !Hero->IsDead())
 		{
-			Lifted->ForceClothNextUpdateTeleportAndReset();
+			RestorePoleCloth();
 			Hero->EaseMeshHome(OriginalLocation);
 			Lifted.Reset();
 		}

@@ -34,7 +34,7 @@ Rotor 2 1.2 motor:.94:.75 air:.85:.62
 Split 2 .35 latch:1.08:1 click:1.21:.65:47 jet:1.18:.36:62
 Merge 2 .55 field:.86:.68 latch:.87:.83 motor:1.42:.41
 Drop 2 .41 stick:.79:.76 jet:1.46:.56
-Deploy 3 .65 metal:.83:.87 hit:.64:.82 latch:1.07:.67:82 motor:1.6:.26:108 click:1.18:.45:157
+Deploy 3 .65 metal:.83:.87 hit:.64:.82 latch:1.07:.67:82 motor:1.6:.18:108 click:1.18:.45:157
 Lock 2 .28 beam:1.3:.7 latch:1.23:.67 electric:1.45:.36
 Shock 2 .39 electric:1.27:.96 metal:1.4:.48 laser:1.28:.47
 Charge 2 1.12 motor:1.16:.72 field:1.13:.35 click:1.49:.24 click:1.49:.19:382 click:1.49:.22:720
@@ -54,7 +54,7 @@ MagneticHit 3 .28 field:1.19:.16 electric:1.03:.55 metal:.98:.48 hit:.94:.48
 Fall 2 .58 thud:.67:1 cloth:.83:.64:25 metal:.62:.28:115
 """)
 register('Structure',"""
-TurretLockAlert 2 .38 glass:1.04:.71 field:1.63:.55 glass:1.34:.89:138
+TurretLockAlert 2 .38 glass:.88:.75 wood:1.36:.46 glass:1.11:.85:159 wood:1.58:.47:159
 Cannon 3 .57 beam:.71:.67 boom:1.12:.83 metal:.68:.36
 NexusCannon 3 .67 field:.85:.56 boom:.76:1 metal:.54:.48
 CannonHit 3 .39 electric:.75:.71 hit:.78:.77

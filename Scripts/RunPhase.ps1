@@ -13,6 +13,9 @@ if ($Action -eq 'Build'){
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
+ if ($scriptPath.EndsWith('/Test15AudioAndCloth.py')) {
+  $argsUE=$argsUE.Replace('-nosound','-AudioMixer -LogCmds="LogTemp Verbose"').Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
+ }
  if ($Phase -eq '10' -and ($scriptPath.EndsWith('/AssembleCombatFX.py') -or $scriptPath.EndsWith('/Assemble10Final.py'))) {
   $argsUE += '-MobaDomainOnly'
  }
@@ -37,9 +40,11 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
- if ($Phase -eq '14') {
+ if ($Phase -in @('14','15')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Assemble15Audio.py'='PHASE15 AUDIO BINDINGS PASS'
+   'Test15AudioAndCloth.py'='PHASE15 PIE PASS 3/3'
    'Assemble14Combo.py'='PHASE14 COMBO PASS'
    'Assemble14Defense.py'='PHASE14 DEFENSE PASS Red'
    'Assemble12Indicators.py'='PHASE14 INDICATORS PASS 18/18'
@@ -51,7 +56,11 @@ if ($Action -eq 'Build'){
    'Test11Overhaul.py'='PHASE11 OVERHAUL PASS 7/7'
   }[[IO.Path]::GetFileName($scriptPath)]
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
-  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 14 gate failed. See $log"}
+  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase $Phase gate failed. See $log"}
+ }
+ if ($scriptPath.EndsWith('/Test15AudioAndCloth.py')) {
+  python "$PSScriptRoot/Verify15Voices.py" "$out/$Action.log"
+  if ($LASTEXITCODE) {throw "Audio event verification failed"}
  }
  if ($Phase -eq '13') {
   $log="$out\$Action.log"
@@ -68,7 +77,7 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -in @('12','13','14') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
+ if ($Phase -in @('12','13','14','15') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'

@@ -5,6 +5,7 @@ import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 out=folder.parent/'Saved/Phase14_Verification'
+if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression14'
 out.mkdir(exist_ok=True)
 names="""P14_01_LiuEr_W_LandingRing_And_CobaltIndicators
 P14_02_LiuEr_2A1A3A_ComboFlow

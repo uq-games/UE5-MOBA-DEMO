@@ -127,8 +127,8 @@
 | W15_MagneticHit_03 | forceField_004 ×1.146 @6ms · impactMetal_002 ×1.084 @6ms · bfh1_metal_hit_02 ×0.950 @5ms · bfh1_hit_10 ×0.954 @5ms |
 | W15_Fall_01 | hit_01 ×0.657 @4ms · cloth3 ×0.864 @29ms · bfh1_metal_hit_05 ×0.657 @120ms |
 | W15_Fall_02 | hit_03 ×0.667 @4ms · cloth4 ×0.854 @29ms · bfh1_metal_hit_01 ×0.657 @120ms |
-| W15_TurretLockAlert_01 | bfh1_glass_hit_01 ×1.065 @4ms · forceField_002 ×1.676 @6ms · sfx100v2_glass_01 ×1.270 @142ms |
-| W15_TurretLockAlert_02 | bfh1_glass_hit_02 ×0.990 @5ms · forceField_004 ×1.658 @5ms · bfh1_glass_hit_01 ×1.383 @144ms |
+| W15_TurretLockAlert_01 | bfh1_glass_hit_01 ×0.901 @4ms · bfh1_wood_hit_02 ×1.399 @6ms · sfx100v2_glass_01 ×1.052 @163ms · bfh1_wood_hit_01 ×1.547 @163ms |
+| W15_TurretLockAlert_02 | bfh1_glass_hit_02 ×0.837 @5ms · bfh1_wood_hit_03 ×1.384 @5ms · bfh1_glass_hit_01 ×1.145 @164ms · bfh1_wood_hit_02 ×1.641 @164ms |
 | W15_Cannon_01 | laserLarge_000 ×0.738 @5ms · explosionCrunch_002 ×1.076 @5ms · bfh1_metal_hit_05 ×0.648 @6ms |
 | W15_Cannon_02 | laserLarge_001 ×0.679 @5ms · explosionCrunch_003 ×1.054 @5ms · bfh1_metal_hit_01 ×0.715 @5ms |
 | W15_Cannon_03 | laserLarge_003 ×0.677 @5ms · explosionCrunch_000 ×1.100 @5ms · bfh1_metal_hit_02 ×0.717 @5ms |

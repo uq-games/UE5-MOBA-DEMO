@@ -53,6 +53,7 @@ UAudioComponent* UMobaBattleAudio::Emit(AActor* Source, const TSoftObjectPtr<USo
 	else
 		Voice = UGameplayStatics::SpawnSoundAtLocation(World, Sound, Where, FRotator::ZeroRotator, Gain);
 	if (Voice)
-		UE_LOG(LogTemp, Verbose, TEXT("P15 VOICE %s %s %s"), *World->GetName(), *Sound->GetName(), *Source->GetName());
+		UE_LOG(LogTemp, Verbose, TEXT("P15 VOICE %s%s %s %s"), *World->StreamingLevelsPrefix, *World->GetName(),
+		       *Sound->GetName(), *Source->GetName());
 	return Voice;
 }
