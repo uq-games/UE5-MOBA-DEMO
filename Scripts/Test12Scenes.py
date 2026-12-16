@@ -107,7 +107,9 @@ def aim12(server,clients,pcs,h,index):
     x,z,b,r=yield from show9(server,clients,pcs,310,2100)
     goto(z,5200,0)
     parts=units(b,indicator)[0]
-    check('local mesh only '+h,len(parts.get_components_by_class(u.StaticMeshComponent))==20 and
+    local_parts=parts.get_components_by_class(u.StaticMeshComponent)
+    landing={name+suffix for name in ('LandingPath','LandingRing') for suffix in ('','_Outline')}
+    check('local mesh only '+h,len(local_parts)==24 and landing<={p.get_name() for p in local_parts} and
           not parts.get_components_by_class(u.DecalComponent) and not units(server,indicator))
     for structure,coord,frame in [(T,-1720,index),(N,-3400,'P12_03_Crystal_'+h)]:
         building=structs(b,structure,'Blue')

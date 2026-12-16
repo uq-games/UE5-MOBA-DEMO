@@ -5,6 +5,7 @@ import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 out=folder.parent/('Saved/Phase13_Regression12' if 'Phase13_Verification' in u.SystemLibrary.get_command_line() else 'Saved/Phase12_Verification')
+if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression12'
 out.mkdir(exist_ok=True)
 names="""P12_01_HeroSelect_ArtUI
 P12_02_MinimapArt_LeftQuickBuy_MaxZoom
@@ -41,7 +42,9 @@ def inspect12():
         u.log('PHASE12 RELOAD '+h+' '+graph+str(names12))
     bp=u.get_default_object(asset('Presentation/BP_SkillIndicator').generated_class())
     pairs=prop(bp,'outline_materials')
-    assert len(pairs)==7
+    assert len(pairs)==9
+    for name in ('landing_ring_material','landing_path_material'):
+        assert prop(bp,name) in pairs,name
     for main,rim in pairs.items():
         assert not prop(main,'disable_depth_test') and prop(rim,'disable_depth_test')
         for m in (main,rim):
@@ -53,7 +56,7 @@ def inspect12():
         # Transient editor light sprites and debug shapes have no in-game geometry.
         for c in list(a.get_components_by_class(u.StaticMeshComponent))+list(a.get_components_by_class(u.SkeletalMeshComponent)):
             assert prop(c,'receives_decals')==walk,(name,c.get_name())
-    u.log('PHASE12 RELOAD art=15 GS layers=14 level='+str(len(by)))
+    u.log('PHASE12 RELOAD art=15 GS layers=18 level='+str(len(by)))
 def verify_frames(requested):
     required=set(names)|{'P12_'+n for n in ('02_Red','02_Drag','02_Crab','03_Crystal_Hainuo','03_Crystal_Milady',
         '03_Crystal_LiuEr','04_LiuEr_Q','04_LiuEr_W','04_LiuEr_Leap','04_LiuEr_Airborne',

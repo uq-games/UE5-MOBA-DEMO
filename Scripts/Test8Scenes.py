@@ -18,7 +18,7 @@ def setup8(server,clients,pcs,distance=320,length=1100):
         parts=obj.get_components_by_class(u.StaticMeshComponent)
         names={'OuterRange','AimShape','Tether','TargetLock',*('Echo'+str(i) for i in range(6))}
         check('paired preview layers '+side(pc.get_controlled_pawn()),
-              not obj.get_components_by_class(u.DecalComponent) and len(parts)==20 and
+              not obj.get_components_by_class(u.DecalComponent) and len(parts)==24 and
               {c.get_name() for c in parts}==names|{n+'_Outline' for n in names} and
               all(prop(c,'static_mesh') and not prop(c,'receives_decals') for c in parts))
     return x,z,b,r

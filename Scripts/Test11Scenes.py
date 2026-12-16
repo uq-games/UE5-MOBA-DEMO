@@ -276,7 +276,8 @@ def sun11(server,clients,pcs):
             qa(x,'Energy',0)
             yield from clear(x,k)
             events(z,True)
-            point=around(x,620,0)
+            # With the forward W strike, land before the width probes.
+            point=around(x,185 if k=='W' else 620,0)
             point.z=12
             yield from hold(b,'Skill'+k,point,.27)
             if k=='Q' and not inside:capture(b,'P11_06_Rectangle')

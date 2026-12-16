@@ -12,6 +12,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
   public:
 	AMobaMinionAIController();
 	UFUNCTION(BlueprintPure, Category="AI") int32 GetAttackCount() const { return AttackCount; }
+	UFUNCTION(BlueprintPure, Category="AI") bool IsBetweenAttacks() const;
 	virtual FVector GetCombatAimDirection(const APawn &Avatar) const override;
 	virtual AActor *GetCombatAimTarget() const override
 	{

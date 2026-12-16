@@ -153,7 +153,9 @@ def pole13(server,clients,pcs):
         check('attribute '+name,visible11(obj) and icon.get_name()=='T_StatIcon_'+name,icon.get_name())
     for k,d in [('W',97),('W',335),('Q',120)]:
         goto(x,-435,355)
-        goto(z,-435+d,455 if d==97 else 370)
+        # Put the near victim on the camera-far side. Otherwise its capsule
+        # intercepts the cursor ray and legitimately shortens the landing.
+        goto(z,-435+d,247 if d==97 else 370)
         qa(x,'Energy',0)
         yield from clear(x,k)
         events(z,True)
@@ -169,6 +171,12 @@ def pole13(server,clients,pcs):
                       if c.get_name()=='LandingRing')
             offset=norm11(ring.get_world_location()-pos(own))
             check('W displaced to edge of forward strike',ring.is_visible() and offset>=160,(start,offset))
+            along=pos(z)-ring.get_world_location()
+            axis=aimshape.get_forward_vector()
+            depth=along.x*axis.x+along.y*axis.y
+            side_dist=abs(along.x*axis.y-along.y*axis.x)
+            check('W target correctly placed relative to landing',side_dist<135 and
+                  ((depth<0) if d==97 else (0<depth<length)),(depth,side_dist))
         check('live '+k+' footprint',abs(start-offset)<3 and aimshape.is_visible(),(start,length))
         if k=='W':
             staff=units(b,cls('GoldenStaffActor'))[0]

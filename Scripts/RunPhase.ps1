@@ -19,10 +19,10 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/TestMobaUI.py') -or $scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test13FeelAndVFX.py')) {
+ if ($scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test13FeelAndVFX.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
+ if ($scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE = @($argsUE) + '-LogCmds="LogTemp Verbose"'
  }
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
@@ -37,12 +37,28 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
+ if ($Phase -eq '14') {
+  $log="$out\$Action.log"
+  $expected=@{
+   'Assemble14Combo.py'='PHASE14 COMBO PASS'
+   'Assemble14Defense.py'='PHASE14 DEFENSE PASS Red'
+   'Assemble12Indicators.py'='PHASE14 INDICATORS PASS 18/18'
+   'build_mojia_1v1_map.py'='PHASE14 NAV PASS 46/46'
+   'TestEditorStartup.py'='EDITOR STARTUP PASS'
+   'Test14ComboAINexus.py'='PHASE14 COMBAT PASS 3/3'
+   'Test13FeelAndVFX.py'='PHASE13 FEEL PASS 4/4'
+   'Test12Polish.py'='PHASE12 POLISH PASS 5/5'
+   'Test11Overhaul.py'='PHASE11 OVERHAUL PASS 7/7'
+  }[[IO.Path]::GetFileName($scriptPath)]
+  if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
+  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 14 gate failed. See $log"}
+ }
  if ($Phase -eq '13') {
   $log="$out\$Action.log"
   $expected=@{
    'Assemble13Spear.py'='PHASE13 SPEAR PASS 2/2'
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
-   'Assemble12Indicators.py'='PHASE12 INDICATORS PASS 14/14'
+   'Assemble12Indicators.py'='PHASE14 INDICATORS PASS 18/18'
    'Assemble13FX.py'='PHASE13 FX PASS'
    'Assemble13UI.py'='PHASE13 UI PASS'
    'Test13FeelAndVFX.py'='PHASE13 FEEL PASS 4/4'
@@ -52,11 +68,11 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -in @('12','13') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
+ if ($Phase -in @('12','13','14') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'
-   'Assemble12Indicators.py'='PHASE12 INDICATORS PASS 14/14'
+   'Assemble12Indicators.py'='PHASE14 INDICATORS PASS 18/18'
    'Assemble12UI.py'='PHASE12 UI PASS'
    'build_mojia_1v1_map.py'='PHASE11 MAP PASS 6/6'
    'Test12Polish.py'='PHASE12 POLISH PASS 5/5'

@@ -59,6 +59,11 @@ void AMobaMinionAIController::OnDamage(AActor &Victim, AActor *Attacker, float)
 		AssistUntil = GetWorld()->GetTimeSeconds() + 2.f;
 	}
 }
+bool AMobaMinionAIController::IsBetweenAttacks() const
+{
+	return AttackCount > 0 && Target.IsValid() && GetMoveStatus() == EPathFollowingStatus::Idle &&
+	       GetWorld()->GetTimeSeconds() < NextAttack;
+}
 void AMobaMinionAIController::Think()
 {
 	auto *Minion = Cast<AMobaMinionCharacter>(GetPawn());
@@ -119,8 +124,12 @@ void AMobaMinionAIController::Think()
 	if (!Enemy)
 	{
 		const auto &Route = Minion->GetRoute();
+		// The single lane runs along X. After a displacement do not turn back
+		// toward a passed waypoint and push against the oncoming formation.
+		const float Forward = Minion->GetTeamTag() == MobaTags::Team_Blue ? 1.f : -1.f;
 		while (Route.IsValidIndex(WaypointIndex) &&
 			   (!IsValid(Route[WaypointIndex]) ||
+			    (Route[WaypointIndex]->GetActorLocation().X - Minion->GetActorLocation().X) * Forward < -80.f ||
 				FVector::Dist2D(Minion->GetActorLocation(), Route[WaypointIndex]->GetActorLocation()) <= WaypointAcceptanceRadius))
 			++WaypointIndex;
 		Goal = Route.IsValidIndex(WaypointIndex) ? Route[WaypointIndex].Get() : nullptr;
@@ -149,9 +158,12 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 	const FVector Toward = (Center - Here).GetSafeNormal2D();
 	FNavLocation Point;
 	const float Side = (Unit.GetUniqueID() & 1) ? 1.f : -1.f;
-	if (SampleStart < 0. || Now - SampleStart >= .85)
+	// Start the stationary window at the last real displacement. Fixed one-second
+	// buckets can miss a queue that forms just after the previous sample.
+	const bool bAdvanced = SampleStart < 0. || FVector::Dist2D(Here, SampleLocation) >= 20.;
+	if (bAdvanced || Now - SampleStart >= .8)
 	{
-		const bool Stuck = SampleStart >= 0. && FVector::Dist2D(Here, SampleLocation) < 20.;
+		const bool Stuck = !bAdvanced;
 		SampleStart = Now;
 		SampleLocation = Here;
 		if (Stuck)
@@ -160,10 +172,17 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 				++WaypointIndex;
 			bReverseSide = !bReverseSide;
 			MoveGoal.Reset();
-			for (const float Sign : {1.f, -1.f})
+			const float Bias = Side * (bReverseSide ? 1.f : -1.f);
+			const FCollisionQueryParams Query(SCENE_QUERY_STAT(LaneSidestep), false, &Unit);
+			const auto Clearance = FCollisionShape::MakeSphere(Unit.GetSimpleCollisionRadius() - 2.f);
+			for (const float Degrees : {45.f, -45.f, 90.f, -90.f, 135.f, -135.f})
 			{
-				const float Angle = 45.f * Sign * Side * (bReverseSide ? 1.f : -1.f);
-				const FVector Offset = Toward.RotateAngleAxis(Angle, FVector::UpVector) * 235.;
+				const FVector Escape = Toward.RotateAngleAxis(Degrees * Bias, FVector::UpVector);
+				// Projecting a point alone cannot see a stationary ally between us and it.
+				if (GetWorld()->SweepTestByChannel(Here, Here + Escape * 90., FQuat::Identity,
+				                                   ECC_Pawn, Clearance, Query))
+					continue;
+				const FVector Offset = Escape * 265.;
 				if (Nav->ProjectPointToNavigation(Here + Offset, Point, FVector(100, 100, 260)) &&
 				    FVector::Dist2D(Here, Point.Location) > 80. &&
 				    MoveToLocation(Point.Location, 12, false, true, false, false, nullptr, false) ==

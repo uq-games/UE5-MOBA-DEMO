@@ -31,7 +31,12 @@ void AMobaDefensiveStructure::BeginPlay()
 	// and remove it before component BeginPlay in single-process dedicated PIE.
 	TargetBeam->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	TargetBeam->SetReceivesDecals(false);
-	if (GetNetMode() != NM_DedicatedServer)
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		TargetBeam->DestroyComponent();
+		TargetBeam = nullptr;
+	}
+	else
 		TargetBeam->SetVectorParameterValueOnMaterials(TEXT("Tint"),
 		    TeamTag == MobaTags::Team_Blue ? FVector(.04, .45, 4.) : FVector(4., .018, .035));
 	const bool ShowRange = GetNetMode() != NM_DedicatedServer && RangeRingMaterial;
