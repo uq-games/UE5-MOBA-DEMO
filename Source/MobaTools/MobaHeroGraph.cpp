@@ -262,7 +262,8 @@ FString UMobaAnimTools::DescribeHeroGraph(UAnimBlueprint *Blueprint) {
 bool UMobaAnimTools::FitAction(UAnimMontage *Montage,
                                const TArray<UAnimSequence *> &Clips,
                                const TArray<float> &Windows, bool Loop,
-                               bool Upper, FName Event, float Contact) {
+                               bool Upper, FName Event, float Contact,
+                               float BlendInSeconds, float BlendOutSeconds) {
   if (!Montage || Clips.IsEmpty() || Windows.Num() != Clips.Num() * 3 ||
       Montage->SlotAnimTracks.IsEmpty())
     return false;
@@ -298,8 +299,8 @@ bool UMobaAnimTools::FitAction(UAnimMontage *Montage,
     Cursor += Time;
   }
   Montage->SetCompositeLength(Cursor);
-  Montage->BlendIn.SetBlendTime(.09f);
-  Montage->BlendOut.SetBlendTime(.21f);
+  Montage->BlendIn.SetBlendTime(BlendInSeconds);
+  Montage->BlendOut.SetBlendTime(BlendOutSeconds);
   Montage->BlendModeOut = EMontageBlendMode::Inertialization;
   Montage->AddAnimCompositeSection("Start", 0);
   if (Loop) {
@@ -371,4 +372,21 @@ bool UMobaAnimTools::ShapePose(UAnimSequence* Source, UAnimSequence* Copy, bool 
 	Controller.CloseBracket(false);
 	Copy->MarkPackageDirty();
 	return bOK;
+}
+
+bool UMobaAnimTools::CheckStrike(UAnimMontage* Montage, UAnimSequence* Clip, FName Event, float Strike,
+                                 float Duration, float InTime, float OutTime)
+{
+	if (!Montage || !Clip || Montage->SlotAnimTracks.Num() != 1 || Montage->Notifies.Num() != 1 ||
+	    !FMath::IsNearlyEqual(Montage->BlendIn.GetBlendTime(), InTime) ||
+	    !FMath::IsNearlyEqual(Montage->BlendOut.GetBlendTime(), OutTime) ||
+	    !FMath::IsNearlyEqual(Montage->GetPlayLength(), Duration, .001f))
+		return false;
+	const auto& Track = Montage->SlotAnimTracks[0];
+	const auto& Mark = Montage->Notifies[0];
+	return Track.SlotName == "DefaultSlot" && Track.AnimTrack.AnimSegments.Num() == 1 &&
+	       Track.AnimTrack.AnimSegments[0].GetAnimReference() == Clip &&
+	       FMath::IsNearlyEqual(Track.AnimTrack.AnimSegments[0].AnimPlayRate, 1.f, .001f) &&
+	       Mark.Notify && Mark.Notify->IsA<UAnimNotify_SendGameplayEvent>() && Mark.NotifyName == Event &&
+	       Mark.bTriggerOnDedicatedServer && FMath::IsNearlyEqual(Mark.GetTime(), Strike, .0001f);
 }

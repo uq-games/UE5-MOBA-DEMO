@@ -2,7 +2,10 @@
 from pathlib import Path
 import unreal as u
 scripts = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
+if not (scripts.parent/'Saved/Phase16_Verification/WukongAnimProfile.json').exists():
+    exec((scripts/'Inspect16WukongAnims.py').read_text(encoding='utf8'),{})
 exec((scripts/'MobaEditor.py').read_text(encoding='utf8'))
+exec((scripts/'Actions16.py').read_text(encoding='utf8'))
 folders=dict(LiuEr='/Game/Assets/Heroes/ParagonSunWukong/Characters/Heroes/Wukong/',
              Hainuo='/Game/Assets/Heroes/ParagonGideon/Characters/Heroes/Gideon/',
              Milady='/Game/ParagonGadget/Characters/Heroes/Gadget/')
@@ -32,7 +35,7 @@ def action(key,slot,contact,*parts,loop=False,upper=False):
     clips=[]
     times=[]
     for name,start,end,duration in parts:
-        clip=seq(name)
+        clip=timed16(key) if h=='LiuEr' and key in actions16 else seq(name)
         end=end or clip.get_play_length()
         assert 0<=start<end<=clip.get_play_length()+.001,(name,start,end,clip.get_play_length())
         assert (end-start)/duration<1.85,(h,key,name)
@@ -41,7 +44,8 @@ def action(key,slot,contact,*parts,loop=False,upper=False):
     f=u.AnimMontageFactory()
     f.set_editor_properties(dict(target_skeleton=get(clips[0],'skeleton'),source_animation=clips[0]))
     am=create(folder+'AM12_'+h+'_'+key,u.AnimMontage,f)
-    assert u.MobaAnimTools.fit_action(am,clips,times,loop,upper,events.get(slot,'None'),contact),am
+    blend=actions16[key]['blend'] if h=='LiuEr' and key in actions16 else ()
+    assert u.MobaAnimTools.fit_action(am,clips,times,loop,upper,events.get(slot,'None'),contact,*blend),am
     u.log(f'P12 ACTION {h} {key} {am.get_play_length():.3f} {contact:.3f} upper={upper} {parts}')
     return save(am)
 def bind(slot,clip,contact,**extra):
@@ -78,19 +82,22 @@ for h,names in locomotion.items():
     mesh.set_editor_properties(dict(disable_cloth_simulation=False,disable_post_process_blueprint=False,cloth_blend_weight=1.))
     settings=dict(death_montage=None)
     if h=='LiuEr':
-        aa=[action('Attack'+letter,'Attack',.24,('Primary_Melee_'+letter+'_Slow',0,None,.815)) for letter in 'ABC']
-        heavy=action('Leap','Attack',.32,('Primary_Melee_D_Slow',0,None,.78))
+        def fit(key,slot):
+            cfg=actions16[key]
+            return action(key,slot,cfg['strike'],('AS16_'+key,0,None,cfg['duration']))
+        aa=[fit('Attack'+letter,'Attack') for letter in 'ABC']
+        heavy=fit('Leap','Attack')
         bind('Attack',aa[0],.24,attacks=aa,heavy_montage=heavy)
         def rectangle(length,width,offset):
             box=u.MobaAbilityPreviewInfo()
             box.import_text(f'(Shape=Line,CastRange={length},Width={width},ForwardOffset={offset},bRectangle=True)')
             return box
-        bind('Q',action('Cleave','Q',.24,('Primary_Melee_E_Slow',0,None,.76)),.24,preview=rectangle(410,240,0))
+        bind('Q',fit('Cleave','Q'),.24,preview=rectangle(410,240,0))
         charge=action('Charge',None,0,('AS13_RMB_Evade_Pose_C',0,None,.74),loop=True)
-        rush=action('Advance','W',.38,('Primary_Melee_Air',0,None,.70))
+        rush=fit('Advance','W')
         bind('W',charge,.38,stages=[rush],preview=rectangle(380,260,160))
         setup(load(gas+'GameplayCues/GCN_LiuEr_PoleVault'),support_class=asset_class(combat+'BP_LiuErGoldenStaff'),lift_height=138.)
-        bind('E',action('Pillar','E',.34,('Cast',0,None,.95)),.34)
+        bind('E',fit('Pillar','E'),.34)
     elif h=='Hainuo':
         aa=[action('Attack'+letter,'Attack',.24,('Primary_Attack_'+letter+'_Medium',0,.95,.78),upper=True) for letter in 'AB']
         bind('Attack',aa[0],.24,attacks=aa,sweep=action('Close','Attack',.24,('Primary_Attack_C_Medium',.02,.94,.76)),
@@ -112,5 +119,6 @@ for h,names in locomotion.items():
         bind('E',settings['overload_motion'],.26)
     setup(hero,**settings)
     skeleton=get(sk,'skeleton')
-    assert assets.save_loaded_asset(skeleton,True)
+    if h!='LiuEr':assert assets.save_loaded_asset(skeleton,True)
+verify16()
 u.log('PHASE12 ANIM PASS 3/3')

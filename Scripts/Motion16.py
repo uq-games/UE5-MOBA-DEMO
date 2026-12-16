@@ -1,6 +1,6 @@
 """Component-space measurements shared by the editor scanner and the assembly gate."""
 import math
-bones16='pelvis weapon_B_r weapon_C_r weapon_D_r weapon_B_front_r hand_r hand_l root foot_l foot_r thigh_l thigh_r head'.split()
+bones16='pelvis weapon_B_r weapon_C_r weapon_D_r weapon_B_front_r hand_r hand_l root foot_l foot_r thigh_l thigh_r head weapon_r'.split()
 tips16=bones16[1:5]
 def sample16(clip,times):
     points=u.MobaAnimTools.sample_component_tracks(clip,bones16,times)

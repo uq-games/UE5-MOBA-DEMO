@@ -16,7 +16,14 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	static bool ShapePose(class UAnimSequence* Source, class UAnimSequence* Copy, bool bPole);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool FitAction(class UAnimMontage* Montage, const TArray<class UAnimSequence*>& Clips,
-	                     const TArray<float>& Windows, bool Loop, bool Upper, FName Event, float Contact);
+	                     const TArray<float>& Windows, bool Loop, bool Upper, FName Event, float Contact,
+	                     float BlendInSeconds = .09f, float BlendOutSeconds = .21f);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool RetargetTiming(class UAnimSequence* Source, class UAnimSequence* Copy,
+	                           const TArray<float>& Times, float ShaftLimit);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static bool CheckStrike(class UAnimMontage* Montage, class UAnimSequence* Clip, FName Event,
+	                        float Strike, float Duration, float InTime, float OutTime);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static FString DescribeHeroGraph(class UAnimBlueprint* Blueprint);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
