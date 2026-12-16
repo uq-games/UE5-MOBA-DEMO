@@ -19,6 +19,7 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 
   public:
 	virtual bool UsesStagedMotion() const { return false; }
+	virtual float ChargeDuration() const { return 0.f; }
 	virtual bool ReleaseAtContact() const { return false; }
 	bool CanRetreatBeforeContact() const;
 
@@ -32,6 +33,7 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
 	bool bCanHitStructures = true;
 	TWeakObjectPtr<AActor> RequestedTarget;
+	TWeakObjectPtr<UAnimMontage> PredictedStage;
 	FVector CursorLocation = FVector::ZeroVector;
 	virtual bool UsesCursorData() const
 	{

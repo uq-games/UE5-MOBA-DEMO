@@ -21,7 +21,6 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
 	}
 	virtual bool TryHandleActiveInputRelease(const FGameplayTag& Input, const FVector& Point) { return false; }
 	virtual bool TryHandleCursorRedirect(const FVector& Point) { return false; }
-	virtual float ChargeDuration() const { return 0.f; }
 	virtual bool IsCharging(const UAbilitySystemComponent& ASC) const { return false; }
 	virtual void DecoratePreview(const AMobaHeroCharacter& Hero, struct FMobaIndicatorState& State) const {}
 

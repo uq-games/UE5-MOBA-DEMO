@@ -35,7 +35,7 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	                      TFunction<void()> OnInterrupted);
 	void StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight,
 	                         TFunction<void()> OnLanded, TFunction<void()> OnInterrupted);
-	void StopKinetic();
+	void StopKinetic(bool bArrived = false);
 	bool MovingBySkill() const
 	{
 		return MotionDuration > 0;

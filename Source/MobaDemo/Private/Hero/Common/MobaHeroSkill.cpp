@@ -179,7 +179,7 @@ void UMobaHeroSkill::EndAbility(FGameplayAbilitySpecHandle H,
       Hero && Hero->HasAuthority()) {
     if (bTravelling)
       Hero->StopKinetic();
-    if (Cancelled && !Stages.IsEmpty())
+    if (Cancelled && (!Stages.IsEmpty() || UsesStagedMotion()))
       Hero->Stage(nullptr);
   }
   if (!Cancelled && ReleaseAtContact() && Info->IsLocallyControlled())

@@ -6,6 +6,7 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
 #include "Character/MobaCharacterBase.h"
 #include "CollisionQueryParams.h"
 #include "Engine/OverlapResult.h"
@@ -106,6 +107,11 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
 {
 	if (auto* Hero = ActorInfo ? Cast<AMobaHeroCharacter>(ActorInfo->AvatarActor.Get()) : nullptr)
 		if (bHitResolved && Hero->HasAuthority()) Hero->SetRecoveryClip(nullptr);
+	// A rejected prediction may never receive a non-null replicated stage.
+	if (bWasCancelled && PredictedStage.IsValid() && ActorInfo && ActorInfo->IsLocallyControlled())
+		if (auto* Anim = ActorInfo->GetAnimInstance(); Anim && Anim->Montage_IsPlaying(PredictedStage.Get()))
+			Anim->Montage_Stop(.08f, PredictedStage.Get());
+	PredictedStage.Reset();
 	ContactAction = nullptr;
 	ExpectedClip.Reset();
 	ClearAimWait(Handle, ActivationInfo);
@@ -216,7 +222,18 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	// Replicated stage montages replace each other before landing. The owning
 	// prediction must stay active until GAS receives the authoritative end.
 	if (!bAuthority && UsesStagedMotion())
+	{
+		// Presentation only. No local movement, gameplay event task or hit resolution.
+		if (Montage && ChargeDuration() <= 0.f && CurrentActorInfo && CurrentActorInfo->IsLocallyControlled())
+		{
+			if (auto* Anim = CurrentActorInfo->GetAnimInstance(); Anim && Anim->Montage_Play(Montage) > 0.f)
+			{
+				PredictedStage = Montage;
+				UE_LOG(LogTemp, Verbose, TEXT("P16 predicted stage %s"), *Montage->GetName());
+			}
+		}
 		return;
+	}
 	if (bAuthority && BeginSequence(Source))
 	{
 		if (Montage && IsActive())

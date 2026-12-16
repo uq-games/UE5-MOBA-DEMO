@@ -189,7 +189,15 @@ void AMobaHeroCharacter::OnRep_Stage(UAnimMontage* Previous)
 	if (auto* Anim = GetMesh()->GetAnimInstance())
 	{
 		if (StageClip && !IsDead())
+		{
+			if (!HasAuthority() && IsLocallyControlled() && Anim->Montage_IsPlaying(StageClip))
+			{
+				UE_LOG(LogTemp, Verbose, TEXT("P16 confirmed stage %s at %.4f"), *StageClip->GetName(),
+				       Anim->Montage_GetPosition(StageClip));
+				return;
+			}
 			Anim->Montage_Play(StageClip);
+		}
 		else if (Previous)
 			Anim->Montage_Stop(.055f, Previous);
 	}
@@ -249,7 +257,7 @@ void AMobaHeroCharacter::AdvanceKinetic()
 	}
 	MovementFrame = GetWorldTimerManager().SetTimerForNextTick(this, &AMobaHeroCharacter::AdvanceKinetic);
 }
-void AMobaHeroCharacter::StopKinetic()
+void AMobaHeroCharacter::StopKinetic(bool bArrived)
 {
 	if (!MovingBySkill())
 		return;
@@ -259,12 +267,20 @@ void AMobaHeroCharacter::StopKinetic()
 	Interrupted = nullptr;
 	auto* Move = GetCharacterMovement();
 	if (Move->MovementMode == MOVE_Flying && !IsDead())
-		Move->SetMovementMode(MOVE_Falling);
+	{
+		// End the swept arc on its actual floor. Preserve gravity on an interrupted jump.
+		FFindFloorResult Floor;
+		Move->FindFloor(GetActorLocation(), Floor, false);
+		const bool bSupported = Floor.IsWalkableFloor() && Floor.GetDistanceToFloor() <= 18.f;
+		Move->SetMovementMode(bArrived || bSupported ? MOVE_Walking : MOVE_Falling);
+		UE_LOG(LogTemp, Verbose, TEXT("P16 kinetic arrival=%d supported=%d floor=%.2f walking=%d"),
+		       bArrived, bSupported, Floor.GetDistanceToFloor(), Move->IsMovingOnGround());
+	}
 }
 void AMobaHeroCharacter::FinishKinetic(bool Success)
 {
 	auto Callback = Success ? MoveTemp(Arrived) : MoveTemp(Interrupted);
-	StopKinetic();
+	StopKinetic(Success);
 	if (Callback)
 		Callback();
 }
