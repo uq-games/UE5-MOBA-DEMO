@@ -79,7 +79,7 @@ for h,names in locomotion.items():
     settings=dict(death_montage=None)
     if h=='LiuEr':
         aa=[action('Attack'+letter,'Attack',.24,('Primary_Melee_'+letter+'_Slow',0,None,.815)) for letter in 'ABC']
-        heavy=action('Leap','Attack',.26,('Primary_Melee_D_Slow',0,None,.78))
+        heavy=action('Leap','Attack',.32,('Primary_Melee_D_Slow',0,None,.78))
         bind('Attack',aa[0],.24,attacks=aa,heavy_montage=heavy)
         def rectangle(length,width,offset):
             box=u.MobaAbilityPreviewInfo()

@@ -59,6 +59,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	{
 		return bHoldingCharge || ActivePreviewInputTag.IsValid();
 	}
+	bool HasBufferedInput() const { return Buffered.Tag.IsValid(); }
 	void InterruptIdleAttack();
 	UFUNCTION(Server, Reliable)
 	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point, FGameplayTag Input);
@@ -118,6 +119,23 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	void StartPreview(FGameplayTag InputTag);
 	void BeginHeldCharge();
 	FTimerHandle ChargeRetry;
+	struct FComboRequest
+	{
+		FGameplayTag Tag;
+		FVector Direction = FVector::ZeroVector;
+		FVector Point = FVector::ZeroVector;
+		TWeakObjectPtr<AActor> Target;
+		TWeakObjectPtr<APawn> Pawn;
+		double Expires = 0;
+	};
+	FComboRequest Buffered;
+	FTimerHandle BufferTimer;
+	bool bPlayingRequest = false;
+	UPROPERTY(EditDefaultsOnly, Category="Input") TObjectPtr<UInputAction> ManualStrikeAction;
+	void ManualStrike();
+	void QueueCombo(FGameplayTag Tag);
+	void TryCombo();
+	void ClearCombo();
 	void CommitPreview(FGameplayTag InputTag);
 	void CancelPreview(FGameplayTag InputTag);
 	void UpdateSkillPreview();

@@ -143,6 +143,12 @@ void UMobaHeroSkill::Travel(AMobaHeroCharacter &Hero, FVector Target,
     });
   auto Arrive = [Weak, Done = MoveTemp(Done)]() mutable {
     if (auto *Skill = Weak.Get(); Skill && Skill->IsActive()) {
+      // Swept arrival is authoritative. ResolveHitOnce also guards against a
+      // late notify, stun or double settlement on the next animation tick.
+      if (!Skill->bContactReached && Skill->UsesStagedMotion())
+        Skill->ResolveHitOnce();
+      if (!Weak.IsValid() || !Skill->IsActive())
+        return;
       if (Skill->bContactReached)
         Done();
       else
@@ -167,6 +173,9 @@ void UMobaHeroSkill::EndAbility(FGameplayAbilitySpecHandle H,
     if (Cancelled && !Stages.IsEmpty())
       Hero->Stage(nullptr);
   }
+  if (!Cancelled && ReleaseAtContact() && Info->IsLocallyControlled())
+    if (auto *ASC = Cast<UMobaAbilitySystemComponent>(Info->AbilitySystemComponent.Get()))
+      ASC->ReserveFollowUp();
   PendingLanding = nullptr;
   bTravelling = false;
   Super::EndAbility(H, Info, Activation, Replicate, Cancelled);

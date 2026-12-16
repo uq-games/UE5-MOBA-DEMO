@@ -20,6 +20,13 @@ public:
 	void ModifyCooldownByTag(FGameplayTag Tag, float Seconds);
 	void RefundCooldownFraction(FGameplayTag Tag, float Fraction);
 	bool RollCrit() const;
+	bool CombatBusy() const;
+	void ReserveFollowUp();
+	bool WaitingForFollowUp() const;
+  private:
+	double FollowUpUntil = 0;
+	TWeakObjectPtr<AActor> FollowUpAvatar;
+  public:
 	UMobaGameplayAbility *ActiveInput(FGameplayTag Tag) const;
 #if !UE_BUILD_SHIPPING
 	enum class ECritOverride : uint8

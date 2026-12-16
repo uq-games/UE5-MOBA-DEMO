@@ -27,6 +27,7 @@ void UMobaGA_LiuEr_E::ResolveHit_Implementation(AActor* Source)
 	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
 	const float Radius = GetCastRangeFor(*Hero->GetAbilitySystemComponent());
 	const int32 Tier = FMath::RoundToInt((Radius - Preview.Radius) / 80);
+	GrantFollowUp(Hero);
 	Hero->ConsumeEnergy(Tier * 30.f);
 	Impact(GameplayCue_LiuEr_Slam, Hero->GetActorLocation(), Radius);
 	for (auto* Target : FindActorsInAimSphere(0, Radius))

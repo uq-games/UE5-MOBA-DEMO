@@ -11,10 +11,6 @@
 
 using namespace MobaTags;
 
-UMobaGA_LiuErBase::UMobaGA_LiuErBase()
-{
-	ActivationOwnedTags.RemoveTag(State_Combat_Casting);
-}
 float UMobaGA_LiuErBase::GetCastRangeFor(const UAbilitySystemComponent& ASC) const
 {
 	const auto* Hero = Cast<AMobaLiuErCharacter>(ASC.GetAvatarActor());
@@ -33,15 +29,16 @@ bool UMobaGA_LiuErBase::PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbil
 }
 UAnimMontage* UMobaGA_LiuErBase::PrepareAttack(AActor* Source)
 {
-	auto* ASC = CastChecked<UMobaAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return NextAttack(Source);
+}
+void UMobaGA_LiuErBase::GrantFollowUp(AActor* Source)
+{
 	if (HasAuthority(&CurrentActivationInfo))
 	{
-
+		auto* ASC = GetAbilitySystemComponentFromActorInfo();
 		Consume(*ASC, State_Buff_LiuErEnhancedAttack);
-
 		Status(Source, EnhancedEffect);
 	}
-	return NextAttack(Source);
 }
 TArray<AActor*> UMobaGA_LiuErBase::ScanRectangle(const FVector& Origin, FVector Direction, float Length,
                                                  float HalfWidth, float ForwardOffset) const
@@ -70,6 +67,7 @@ TArray<AActor*> UMobaGA_LiuErBase::ScanRectangle(const FVector& Origin, FVector 
 void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction,
                               const FMobaAbilityPreviewInfo& Box)
 {
+	GrantFollowUp(&Hero);
 	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, Origin + Direction * (Box.ForwardOffset + Box.CastRange * .5),
 	       Box.CastRange * .5f, Direction);
 	const float AD = Hero.GetAttributeSet()->GetAttackDamage();

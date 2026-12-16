@@ -61,7 +61,7 @@ void UMobaGA_LiuEr_W::ReleaseW(FVector Point) {
   const FVector Landing = SafeDash(*Hero, TravelDistance, Heading);
   Hero->SetActorRotation(Heading.Rotation());
   Travel(
-      *Hero, Landing, .36f, 130.f,
+      *Hero, Landing, .38f, 130.f,
       [this, Hero, Origin, Heading, Box]() { Slash(*Hero, true, Origin, Heading, Box); },
       Stages.IsValidIndex(0) ? Stages[0].Get() : nullptr, .38f);
 }

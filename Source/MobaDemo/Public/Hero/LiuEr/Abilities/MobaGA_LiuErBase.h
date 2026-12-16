@@ -7,7 +7,8 @@ class MOBADEMO_API UMobaGA_LiuErBase : public UMobaHeroSkill
 {
 	GENERATED_BODY()
   public:
-	UMobaGA_LiuErBase();
+	virtual bool ReleaseAtContact() const override { return true; }
+	void GrantFollowUp(AActor* Source);
 	virtual float GetCastRangeFor(const UAbilitySystemComponent& ASC) const override;
 	virtual bool PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbilityPreviewInfo& Out) const override;
 

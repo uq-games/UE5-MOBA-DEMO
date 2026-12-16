@@ -41,7 +41,7 @@ bool UMobaGA_LiuEr_Attack::BeginSequence(AActor *Source) {
         Dir);
   }
   Travel(
-      *Hero, Goal, .25f, Lock.IsValid() ? 145.f : 0.f,
+      *Hero, Goal, .32f, Lock.IsValid() ? 145.f : 0.f,
       [this, Hero, Lock]() {
         const FVector Point =
             Hero->GetActorLocation() + Hero->GetActorForwardVector() * 96.f;
@@ -54,7 +54,7 @@ bool UMobaGA_LiuEr_Attack::BeginSequence(AActor *Source) {
                                    true))
           Hero->AddEnergy(2);
       },
-      HeavyMontage, .26f);
+      HeavyMontage, .32f);
   return true;
 }
 void UMobaGA_LiuEr_Attack::ResolveHit_Implementation(AActor *Source) {

@@ -18,6 +18,10 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	GENERATED_BODY()
 
   public:
+	virtual bool UsesStagedMotion() const { return false; }
+	virtual bool ReleaseAtContact() const { return false; }
+	bool CanRetreatBeforeContact() const;
+
 	UMobaTargetedMontageAbility();
 	virtual bool StopsClickMove() const override
 	{
@@ -98,7 +102,9 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	void OnAimDataTimeout();
 	void ClearAimWait(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActivationInfo& ActivationInfo);
 	void StartAttack(const FVector& Direction);
+  protected:
 	void ResolveHitOnce();
+  private:
 	void FinishAttack(bool bWasCancelled);
 
 	UFUNCTION()
@@ -114,6 +120,7 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	FTimerHandle AimDataTimeoutHandle;
 	FTimerHandle MontageTimeoutHandle;
 	FVector AimDirection = FVector::ForwardVector;
+	double SwingStart = 0;
 	bool bHitResolved = false;
 	TWeakObjectPtr<UAnimMontage> ExpectedClip;
 	TFunction<void()> ContactAction;

@@ -20,6 +20,8 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 
 	void OnMoveStarted();
 	void StartAttackMove();
+	bool ManualStrike();
+	bool bManualStrike = false;
 	void MoveFromPeek(FVector Fallback);
 	bool YieldToManualInput();
 	UPROPERTY(Transient, BlueprintReadOnly) bool bIdleAttackActive = false;

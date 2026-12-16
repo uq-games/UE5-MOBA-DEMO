@@ -1,5 +1,6 @@
 #include "Framework/MobaClickMoveComponent.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Character/MobaHeroCharacter.h"
@@ -489,12 +490,20 @@ bool UMobaClickMoveComponent::YieldToManualInput()
 		// The server must release its montage too before it validates the next cast.
 		return true;
 	}
-	if (auto* Basic = ASC->ActiveInput(BasicAttackInputTag))
+	if (auto* Basic = Cast<UMobaTargetedMontageAbility>(ASC->ActiveInput(BasicAttackInputTag));
+	    Basic && Basic->CanRetreatBeforeContact())
 	{
 		Basic->K2_CancelAbility();
 		return true;
 	}
 	return false;
+}
+
+bool UMobaClickMoveComponent::ManualStrike()
+{
+	TGuardValue<bool> Mode(bManualStrike, true);
+	ConsiderIdleAttack();
+	return bIdleAttackActive;
 }
 
 void UMobaClickMoveComponent::ConsiderIdleAttack()
@@ -513,8 +522,8 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 	const bool bAdvancing = AttackMovePawn.Get() == Hero;
 	if (!ASC->ActiveInput(BasicAttackInputTag))
 		bIdleAttackActive = false;
-	if (bIdleAttackActive || (!bAdvancing && (!bAutoAttack || PathPawn.IsValid() ||
-	    Hero->GetVelocity().SizeSquared2D() > FMath::Square(85.f))) || PC.HasSkillPreview() ||
+	if (bIdleAttackActive || (!bManualStrike && !bAdvancing && (!bAutoAttack || ASC->WaitingForFollowUp() || PathPawn.IsValid() ||
+	    Hero->GetVelocity().SizeSquared2D() > FMath::Square(85.f))) || (!bManualStrike && (PC.HasSkillPreview() || PC.HasBufferedInput())) ||
 	    Hero->IsHardMovementBlocked() || Hero->MovingBySkill() || ChaseTimer.IsValid() || bMoveInputHeld ||
 	    ASC->HasMatchingGameplayTag(State_Ability_Recalling) || ASC->HasMatchingGameplayTag(State_Combat_Casting))
 		return;
@@ -537,7 +546,7 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 				AttackMovePawn.Reset();
 		}
 	};
-	if (ASC->HasMatchingGameplayTag(State_InBush) || Vision->BushAt(Hero->GetActorLocation()) >= 0)
+	if (!bManualStrike && (ASC->HasMatchingGameplayTag(State_InBush) || Vision->BushAt(Hero->GetActorLocation()) >= 0))
 	{
 		Resume();
 		return;
@@ -581,7 +590,9 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 		Resume();
 		return;
 	}
-	if (bAdvancing && !bWaitingForTarget)
+	if (bManualStrike)
+		CancelMoveCommand();
+	if (!bManualStrike && bAdvancing && !bWaitingForTarget)
 	{
 		StopAutoMove();
 		bWaitingForTarget = true;

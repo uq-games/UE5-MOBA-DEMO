@@ -3,6 +3,7 @@
 #include "Engine/World.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "GameplayEffect.h"
+#include "MobaGameplayTags.h"
 #include "GameplayTagContainer.h"
 
 UMobaAbilitySystemComponent::UMobaAbilitySystemComponent()
@@ -146,4 +147,22 @@ void UMobaAbilitySystemComponent::RefundCooldownFraction(FGameplayTag Tag, float
 			ModifyCooldownByTag(Tag, -Effect->GetDuration() * FMath::Clamp(Fraction, 0.f, 1.f));
 			break;
 		}
+}
+
+bool UMobaAbilitySystemComponent::CombatBusy() const
+{
+	using namespace MobaTags;
+	return HasMatchingGameplayTag(State_Combat_Casting) || ActiveInput(Ability_Attack_Basic) ||
+	       ActiveInput(Ability_Skill_Q) || ActiveInput(Ability_Skill_W) || ActiveInput(Ability_Skill_E);
+}
+
+void UMobaAbilitySystemComponent::ReserveFollowUp()
+{
+	FollowUpAvatar = GetAvatarActor();
+	FollowUpUntil = GetWorld()->GetTimeSeconds() + .45;
+}
+
+bool UMobaAbilitySystemComponent::WaitingForFollowUp() const
+{
+	return FollowUpAvatar.Get() == GetAvatarActor() && GetWorld()->GetTimeSeconds() < FollowUpUntil;
 }

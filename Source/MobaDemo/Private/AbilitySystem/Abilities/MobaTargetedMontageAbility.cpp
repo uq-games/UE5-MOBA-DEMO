@@ -37,6 +37,7 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 		return;
 	}
 
+	SwingStart = GetWorld()->GetTimeSeconds();
 	bHitResolved = false;
 	RequestedTarget.Reset();
 	CursorLocation = Source->GetActorLocation();
@@ -212,6 +213,10 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		Source->ForceNetUpdate();
 	}
 	UAnimMontage* Montage = PrepareAttack(Source);
+	// Replicated stage montages replace each other before landing. The owning
+	// prediction must stay active until GAS receives the authoritative end.
+	if (!bAuthority && UsesStagedMotion())
+		return;
 	if (bAuthority && BeginSequence(Source))
 	{
 		if (Montage && IsActive())
@@ -228,7 +233,7 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		ArmContact(Montage, StrikeTime);
 
 	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
-	    this, NAME_None, Montage, 1.0f, NAME_None, true, 1.0f, 0.0f, true);
+	    this, NAME_None, Montage, 1.0f, NAME_None, !ReleaseAtContact(), 1.0f, 0.0f, true);
 	MontageTask->OnCompleted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageCompleted);
 	MontageTask->OnInterrupted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
 	MontageTask->OnCancelled.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
@@ -303,6 +308,13 @@ void UMobaTargetedMontageAbility::ResolveHitOnce()
 			return;
 		}
 		ResolveHit(Source);
+		if (ReleaseAtContact() && IsActive())
+		{
+			// Release Casting now. An unopposed recovery continues in the slot,
+			// otherwise the next montage blends it out.
+			FinishAttack(false);
+			return;
+		}
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Source); Hero && IsActive() && !Hero->IsDead())
 			Hero->SetRecoveryClip(ASC->GetCurrentMontage());
 	}
@@ -311,6 +323,12 @@ void UMobaTargetedMontageAbility::ResolveHitOnce()
 		// A rejected staged contact must release its movement and delegate too.
 		FinishAttack(true);
 	}
+}
+
+bool UMobaTargetedMontageAbility::CanRetreatBeforeContact() const
+{
+	return IsActive() && !UsesStagedMotion() && !bHitResolved && StrikeTime > 0 &&
+	       GetWorld()->GetTimeSeconds() - SwingStart < StrikeTime - .09f;
 }
 
 void UMobaTargetedMontageAbility::FinishAttack(bool bWasCancelled)

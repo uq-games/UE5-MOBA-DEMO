@@ -213,6 +213,7 @@ void AMobaPlayerController::BeginPlay()
 
 void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	ClearCombo();
 	GetWorldTimerManager().ClearTimer(ChargeRetry);
 	if (BattleHUD)
 	{
@@ -281,6 +282,8 @@ void AMobaPlayerController::SetupInputComponent()
 		return;
 	}
 
+	if (ManualStrikeAction)
+		Input->BindAction(ManualStrikeAction, ETriggerEvent::Started, this, &AMobaPlayerController::ManualStrike);
 	if (QuickBuyAction)
 		Input->BindAction(QuickBuyAction, ETriggerEvent::Started, this, &AMobaPlayerController::QuickBuy);
 	if (ShopAction)
@@ -415,12 +418,17 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 	{
 		if (InputTag == MobaTags::Ability_Attack_Basic)
 		{
+			ClearCombo();
 			ClickMove->StartAttackMove();
 			return;
 		}
-		float Remaining = 0, Duration = 0;
-		if (ASC->CanAffordAbilityByInputTag(InputTag) && !ASC->GetAbilityCooldown(InputTag, Remaining, Duration))
-			InterruptIdleAttack();
+		if (!bPlayingRequest && InputTag != MobaTags::Ability_Utility_Recall && ASC->CombatBusy())
+		{
+			QueueCombo(InputTag);
+			return;
+		}
+		if (!bPlayingRequest)
+			ClearCombo();
 		if (InputTag == MobaTags::Ability_Utility_Recall)
 		{
 			ClickMove->CancelMoveCommand();
@@ -441,6 +449,7 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 
 void AMobaPlayerController::ChannelMove()
 {
+	ClearCombo();
 	if (!IsLocalController() || !GetPawn())
 		return;
 	FVector Point;
@@ -472,7 +481,8 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 	{
 		if (Hero->RecoveryClip)
 			Hero->CancelRecovery();
-		else if (auto* Basic = ASC->ActiveInput(Input))
+		else if (auto* Basic = Cast<UMobaTargetedMontageAbility>(ASC->ActiveInput(Input));
+		         Basic && Basic->CanRetreatBeforeContact())
 			Basic->K2_CancelAbility();
 		return;
 	}
@@ -535,7 +545,7 @@ void AMobaPlayerController::BeginHeldCharge()
 	if (!ASC || ASC->GetAvatarActor() != Hero)
 		return;
 	// Holding a charge during a basic must not interrupt it. Only wait on this specific swing.
-	if (ASC->ActiveInput(MobaTags::Ability_Attack_Basic))
+	if (ASC->CombatBusy())
 	{
 		GetWorldTimerManager().SetTimer(ChargeRetry, this, &AMobaPlayerController::BeginHeldCharge, .035f);
 		return;
@@ -725,6 +735,12 @@ AActor* AMobaPlayerController::PreviewCandidate(const APawn& Hero, FVector Point
 bool AMobaPlayerController::CursorPoint(const APawn& User, FVector& Point, AActor*& Target) const
 {
 	FHitResult Hit;
+	if (bPlayingRequest)
+	{
+		Point = Buffered.Point;
+		Target = Buffered.Target.Get();
+		return true;
+	}
 	if (TraceCombatCursor(User, Hit) && Hit.bBlockingHit)
 	{
 		Target = Hit.GetActor();
@@ -751,6 +767,8 @@ AActor* AMobaPlayerController::GetCombatAimTarget() const
 FVector AMobaPlayerController::GetCombatAimDirection(const APawn& Hero) const
 {
 	FHitResult Hit;
+	if (bPlayingRequest && Buffered.Tag != MobaTags::Ability_Attack_Basic)
+		return Buffered.Direction;
 	if (const AActor* Target = ClickMove->GetAimTarget())
 	{
 		const FVector Direction = (Target->GetActorLocation() - Hero.GetActorLocation()).GetSafeNormal2D();
@@ -809,4 +827,74 @@ bool AMobaPlayerController::TraceCombatCursor(const APawn& Hero, FHitResult& Hit
 		}
 	}
 	return GetHitResultUnderCursorByChannel(UEngineTypes::ConvertToTraceType(ECC_Visibility), false, Hit);
+}
+
+void AMobaPlayerController::ClearCombo()
+{
+	GetWorldTimerManager().ClearTimer(BufferTimer);
+	Buffered = {};
+}
+
+void AMobaPlayerController::ManualStrike()
+{
+	QueueCombo(MobaTags::Ability_Attack_Basic);
+}
+
+void AMobaPlayerController::QueueCombo(FGameplayTag Tag)
+{
+	auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	if (!IsLocalController() || !Hero || Hero->IsDead())
+		return;
+	ClearCombo();
+	AActor* Actor = nullptr;
+	if (Tag != MobaTags::Ability_Attack_Basic && !CursorPoint(*Hero, Buffered.Point, Actor))
+		return;
+	Buffered.Direction = GetCombatAimDirection(*Hero);
+	Buffered.Target = Actor;
+	Buffered.Tag = Tag;
+	Buffered.Pawn = Hero;
+	Buffered.Expires = GetWorld()->GetTimeSeconds() + .22;
+	GetWorldTimerManager().SetTimer(BufferTimer, this, &AMobaPlayerController::TryCombo, .01f, true);
+	TryCombo();
+}
+
+void AMobaPlayerController::TryCombo()
+{
+	auto* Hero = Cast<AMobaHeroCharacter>(Buffered.Pawn.Get());
+	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	if (!ASC || !IsLocalController() || GetPawn() != Hero || ASC->GetAvatarActor() != Hero || Hero->IsDead() ||
+	    GetWorld()->GetTimeSeconds() > Buffered.Expires || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	{
+		ClearCombo();
+		return;
+	}
+	const auto Tag = Buffered.Tag;
+	float Left, Duration;
+	if (ASC->GetAbilityCooldown(Tag, Left, Duration) || !ASC->CanAffordAbilityByInputTag(Tag))
+		return;
+	if (ASC->CombatBusy())
+	{
+		if (!Hero->RecoveryClip || !ASC->ActiveInput(MobaTags::Ability_Attack_Basic))
+			return;
+		Hero->CancelRecovery();
+		if (ASC->CombatBusy())
+			return;
+		Server_ChannelInput(Hero, 3, FVector::ZeroVector, MobaTags::Ability_Attack_Basic);
+	}
+	if (!ASC->CanActivateAbilityByInputTag(Tag))
+		return;
+	TGuardValue<bool> Replay(bPlayingRequest, true);
+	if (Tag == MobaTags::Ability_Attack_Basic)
+	{
+		if (!ClickMove->ManualStrike())
+			return;
+	}
+	else
+	{
+		ActivateAbilityInput(Tag);
+		const auto* Skill = Cast<UMobaHeroSkill>(ASC->ActiveInput(Tag));
+		if (Skill && Skill->ChargeDuration() > 0)
+			Server_ChannelInput(Hero, 2, Buffered.Point, Tag);
+	}
+	ClearCombo();
 }

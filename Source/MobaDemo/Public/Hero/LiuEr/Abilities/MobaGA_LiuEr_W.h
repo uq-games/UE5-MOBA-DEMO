@@ -7,6 +7,7 @@ class MOBADEMO_API UMobaGA_LiuEr_W : public UMobaGA_LiuErBase
 {
 	GENERATED_BODY()
   public:
+	virtual bool UsesStagedMotion() const override { return true; }
 	virtual bool UsesCursorData() const override { return true; }
 	void ReleaseW(FVector Point);
 	virtual bool BeginSequence(AActor* Source) override;
