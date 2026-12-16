@@ -282,13 +282,13 @@ void AMobaHeroCharacter::HealthFeedback(const FOnAttributeChangeData& Data)
 void AMobaHeroCharacter::CastFeedback(UGameplayAbility* Ability)
 {
 	auto* Skill = Cast<UMobaGameplayAbility>(Ability);
-	if (!HasAuthority() || !Skill || Skill->ActivationSound.IsNull())
+	if (!HasAuthority() || !Skill || Skill->CastSound().IsNull())
 		return;
 	for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		auto* PC = Cast<AMobaPlayerController>(It->Get());
 		if (PC && PC->GetPawn() != this && UMobaVisionSubsystem::CanSee(PC->GetPawn(), this))
-			PC->Client_PlayFeedback(Skill->ActivationSound.ToSoftObjectPath());
+			PC->Client_PlayFeedback(Skill->CastSound().ToSoftObjectPath(), GetActorLocation());
 	}
 }
 

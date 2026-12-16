@@ -1,4 +1,5 @@
 #include "Hero/Milady/MobaMiladyDroneActor.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "EngineUtils.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
@@ -57,6 +58,15 @@ void AMobaMiladyDroneActor::BeginPlay()
 {
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
+	// Only the second new wing has a sibling that has already begun play.
+	if (GetNetMode() != NM_DedicatedServer)
+		for (TActorIterator<AMobaMiladyDroneActor> It(GetWorld()); It; ++It)
+			if (*It != this && It->HasActorBegunPlay() && It->GetOwner() == GetOwner() &&
+			    It->FlightEnd.Equals(FlightEnd, 3) && It->GetGameTimeSinceCreation() < .1f)
+			{
+				UMobaBattleAudio::Play(this, "Split", .65f);
+				break;
+			}
 	if (GetNetMode() != NM_DedicatedServer && FlightMaterial)
 		for (int32 I = 0; I < Model->GetNumMaterials(); ++I)
 			if (auto* MID = Model->CreateDynamicMaterialInstance(I, FlightMaterial))
@@ -95,6 +105,7 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 				    FVector::Dist2D(GetActorLocation(), It->GetActorLocation()) < 52)
 				{
 					bConvergencePlayed = It->bConvergencePlayed = true;
+					UMobaBattleAudio::Play(this, "Merge", .5f);
 					AMobaVolumeFX::Create(this, "Merge", (GetActorLocation()+It->GetActorLocation())*.5,
 					                      GetActorRotation(), .3f);
 					break;

@@ -29,8 +29,8 @@ def check_audio():
             path=str(ref)
             assert '/Audio/' not in path or 'Paragon' not in path,(package,path)
             if '/Presentation/SFX/S10_' in path:refs.setdefault(path,set()).add(package)
-    assert len(refs)==29 and sum(map(len,refs.values()))==79,(len(refs),sum(map(len,refs.values())),refs)
-    u.log('SFX ONLY 29 waves / 79 bindings without hero dialogue')
+    assert not refs,refs
+    u.log('SFX ONLY no legacy S10 bindings')
 check_audio()
 cases={'sea10':('Hainuo','LiuEr'),'volt10':('Milady','Hainuo'),'sun10':('LiuEr','Hainuo'),'board10':('Hainuo','Milady')}
 queue=list(cases)

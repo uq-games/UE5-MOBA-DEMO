@@ -1,4 +1,5 @@
 #include "Structure/MobaStructureBase.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -170,8 +171,7 @@ void AMobaStructureBase::OnRep_Destroyed()
 	StructureMesh->SetVisibility(!bDestroyed);
 	if (!bDestroyed)
 		return;
-	if (auto* Sound = DestructionSound.LoadSynchronous())
-		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+	UMobaBattleAudio::Emit(this, DestructionSound, GetActorLocation());
 	if (DestructionBurst)
 		UCascadeFunctionLibrary::SpawnEmitterAtLocation(GetWorld(), DestructionBurst, GetActorTransform());
 	OnStructureDestroyed();

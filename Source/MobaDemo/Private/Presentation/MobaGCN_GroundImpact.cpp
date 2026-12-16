@@ -1,4 +1,6 @@
 #include "Presentation/MobaGCN_GroundImpact.h"
+#include "Presentation/MobaBattleAudio.h"
+#include "AbilitySystemComponent.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Combat/MobaTeamAgentInterface.h"
@@ -60,6 +62,28 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	}
 	const auto Tag = Parameters.MatchedTagName;
 	const bool Ultimate = Tag == MobaTags::GameplayCue_LiuEr_Slam && Parameters.RawMagnitude >= 420;
+	if (Ultimate)
+		UMobaBattleAudio::At(Target, "Pillar", Center);
+	else if (Tag == MobaTags::GameplayCue_LiuEr_Finisher)
+		UMobaBattleAudio::At(Target, "Finisher", Center);
+	else if (Tag == MobaTags::GameplayCue_LiuEr_Cleave)
+		UMobaBattleAudio::At(Target, "Ridge", Center, .72f);
+	else if (Tag == MobaTags::GameplayCue_LiuEr_Slam)
+		UMobaBattleAudio::At(Target, "Landing", Center);
+	else if (Tag == MobaTags::GameplayCue_Milady_UltDetonate)
+		UMobaBattleAudio::At(Target, "Implode", Center);
+	else if (Tag == MobaTags::GameplayCue_Milady_MechExplode)
+		UMobaBattleAudio::At(Target, "MechBurst", Center, .48f);
+	else if (Tag == MobaTags::GameplayCue_Hainuo_Shock)
+		UMobaBattleAudio::At(Target, "Rewind", Center);
+	else if (Tag == MobaTags::GameplayCue_Hainuo_PortalOut)
+	{
+		const auto* ASC = Target->FindComponentByClass<UAbilitySystemComponent>();
+		if (const auto* Hero = Cast<AMobaHeroCharacter>(Target))
+			ASC = Hero->GetAbilitySystemComponent();
+		UMobaBattleAudio::At(Target, ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Form_Melee)
+		                               ? "ToMelee" : "ToStaff", Center, .5f);
+	}
 	const bool Heavy = Ultimate || Tag == MobaTags::GameplayCue_LiuEr_Finisher ||
 	                   Tag == MobaTags::GameplayCue_Hainuo_TurretRewind || Tag == MobaTags::GameplayCue_Milady_UltDetonate;
 	const bool Light = Tag == MobaTags::GameplayCue_Hainuo_Sweep || Tag == MobaTags::GameplayCue_LiuEr_Cleave ||

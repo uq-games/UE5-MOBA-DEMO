@@ -27,7 +27,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	UFUNCTION(Server, Reliable) void Server_RequestRematch();
 	UFUNCTION(Client, Unreliable)
 	void Client_Announce(FGameplayTag Event, FGameplayTag Team);
-	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(FSoftObjectPath Clip);
+	UFUNCTION(Client, Unreliable) void Client_PlayFeedback(FSoftObjectPath Clip, FVector_NetQuantize Origin);
 	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> ShopSound;
 	UPROPERTY(EditDefaultsOnly) TSoftObjectPtr<class USoundBase> LevelSound;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UParticleSystem> LevelBurst;
@@ -61,6 +61,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	}
 	bool HasBufferedInput() const { return Buffered.Tag.IsValid(); }
 	void InterruptIdleAttack();
+	virtual void SetPawn(APawn* InPawn) override;
 	UFUNCTION(Server, Reliable)
 	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point, FGameplayTag Input);
 	bool bHoldingCharge = false;

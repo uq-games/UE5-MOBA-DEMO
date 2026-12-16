@@ -1,4 +1,5 @@
 #include "Character/MobaCharacterBase.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
@@ -63,6 +64,8 @@ void AMobaCharacterBase::RefreshBush(FGameplayTag Tag, int32 Count)
 	if (GetNetMode() == NM_DedicatedServer || !GetMesh())
 		return;
 	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	if (IsLocallyControlled() && IsPlayerControlled() && (Count > 0) != bBushOverlay)
+		UMobaBattleAudio::Play(this, "BushRustle", .31f);
 	// Flash temporarily owns the overlay. Update the restore target when bush
 	// visibility changes during its timer, leaving every base material untouched.
 	const bool bFlashing = Flash && GetMesh()->GetOverlayMaterial() == Flash;
@@ -377,8 +380,7 @@ void AMobaCharacterBase::ApplyDeathPresentation()
 	if (IsValid(OverheadHealthBarComponent))
 		OverheadHealthBarComponent->SetVisibility(false);
 	if (GetNetMode() != NM_DedicatedServer && !IsHidden())
-		if (auto* Sound = DeathSound.LoadSynchronous())
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), .7f);
+		UMobaBattleAudio::Emit(this, DeathSound, GetActorLocation(), .7f);
 
 	if (HasAuthority() || IsLocallyControlled())
 	{

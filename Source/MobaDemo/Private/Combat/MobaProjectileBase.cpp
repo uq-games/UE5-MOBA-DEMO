@@ -57,7 +57,11 @@ void AMobaProjectileBase::BeginPlay()
 				FlightFX.Add(FX);
 		if (bLevelFlight)
 			Ribbon = AMobaVolumeFX::Create(this, "Spear", GetActorLocation(), GetActorRotation(), 0);
-		UMobaBattleAudio::Emit(this, LaunchSound, GetActorLocation());
+		const auto* Unit = Cast<IMobaCombatUnitInterface>(GetOwner());
+		if (Unit && Unit->GetUnitTypeTag() == MobaTags::Unit_Structure_Nexus)
+			UMobaBattleAudio::Play(this, "NexusCannon");
+		else
+			UMobaBattleAudio::Emit(this, LaunchSound, GetActorLocation());
 		OnProjectileLaunched();
 	}
 }

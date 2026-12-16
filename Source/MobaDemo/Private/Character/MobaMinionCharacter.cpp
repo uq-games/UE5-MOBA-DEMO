@@ -1,4 +1,5 @@
 #include "Character/MobaMinionCharacter.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Vision/MobaVision.h"
 #include "AI/MobaMinionAIController.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -88,6 +89,8 @@ void AMobaMinionCharacter::OnRep_Attack()
 {
 	if (GetNetMode() != NM_DedicatedServer && AttackAnimation && !IsDead())
 	{
+		if (GetUnitTypeTag() == MobaTags::Unit_Minion_Melee)
+			UMobaBattleAudio::Play(this, "MinionBlade", .55f);
 		GetMesh()->PlayAnimation(AttackAnimation, false);
 		AttackEndTime = GetWorld()->GetTimeSeconds() + AttackAnimation->GetPlayLength();
 	}

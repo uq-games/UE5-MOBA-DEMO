@@ -1,4 +1,5 @@
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Combat/MobaCombatUnitInterface.h"
@@ -15,10 +16,18 @@ void UMobaGameplayAbility::CommitExecute(FGameplayAbilitySpecHandle Handle, cons
                                          FGameplayAbilityActivationInfo ActivationInfo)
 {
 	Super::CommitExecute(Handle, ActorInfo, ActivationInfo);
-	if (!ActivationSound.IsNull() && ActorInfo && ActorInfo->IsLocallyControlled() &&
-	    ActorInfo->AvatarActor.IsValid() && ActorInfo->AvatarActor->GetNetMode() != NM_DedicatedServer)
-		if (auto* Sound = ActivationSound.LoadSynchronous())
-			UGameplayStatics::PlaySound2D(ActorInfo->AvatarActor.Get(), Sound, .66f);
+	if (ActorInfo && ActorInfo->IsLocallyControlled() && ActorInfo->AvatarActor.IsValid())
+	{
+		auto* Source = ActorInfo->AvatarActor.Get();
+		UMobaBattleAudio::Emit(Source, CastSound(), Source->GetActorLocation(), .66f);
+	}
+}
+
+const TSoftObjectPtr<USoundBase>& UMobaGameplayAbility::CastSound() const
+{
+	auto* ASC = GetAbilitySystemComponentFromActorInfo();
+	return AlternateSoundTag.IsValid() && ASC && ASC->HasMatchingGameplayTag(AlternateSoundTag)
+	           ? AlternateSound : ActivationSound;
 }
 
 UMobaGameplayAbility::UMobaGameplayAbility()

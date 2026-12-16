@@ -72,6 +72,9 @@ class MOBADEMO_API UMobaGameplayAbility : public UGameplayAbility
 	UPROPERTY(EditDefaultsOnly)
 	float CooldownStep = 0;
 	UPROPERTY(EditDefaultsOnly, Category = "Audio") TSoftObjectPtr<class USoundBase> ActivationSound;
+	UPROPERTY(EditDefaultsOnly, Category = "Audio") FGameplayTag AlternateSoundTag;
+	UPROPERTY(EditDefaultsOnly, Category = "Audio") TSoftObjectPtr<class USoundBase> AlternateSound;
+	const TSoftObjectPtr<USoundBase>& CastSound() const;
 	UPROPERTY(EditDefaultsOnly, Category = "Audio") TSoftObjectPtr<class USoundBase> ImpactSound;
 	UPROPERTY(EditDefaultsOnly, Category = "Audio") TSoftObjectPtr<class USoundBase> CritSound;
 	virtual void CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,

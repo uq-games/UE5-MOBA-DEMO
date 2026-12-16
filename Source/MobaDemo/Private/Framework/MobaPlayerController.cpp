@@ -1,4 +1,5 @@
 #include "Framework/MobaPlayerController.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "TimerManager.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
@@ -51,15 +52,19 @@ const UMobaHeroDefinition* AMobaPlayerController::LocalHeroDefinition() const
 
 void AMobaPlayerController::PlayLocalEffect(const TSoftObjectPtr<USoundBase>& Clip) const
 {
-	const auto* World = GetWorld();
-	if (!World || !IsLocalController() || GetNetMode() == NM_DedicatedServer || Clip.IsNull() ||
-	    !World->AllowAudioPlayback() || !World->GetAudioDeviceRaw() ||
-	    FParse::Param(FCommandLine::Get(), TEXT("nosound")))
-		return;
-	if (auto* Sound = Clip.LoadSynchronous())
+	if (IsLocalController())
+		UMobaBattleAudio::Emit(const_cast<AMobaPlayerController*>(this), Clip, GetFocalLocation(), .72f);
+}
+
+void AMobaPlayerController::SetPawn(APawn* InPawn)
+{
+	Super::SetPawn(InPawn);
+	if (IsLocalController() && GetNetMode() != NM_DedicatedServer)
 	{
-		UGameplayStatics::PlaySound2D(this, Sound, .72f);
-		UE_LOG(LogTemp, Display, TEXT("Local SFX %s"), *Sound->GetName());
+		if (InPawn)
+			SetAudioListenerAttenuationOverride(InPawn->GetRootComponent(), FVector::ZeroVector);
+		else
+			ClearAudioListenerAttenuationOverride();
 	}
 }
 
@@ -97,12 +102,11 @@ void AMobaPlayerController::Client_Announce_Implementation(FGameplayTag Event, F
 	}
 }
 
-void AMobaPlayerController::Client_PlayFeedback_Implementation(FSoftObjectPath Clip)
+void AMobaPlayerController::Client_PlayFeedback_Implementation(FSoftObjectPath Clip, FVector_NetQuantize Origin)
 {
 	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer || Clip.IsNull())
 		return;
-	if (auto* Sound = Cast<USoundBase>(Clip.TryLoad()))
-		UGameplayStatics::PlaySound2D(this, Sound, .55f);
+	UMobaBattleAudio::Emit(this, TSoftObjectPtr<USoundBase>(Clip), Origin, .55f);
 }
 void AMobaPlayerController::Client_Reward_Implementation(FVector_NetQuantize Location, int32 Gold, bool Leveled)
 {
@@ -114,8 +118,7 @@ void AMobaPlayerController::Client_Reward_Implementation(FVector_NetQuantize Loc
 			Number->ShowDamage(Gold, EMobaNumberStyle::Gold);
 	if (Leveled && GetPawn())
 	{
-		if (auto* Sound = LevelSound.LoadSynchronous())
-			UGameplayStatics::PlaySound2D(this, Sound);
+		PlayLocalEffect(LevelSound);
 		if (LevelBurst)
 			UCascadeFunctionLibrary::SpawnEmitterAtLocation(
 			    this, LevelBurst, GetPawn()->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator,
@@ -251,7 +254,7 @@ void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
 		const int32 Before = PS->Inventory->EquippedItems.Num();
 		PS->Inventory->Purchase(ItemId);
 		if (!ShopSound.IsNull() && PS->Inventory->EquippedItems.Num() > Before)
-			Client_PlayFeedback(ShopSound.ToSoftObjectPath());
+			Client_PlayFeedback(ShopSound.ToSoftObjectPath(), FVector::ZeroVector);
 	}
 }
 

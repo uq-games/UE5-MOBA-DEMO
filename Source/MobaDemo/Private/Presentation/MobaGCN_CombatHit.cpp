@@ -51,8 +51,17 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 	const auto* Victim = Cast<IMobaCombatUnitInterface>(Target);
 	const auto* Attacker = Cast<IMobaCombatUnitInterface>(Parameters.GetEffectCauser());
 	const auto Type = Attacker ? Attacker->GetUnitTypeTag() : FGameplayTag();
-	if (Victim && Victim->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
+	// A melee basic can settle physical and magic damage in two packets on the same frame.
+	const bool bExtraPacket = Magic && Ability && Ability->StartupInputTag == MobaTags::Ability_Attack_Basic &&
+	                          Ability->AlternateSoundTag == MobaTags::State_Form_Melee;
+	if (bExtraPacket)
+	{
+		// The physical packet owns the sound. Both numbers still render below.
+	}
+	else if (Victim && Victim->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
 		UMobaBattleAudio::Play(Target, Type.MatchesTag(MobaTags::Unit_Hero) ? "StructureHit" : "SwarmStone");
+	else if (Type == MobaTags::Unit_Neutral_Crab)
+		UMobaBattleAudio::Play(Target, "Crab", .45f);
 	else if (Shot && !Shot->ImpactSound.IsNull())
 		UMobaBattleAudio::Emit(Target, Shot->ImpactSound, Target->GetActorLocation());
 	else if (Ability && !Ability->ImpactSound.IsNull())

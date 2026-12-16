@@ -1,4 +1,6 @@
 #include "Presentation/MobaGCN_Sigil.h"
+#include "Presentation/MobaBattleAudio.h"
+#include "Components/AudioComponent.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "Hero/LiuEr/MobaGoldenStaffActor.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
@@ -90,6 +92,13 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		const bool bEnemy = Viewer && IMobaTeamAgentInterface::AreHostile(Viewer->GetPawn(), Source);
 		ActiveStyle = Params.MatchedTagName;
 		Carrier = Target;
+		if (UMobaStatusTimeline::Visible(Target))
+		{
+			if (ActiveStyle == GameplayCue_Hainuo_Anchor)
+				UMobaBattleAudio::Play(Target, "Anchor", .45f);
+			else if (ActiveStyle == GameplayCue_Milady_UltMark)
+				UMobaBattleAudio::Play(Target, "Shock", .8f);
+		}
 		if (ActiveStyle == GameplayCue_LiuEr_PoleVault && SupportClass)
 		{
 			const FTransform Pose(Target->GetActorRotation(), Target->GetActorLocation() + FVector(0,0,Z));
@@ -209,6 +218,9 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 }
 void AMobaGCN_Sigil::StopLayers()
 {
+	if (IsValid(LoopVoice))
+		LoopVoice->FadeOut(.065f, 0.f);
+	LoopVoice = nullptr;
 	GetWorldTimerManager().ClearTimer(VisualTimer);
 	if (IsValid(Volume))
 		Volume->Destroy();
@@ -337,6 +349,22 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		return;
 	}
 	const bool bVisible = UMobaStatusTimeline::Visible(Target);
+	if (!bVisible && IsValid(LoopVoice))
+	{
+		LoopVoice->Stop();
+		LoopVoice = nullptr;
+	}
+	if (bVisible && !IsValid(LoopVoice))
+	{
+		if (ActiveStyle == GameplayCue_LiuEr_PoleVault)
+			LoopVoice = UMobaBattleAudio::Play(Target, "PoleWind", .16f, true);
+		else if (ActiveStyle == GameplayCue_Hainuo_Domain)
+			LoopVoice = UMobaBattleAudio::Play(Target, "Stardust", .13f, true);
+		else if (ActiveStyle == GameplayCue_Milady_Drone)
+			LoopVoice = UMobaBattleAudio::Play(Target, "Rotor", .11f, true);
+		else if (ActiveStyle == GameplayCue_Milady_UltMark)
+			LoopVoice = UMobaBattleAudio::Play(Target, "Charge", .13f, true);
+	}
 	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
 		UpdateAnchor(Target, Palette, bVisible);
 	if (Volume)
@@ -415,6 +443,12 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (Beacon && BeaconMID)
 	{
 		const float Heat = FMath::Min(1.65f, ChargeDamage / 580.f);
+		if (IsValid(LoopVoice))
+		{
+			const float Energy = FMath::Clamp(Age / 6.f + .31f * Heat, 0.f, 1.f);
+			LoopVoice->SetPitchMultiplier(.82f + .69f * Energy);
+			LoopVoice->SetVolumeMultiplier(.13f + .23f * Energy);
+		}
 		const double Now = GetWorld()->GetTimeSeconds();
 		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
 		LastVisualTime = Now;
@@ -445,6 +479,8 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		if (Fall >= 1)
 		{
 			Lifted.Reset();
+			if (bVisible)
+				UMobaBattleAudio::Play(Target, "Deploy", .66f);
 			if (auto* Drop = Palette->Styles.Find(GameplayCue_Milady_Drop); bVisible && Drop)
 				if (auto* Burst =
 				        Palette->Emit(*this, Drop->BurstParticle ? Drop->BurstParticle.Get() : Drop->LoopParticle.Get(),

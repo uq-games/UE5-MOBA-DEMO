@@ -1,4 +1,5 @@
 #include "Structure/MobaTurretActor.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Vision/MobaVision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Combat/MobaProjectileBase.h"
@@ -103,7 +104,10 @@ void AMobaDefensiveStructure::OnRep_CurrentTarget()
 	if (CurrentTarget)
 		Tick(0.f);
 	auto* PC = GetWorld()->GetFirstPlayerController();
-	OnTurretTargetChanged(CurrentTarget, PC && PC->GetPawn() == CurrentTarget && CurrentTarget != nullptr);
+	const bool bTargeted = PC && CurrentTarget && PC->GetPawn() == CurrentTarget;
+	if (bTargeted)
+		UMobaBattleAudio::Play(this, "TurretLockAlert", .85f);
+	OnTurretTargetChanged(CurrentTarget, bTargeted);
 }
 void AMobaDefensiveStructure::Tick(float DeltaSeconds)
 {
