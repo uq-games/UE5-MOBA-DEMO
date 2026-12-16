@@ -1,4 +1,5 @@
 #include "Framework/MobaPlayerController.h"
+#include "TimerManager.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -212,6 +213,7 @@ void AMobaPlayerController::BeginPlay()
 
 void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearTimer(ChargeRetry);
 	if (BattleHUD)
 	{
 		BattleHUD->RemoveFromParent();
@@ -514,15 +516,38 @@ void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 			if (Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
 				return;
 		}
+		if (ActivePreviewInputTag.IsValid() && ActivePreviewInputTag != InputTag)
+			CancelPreview(ActivePreviewInputTag);
 		CheckSkillFeedback(InputTag);
 		ActivePreviewInputTag = InputTag;
 		PreviewPawn = LivingPawn;
-		if (Skill && Skill->ChargeDuration() > 0 && ASC->CanActivateAbilityByInputTag(InputTag))
-		{
-			bHoldingCharge = true;
-			ChargePreviewStart = GetWorld()->GetTimeSeconds();
-			ActivateAbilityInput(InputTag);
-		}
+		if (Skill && Skill->ChargeDuration() > 0)
+			BeginHeldCharge();
+	}
+}
+
+void AMobaPlayerController::BeginHeldCharge()
+{
+	auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	if (!IsLocalController() || !Hero || PreviewPawn.Get() != Hero || Hero->IsDead() || bHoldingCharge)
+		return;
+	auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	if (!ASC || ASC->GetAvatarActor() != Hero)
+		return;
+	// Holding a charge during a basic must not interrupt it. Only wait on this specific swing.
+	if (ASC->ActiveInput(MobaTags::Ability_Attack_Basic))
+	{
+		GetWorldTimerManager().SetTimer(ChargeRetry, this, &AMobaPlayerController::BeginHeldCharge, .035f);
+		return;
+	}
+	const auto* Skill = Cast<UMobaHeroSkill>(ASC->GetAbilityByInputTag(ActivePreviewInputTag));
+	if (Skill && Skill->ChargeDuration() > 0 && ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag) &&
+	    ASC->TryActivateAbilityByInputTag(ActivePreviewInputTag))
+	{
+		bHoldingCharge = true;
+		ChargePreviewStart = GetWorld()->GetTimeSeconds();
+		if (Skill->StopsClickMove())
+			ClickMove->CancelMoveCommand();
 	}
 }
 
@@ -532,6 +557,7 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 	{
 		const bool bSamePawn = PreviewPawn.IsValid() && PreviewPawn.Get() == GetLivingCameraTarget();
 		const bool Release = bHoldingCharge;
+		const bool bTapDuringSwing = GetWorldTimerManager().IsTimerActive(ChargeRetry);
 		bHoldingCharge = false;
 		CancelPreview(InputTag);
 		if (bSamePawn && Release)
@@ -556,6 +582,14 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 			    Ability && Ability->PreviewFor(*ASC, P) && P.Shape == EMobaAbilityPreviewType::SingleTarget;
 			TGuardValue<float> Scope(CommittingLockRange, bSingle ? P.CastRange : 0.f);
 			ActivateAbilityInput(InputTag);
+			// A quick release before the swing ends still needs the release event for a new charge.
+			if (bTapDuringSwing && ASC && ASC->ActiveInput(InputTag))
+			{
+				FVector Point;
+				AActor* Actor = nullptr;
+				if (CursorPoint(*Hero, Point, Actor))
+					Server_ChannelInput(GetPawn(), 2, Point, InputTag);
+			}
 		}
 	}
 }
@@ -564,6 +598,7 @@ void AMobaPlayerController::CancelPreview(FGameplayTag InputTag)
 {
 	if (InputTag == ActivePreviewInputTag)
 	{
+		GetWorldTimerManager().ClearTimer(ChargeRetry);
 		if (bHoldingCharge)
 		{
 			bHoldingCharge = false;

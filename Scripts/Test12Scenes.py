@@ -191,6 +191,7 @@ def monkey12(server,clients,pcs):
         extent.append(reach())
         if pos(own).z>198 and not jumped:
             jumped=True
+            press(b,'StopMove')  # Clear the continuing A order, not the running leap.
             yield .044
             capture(b,'P12_04_LiuEr_Leap')
         peak=max(peak,pos(x).z)

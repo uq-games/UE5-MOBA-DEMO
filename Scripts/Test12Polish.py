@@ -4,7 +4,7 @@ import json, shutil, struct, time, traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase12_Verification'
+out=folder.parent/('Saved/Phase13_Regression12' if 'Phase13_Verification' in u.SystemLibrary.get_command_line() else 'Saved/Phase12_Verification')
 out.mkdir(exist_ok=True)
 names="""P12_01_HeroSelect_ArtUI
 P12_02_MinimapArt_LeftQuickBuy_MaxZoom

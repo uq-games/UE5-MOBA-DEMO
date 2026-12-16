@@ -486,7 +486,8 @@ bool UMobaClickMoveComponent::YieldToManualInput()
 	if (Hero->RecoveryClip)
 	{
 		Hero->CancelRecovery();
-		return false;
+		// The server must release its montage too before it validates the next cast.
+		return true;
 	}
 	if (auto* Basic = ASC->ActiveInput(BasicAttackInputTag))
 	{

@@ -77,7 +77,8 @@ void AMobaVolumeFX::Add(FName Layer, FName Shape, FName Shade, FVector Point, FV
 		Batch->SetReceivesDecals(false);
 		if (UMaterialInterface *Material = Palette->VolumeMaterials.FindRef(Shade))
 		{
-			Batch->bDisallowNanite = true;
+			if (Shade != "Basalt" && Shade != "Granite")
+				Batch->bDisallowNanite = true;
 			Batch->SetMaterial(0, Material);
 		}
 		Batch->SetupAttachment(RootComponent);
@@ -159,13 +160,13 @@ void AMobaVolumeFX::Earth(float Age)
 	{
 		const float Angle = 2 * PI * I / Count;
 		const float Rise = FMath::SmoothStep(0.f, .12f, Age - (bRing ? 0.f : I * .013f));
-		const float H = R.FRandRange(.68f, 1.14f) * (bRing ? 173 : 82);
+		const float H = R.FRandRange(.68f, 1.14f) * (bRing ? 224 : 91);
 		const float W = (bRing ? 116.f : Reach * .245f) * R.FRandRange(.85f, 1.12f);
 		const FVector Axis = bRing ? Radial(Angle) * Reach * R.FRandRange(.57f, .7f)
 		                           : FVector(Reach * ((2.f * I + 1) / Count - 1), R.FRandRange(-16, 16), 0);
 		const float Yaw = bRing ? I * 360.f / Count : (I % 2 ? -65 : 65);
 		const FName Shape = I % 2 ? "Basalt" : "Granite";
-		Add(Shape, Shape, NAME_None, Axis + Up(H * (Rise * Fade - .81f)), FVector(W * .93, W * 1.24, H),
+		Add(Shape, Shape, Shape, Axis + Up(H * (Rise * Fade - .72f)), FVector(W * .93, W * 1.24, H),
 		    FRotator(-R.FRandRange(25, 43), Yaw, R.FRandRange(-17, 17)));
 	}
 	if (Age < 1.28f)
@@ -180,7 +181,7 @@ void AMobaVolumeFX::Earth(float Age)
 			const float Size = R.FRandRange(10, 32) * (1 - FMath::SmoothStep(Flight, Flight * 1.32f, Age));
 			const FVector Start = bRing ? D * 95 : FVector(R.FRandRange(-.8f, .8f) * Reach, 0, 0);
 			const FVector P = Start + D * (FMath::Min(Age, Flight) * R.FRandRange(145, 350)) + Up(Z + Size * .4f);
-			Add("Debris", "Granite", NAME_None, P, FVector(Size, Size * .67, Size * 1.1),
+			Add("Debris", "Granite", "Granite", P, FVector(Size, Size * .67, Size * 1.1),
 			    FRotator(450 * Age, I * 45, Age * 310));
 			if (Age < .35f)
 				Line("Ember", P, P + D * 16 + Up(21), 4 * (1 - Age / .35f));
@@ -191,10 +192,10 @@ void AMobaVolumeFX::Earth(float Age)
 		const float T = Age / .95f;
 		for (int I = 0; I < 26; ++I)
 		{
-			const float W = (108 + I % 5 * 23) * FMath::Sin(PI * FMath::Sqrt(T));
+			const float W = (82 + I % 5 * 19) * FMath::Sin(PI * FMath::Sqrt(T));
 			const float Distance = Reach * (.18f + .93f * (1 - FMath::Square(1 - T))) + 20 * FMath::Sin(I * 37.f);
-			Add("Dust", "Cloud", "Dust", Radial(I * 2 * PI / 26) * Distance + Up(12 + T * 54),
-			    FVector(W, W * .91, W * .63), FRotator(T * 110, I * 17, 0));
+			Add("Dust", "Cloud", "Dust", Radial(I * 2 * PI / 26) * Distance + Up(12 + T * 36),
+			    FVector(W, W * .91, W * .56), FRotator(T * 110, I * 17, 0));
 		}
 	}
 	if (!bRing && Age < .31f)
@@ -235,6 +236,11 @@ void AMobaVolumeFX::TimeMagic(float Age)
 		const float R = Reach * FMath::SmoothStep(0.f, .36f, Age);
 		Add("Dome", "Dome", "Dome", Up(1 + R * .37f), FVector(2 * R, 2 * R, R * .74));
 		Orbit("Ice", Up(6), R, FRotator::ZeroRotator, 6);
+		if (Heat > 0)
+		{
+			Add("StaffLight", "Gem", "Crystal", Center, FVector(22, 22, 42) * Heat, FRotator(0, Age * 240, 0));
+			Orbit("Gold", Center, 16 + 16 * Heat, FRotator(55, FMath::RadiansToDegrees(Spin), 0), 1 + 2 * Heat);
+		}
 		for (int I = 0; I < 36; ++I)
 		{
 			const float T = FMath::Frac(I * .618f + Age * .71f);

@@ -116,6 +116,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	void BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding);
 	void ActivateAbilityInput(FGameplayTag InputTag);
 	void StartPreview(FGameplayTag InputTag);
+	void BeginHeldCharge();
+	FTimerHandle ChargeRetry;
 	void CommitPreview(FGameplayTag InputTag);
 	void CancelPreview(FGameplayTag InputTag);
 	void UpdateSkillPreview();

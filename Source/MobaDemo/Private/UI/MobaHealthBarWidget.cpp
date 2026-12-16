@@ -2,6 +2,7 @@
 #include "TimerManager.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanel.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "Character/MobaHeroCharacter.h"
@@ -247,6 +248,23 @@ void UMobaHealthBarWidget::RefreshLevel()
 
 namespace
 {
+// A cue can lift just the visible mesh, leaving the collision capsule and world widget at ground level.
+FVector2D VisualOffset(const APlayerController* Viewer, const UWidgetComponent* Bar, FVector2D Origin)
+{
+	const auto* Hero = Cast<AMobaHeroCharacter>(Bar->GetOwner());
+	if (!Hero || !Hero->GetMesh())
+		return FVector2D::ZeroVector;
+	const double Lift = Hero->GetMesh()->GetRelativeLocation().Z - Hero->GetBaseTranslationOffset().Z;
+	if (Lift < 1.)
+		return FVector2D::ZeroVector;
+	// The vault pose itself raises both feet above the skeletal origin.
+	const double Height = Lift + 116. * FMath::SmoothStep(40., 135., Lift);
+	const FVector Raised = Bar->GetComponentLocation() + FVector(0, 0, Height);
+	FVector2D Point;
+	return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Raised, Point, true)
+	           ? Point - Origin : FVector2D::ZeroVector;
+}
+
 // Reserve room for visible hero names and badges without changing any world-space anchor.
 FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, bool bMarked)
 {
@@ -258,6 +276,8 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Source->GetComponentLocation(), Origin, true))
 		return FVector2D::ZeroVector;
 
+	const FVector2D Lift = VisualOffset(Viewer, Source, Origin);
+	Origin += Lift;
 	FVector2D Shift = FVector2D::ZeroVector;
 	for (const auto& Player : State->PlayerArray)
 	{
@@ -268,6 +288,7 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 		FVector2D Point;
 		if (!Bar || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Bar->GetComponentLocation(), Point, true))
 			continue;
+		Point += VisualOffset(Viewer, Bar, Point);
 		const FVector2D Gap = Origin + Shift - Point;
 		if (Unit->IsA<AMobaHeroCharacter>())
 		{
@@ -290,7 +311,7 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 		else
 			Shift.Y += Vertical;
 	}
-	return Shift.GetClampedToMaxSize(Unit->IsA<AMobaHeroCharacter>() ? 110 : 70);
+	return Lift + Shift.GetClampedToMaxSize(Unit->IsA<AMobaHeroCharacter>() ? 110 : 70);
 }
 }
 

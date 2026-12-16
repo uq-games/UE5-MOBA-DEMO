@@ -52,7 +52,7 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -eq '12') {
+ if ($Phase -in @('12','13') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'

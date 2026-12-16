@@ -5,6 +5,7 @@
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "Hero/Milady/MobaMiladyDroneActor.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Structure/MobaTurretActor.h"
@@ -374,8 +375,18 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		const float Lift = (LiftHeight + 6 * Breath) * FMath::SmoothStep(0.f, .26f, Age)
 		                   * (1 - FMath::SmoothStep(1.24f, 1.5f, Age));
 		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, Lift));
-		if (auto* Mage = Cast<AMobaHainuo>(Target))
-			Mage->GetStaff()->SetScalarParameterValueOnMaterials("Charge", .65f + .35f * Breath);
+		if (const auto* Mage = Cast<AMobaHainuo>(Target); Mage && Volume)
+		{
+			// Track the ornament on the authored +Z end even if the hand rotates.
+			const auto* Staff = Mage->GetStaff();
+			if (Staff && Staff->GetStaticMesh())
+			{
+				const auto Bounds = Staff->GetStaticMesh()->GetBounds();
+				const FVector Crown = Bounds.Origin + FVector(0, 0, .91 * Bounds.BoxExtent.Z);
+				const FVector Tip = Staff->GetComponentTransform().TransformPosition(Crown);
+				Volume->SetCharge(.65f + .35f * Breath, Age * 5, Volume->GetActorTransform().InverseTransformPosition(Tip));
+			}
+		}
 	}
 	if (ActiveStyle == GameplayCue_LiuEr_Enhanced && GuideClass)
 	{
@@ -408,10 +419,17 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
 		LastVisualTime = Now;
 		const float Pulse = .5f + .5f * FMath::Sin(BeaconPhase * 2);
-		const float Z = Target->IsA<ACharacter>() ? 239.f : 485.f;
+		const float Z = Target->IsA<ACharacter>() ? 205.f : 485.f;
+		// Keep the core beside the nameplate on either team, independent of victim facing.
+		FVector Eye;
+		FRotator View = FRotator::ZeroRotator;
+		if (const auto* Viewer = GetWorld()->GetFirstPlayerController())
+			Viewer->GetPlayerViewPoint(Eye, View);
+		const FVector Side = FRotationMatrix(View).GetUnitAxis(EAxis::Y);
+		const FVector Offset = GetActorQuat().UnrotateVector(Side * (207. + 12. * FMath::Cos(BeaconPhase)));
 		Beacon->SetVisibility(bVisible);
 		Beacon->SetRelativeLocationAndRotation(
-		    FVector(-92 + 25 * FMath::Cos(BeaconPhase), 28 * FMath::Sin(BeaconPhase), Z + 15 * Pulse),
+		    Offset + FVector(0, 0, Z + 15 * Pulse),
 		    FRotator(-12, FMath::RadiansToDegrees(BeaconPhase), 13));
 		Beacon->SetRelativeScale3D(FVector(2.15f + Heat * .4f));
 		if (Volume) Volume->SetCharge(Heat, BeaconPhase, Beacon->GetRelativeLocation());
@@ -499,9 +517,6 @@ bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueP
 			Hero->EaseMeshHome(OriginalLocation);
 			Lifted.Reset();
 		}
-	if (ActiveStyle == GameplayCue_Hainuo_Domain)
-		if (auto* Mage = Cast<AMobaHainuo>(Target))
-			Mage->GetStaff()->SetScalarParameterValueOnMaterials("Charge", 0.f);
 	ClearSigil();
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	return true;

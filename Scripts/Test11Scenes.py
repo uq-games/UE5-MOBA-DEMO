@@ -242,11 +242,23 @@ def volt11(server,clients,pcs):
     first=drone.get_world_location()
     initial=prop(drone,'relative_scale3d').x
     capture(b,5)
-    yield .25
-    yield from cast(b,'A',z,.91)
+    # A rapidly spinning core can return to the same location by the final frame.
+    # Check actual angular travel as well as the original translation and heat thresholds.
+    facing=drone.get_forward_vector()
+    path=[]
+    def sample(seconds):
+        until=now(server)+seconds
+        while now(server)<until:
+            path.append(((first-drone.get_world_location()).length(),(facing-drone.get_forward_vector()).length()))
+            yield 0
+    yield from sample(.25)
+    yield from single_basic(b,z,.1)
+    yield from sample(.81)
     final=prop(drone,'relative_scale3d').x
-    check('drone orbits and heats up',first.z>pos(z).z+85 and (first-drone.get_world_location()).length()>5 and
-          final>initial and len(events(z))>=2,(str(first),initial,final,events(z)))
+    travel=max(d for d,a in path)
+    turn=max(a for d,a in path)
+    check('drone orbits and heats up',first.z>pos(z).z+85 and travel>5 and turn>1 and len(path)>=5 and
+          final>initial and len(events(z))>=2,(str(first),initial,final,len(path),travel,turn,events(z)))
     check('frenzy has no text',all(minimal(a) for a in mechs(b)))
     capture(b,'P11_05_Heat')
     yield from waitfor(lambda:not ult(z),3)
@@ -294,7 +306,9 @@ def sun11(server,clients,pcs):
     end=now(server)+.76
     high=0
     while now(server)<end:
-        if pos(x).z>185 and high<=185:capture(b,'P11_06_Leap')
+        if pos(x).z>185 and high<=185:
+            press(b,'StopMove')
+            capture(b,'P11_06_Leap')
         high=max(high,pos(x).z)
         yield 0
     check('arc approach and single enhanced hit',high>200 and norm11(pos(x)-start)>190 and dist(x,z)<200

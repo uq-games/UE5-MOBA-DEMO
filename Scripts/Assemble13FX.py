@@ -74,6 +74,25 @@ shaders=dict(Gold='return float4(3.6,1.72,.21,.9);',
     Void="""float band=pow(.5+.5*sin(Coord.y*25.+ClockTime*36.),7.);
     return float4(1.17+band,.13+band,3.36,.09+.34*band);""")
 mats={k:surface(k,v) for k,v in shaders.items()}
+# Preserve the imported material chain. A regular mesh material may fall back to the
+# engine grid on ISM draws even when it looks correct in the static mesh editor.
+def instanced_copy(source):
+    path=root+'Rock13_'+source.get_name()
+    if assets.does_asset_exist(path):return load(path)
+    obj=assets.duplicate_asset(source.get_path_name().split('.')[0],path)
+    assert obj,path
+    obj.modify()
+    if isinstance(obj,u.Material):
+        obj.set_editor_property('used_with_instanced_static_meshes',True)
+        edit.recompile_material(obj)
+    else:
+        assert isinstance(obj,u.MaterialInstanceConstant),obj
+        edit.set_material_instance_parent(obj,instanced_copy(source.get_editor_property('parent')))
+        edit.update_material_instance(obj)
+    return save(obj)
+for kind in ('Basalt','Granite'):
+    mats[kind]=instanced_copy(meshes[kind].get_material(0))
+    u.log('PHASE13 ROCK ISM '+mats[kind].get_name())
 palette.modify()
 palette.set_editor_properties(dict(volume_meshes=meshes,volume_materials=mats))
 styles=dict(palette.get_editor_property('styles').items())

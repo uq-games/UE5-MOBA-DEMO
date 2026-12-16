@@ -44,7 +44,8 @@ def keyboard(server,clients,pcs):
     yield .2
     events(z,True)
     yield from tap(b,'A')
-    yield .85
+    yield from tap(b,'S')  # Clear only the persistent A order during the first swing.
+    yield .70
     check('A basic attack damages target',bool(events(z)),(events(z),dist(x,z),probe(x,'A').x))
     yield .6
     yield from tap(r,'T')

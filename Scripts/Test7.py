@@ -32,6 +32,12 @@ def clear(h,k):
  yield .3
 def cast(pc,k,target,delay=.3):
  yield from fire(pc,'BasicAttack' if k=='A' else 'Skill'+k,target,delay)
+def single_basic(pc,target,delay):
+ # A is now a persistent order. Clear its destination during the first swing.
+ # S leaves that swing intact. Keep observing for duplicate hits over the original interval.
+ yield from cast(pc,'A',target,.09)
+ press(pc,'StopMove')
+ yield max(0,delay-.09)
 def hold(pc,key,point,seconds):
  aim(pc,point)
  yield .12
@@ -186,7 +192,7 @@ def fate(server,clients,pcs):
  x,z,b,r=prepare(server,pcs,350)
  yield .65
  mark='State.Mark.Hainuo'
- yield from cast(b,'A',z,.9)
+ yield from single_basic(b,z,.9)
  values('ranged AA physical + magic',events(z),[55,25.8])
  check('basic does not mark',not tagged(z,mark))
  events(z,True)
@@ -230,7 +236,7 @@ def forms(server,clients,pcs):
  goto(x,-90,480)
  goto(z,-260,480)
  yield .35
- yield from cast(b,'A',around(x,200,0),.9)
+ yield from single_basic(b,around(x,200,0),.9)
  values('melee back target 360 physical + magic',events(z),[55,43.75])
  check('melee AA no mark',not tagged(z,mark))
  yield from cast(b,'Q',z,.68)
@@ -260,7 +266,7 @@ def forms(server,clients,pcs):
  events(x,True)
  aim(b,around(x,250,0))
  press(b,'Move')
- yield from cast(r,'A',x,.38)
+ yield from single_basic(r,x,.38)
  values('domain takes ordinary AA damage',events(x),[60*.55/1.15])
  yield from cast(r,'Q',x,0)
  yield from waitfor(lambda:len(events(x))>=2,.48)  # Sample after the 0.24 s Q contact.
