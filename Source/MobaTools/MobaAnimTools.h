@@ -10,6 +10,9 @@ class MOBATOOLS_API UMobaAnimTools : public UBlueprintFunctionLibrary
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool BuildHeroGraph(class UAnimBlueprint* Blueprint, const TArray<class UAnimSequence*>& Poses, FName Rig);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
+	static TArray<FVector> SampleComponentTracks(class UAnimSequence* Clip, const TArray<FName>& Bones,
+	                                           const TArray<float>& Seconds);
+	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool ShapePose(class UAnimSequence* Source, class UAnimSequence* Copy, bool bPole);
 	UFUNCTION(BlueprintCallable, Category = "MobaEditor")
 	static bool FitAction(class UAnimMontage* Montage, const TArray<class UAnimSequence*>& Clips,
