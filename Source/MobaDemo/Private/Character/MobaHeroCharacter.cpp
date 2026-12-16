@@ -325,6 +325,7 @@ void AMobaHeroCharacter::FinishMeshEase()
 	{
 		GetWorldTimerManager().ClearTimer(EaseTimer);
 		GetMesh()->SetRelativeLocation(EaseBase);
+		GetMesh()->ForceClothNextUpdateTeleportAndReset();
 	}
 }
 

@@ -68,6 +68,9 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 				Player->FinishMeshEase();
 			Lifted = Hero->GetMesh();
 			OriginalLocation = Lifted->GetRelativeLocation();
+			bPoleRising = Params.MatchedTagName == GameplayCue_LiuEr_PoleVault;
+			if (bPoleRising)
+				Lifted->ForceClothNextUpdateTeleportAndReset();
 			if (Params.MatchedTagName == GameplayCue_Milady_Activating)
 				Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
 		}
@@ -387,6 +390,12 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	{
 		const float Rise = FMath::SmoothStep(0.f, .16f, Age);
 		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight * Rise));
+		// Discard the final lift velocity once, then let the solver settle at full height.
+		if (bPoleRising && Rise >= 1.f)
+		{
+			Lifted->ForceClothNextUpdateTeleportAndReset();
+			bPoleRising = false;
+		}
 		if (IsValid(Support))
 		{
 			const FVector Feet = (Lifted->GetSocketLocation("ball_l") + Lifted->GetSocketLocation("ball_r")) * .5;
@@ -515,7 +524,12 @@ void AMobaGCN_Sigil::ShrinkRing()
 void AMobaGCN_Sigil::RestoreMesh()
 {
 	if (Lifted.IsValid())
+	{
 		Lifted->SetRelativeLocation(OriginalLocation);
+		if (ActiveStyle == GameplayCue_LiuEr_PoleVault)
+			Lifted->ForceClothNextUpdateTeleportAndReset();
+	}
+	bPoleRising = false;
 	Lifted.Reset();
 }
 void AMobaGCN_Sigil::EndPlay(const EEndPlayReason::Type Reason)
@@ -550,6 +564,7 @@ bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueP
 	if (Lifted.IsValid() && ActiveStyle == GameplayCue_LiuEr_PoleVault)
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Target); Hero && !Hero->IsDead())
 		{
+			Lifted->ForceClothNextUpdateTeleportAndReset();
 			Hero->EaseMeshHome(OriginalLocation);
 			Lifted.Reset();
 		}

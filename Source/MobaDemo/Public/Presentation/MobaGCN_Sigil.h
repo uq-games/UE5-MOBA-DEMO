@@ -20,6 +20,7 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaGoldenStaffActor> SupportClass;
 	UPROPERTY(Transient) TObjectPtr<AMobaGoldenStaffActor> Support;
 	TWeakObjectPtr<class USkeletalMeshComponent> Lifted;
+	bool bPoleRising = false;
 	FVector OriginalLocation = FVector::ZeroVector;
 	void RestoreMesh();
 	void ClearSigil();
