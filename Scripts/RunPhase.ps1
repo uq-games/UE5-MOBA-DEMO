@@ -9,7 +9,7 @@ $project="$root\MobaDemo.uproject"
 if ($Action -eq 'Build'){
  if(Get-CimInstance Win32_Process -Filter "Name='UnrealEditor.exe'" | Where-Object {$_.CommandLine -match 'MobaDemo.uproject'}){throw "Close MobaDemo editor before build"}
  & "$engine\Build\BatchFiles\Build.bat" MobaDemoEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE 2>&1 | Tee-Object "$out\EditorBuild.log"
- if ($LASTEXITCODE -or (Select-String -Path "$out\EditorBuild.log" -Pattern "C4996|deprecated|弃用")){throw 'Build gate failed'}
+ if ($LASTEXITCODE -or (Select-String -Path "$out\EditorBuild.log" -Pattern "C4996|deprecated|弃用|\berror( [A-Z]+\d+)?:")){throw 'Build gate failed'}
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
@@ -19,7 +19,10 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/TestMobaUI.py') -or $scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
+ if ($scriptPath.EndsWith('/Test13FeelAndVFX.py')) {
+  $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
+ }
+ if ($scriptPath.EndsWith('/Test13FeelAndVFX.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE = @($argsUE) + '-LogCmds="LogTemp Verbose"'
  }
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
@@ -33,6 +36,21 @@ if ($Action -eq 'Build'){
   $expected=if ($scriptPath.EndsWith('/TestMobaUI.py')) {'MOBA UI LAYOUT PASS 10/10'} else {'MOBA TYPOGRAPHY PASS 3/3'}
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
+ }
+ if ($Phase -eq '13') {
+  $log="$out\$Action.log"
+  $expected=@{
+   'Assemble13Spear.py'='PHASE13 SPEAR PASS 2/2'
+   'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
+   'Assemble12Indicators.py'='PHASE12 INDICATORS PASS 14/14'
+   'Assemble13FX.py'='PHASE13 FX PASS'
+   'Assemble13UI.py'='PHASE13 UI PASS'
+   'Test13FeelAndVFX.py'='PHASE13 FEEL PASS 4/4'
+   'Test12Polish.py'='PHASE12 POLISH PASS 5/5'
+   'Test11Overhaul.py'='PHASE11 OVERHAUL PASS 7/7'
+  }[[IO.Path]::GetFileName($scriptPath)]
+  if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
+  if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
  if ($Phase -eq '12') {
   $markers=@{

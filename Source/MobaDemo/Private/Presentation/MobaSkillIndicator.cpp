@@ -80,12 +80,12 @@ void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, cons
 static FLinearColor PreviewColor(const FMobaIndicatorState& State)
 {
 	if (State.bIsCharging)
-		return FLinearColor(1, .74f, .20f);
+		return FLinearColor(.26f, .76f, 1.f);
 	if (State.bReady)
 	{
 		if (State.bTargetLocked && !State.bUseCustomAccentColor)
 			return FLinearColor(1, .26f, .16f);
-		return State.bUseCustomAccentColor ? State.CustomAccentColor : FLinearColor(.14f, .78f, 1);
+		return State.bUseCustomAccentColor ? State.CustomAccentColor : FLinearColor(.23f, .74f, 1);
 	}
 	if (State.bOnCooldown)
 		return FLinearColor(.72f, .40f, .14f);
@@ -139,7 +139,7 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 				return;
 			}
 			MID->SetVectorParameterValue(TEXT("PrimaryColor"), Accent);
-			MID->SetVectorParameterValue(TEXT("CoreColor"), State.bIsCharging || State.bTargetLocked
+			MID->SetVectorParameterValue(TEXT("CoreColor"), State.bTargetLocked
 			                                                    ? FLinearColor(1, .88f, .45f)
 			                                                    : FLinearColor(.77f, .97f, 1));
 			MID->SetScalarParameterValue(TEXT("Charge"),
@@ -148,7 +148,7 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 			MID->SetScalarParameterValue(TEXT("LengthCm"), 2 * HalfLength);
 			MID->SetScalarParameterValue(TEXT("WidthCm"), 2 * HalfWidth);
 			MID->SetScalarParameterValue(TEXT("RailWidth"), P.Width);
-			MID->SetScalarParameterValue(TEXT("SplitSlope"), FMath::Tan(FMath::DegreesToRadians(P.SecondaryAngleDeg)));
+			MID->SetScalarParameterValue(TEXT("GoldGuide"), State.bUseCustomAccentColor ? 1.f : 0.f);
 			Part->SetWorldTransform(Pose);
 			Part->SetVisibility(true);
 		}
@@ -161,7 +161,7 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 	if (P.Shape == EShape::Line)
 	{
 		const float Side =
-		    P.bRectangle ? P.Width * .5f : P.Width * .68f + (P.SecondaryAngleDeg > 0 ? P.CastRange * .16f : 0.f);
+		    P.bRectangle ? P.Width * .5f : P.Width * .62f;
 		Draw(AimShape, P.bRectangle ? RectangleMaterial.Get() : LineArrowMaterial.Get(), State.AimCenter, Range * .5f,
 		     Side, State.AimDirection.Rotation().Yaw);
 	}
