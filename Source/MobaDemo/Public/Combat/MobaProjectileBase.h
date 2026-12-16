@@ -46,6 +46,7 @@ class MOBADEMO_API AMobaProjectileBase : public AActor
 
   protected:
 	UPROPERTY(EditDefaultsOnly, Category="Flight") bool bPiercing = false;
+	UPROPERTY(EditDefaultsOnly, Category="Flight") bool bLevelFlight = false;
 	TSet<TWeakObjectPtr<AActor>> PiercedActors;
 	bool bMagic = false;
 	virtual void OnServerHit(AActor &Target, float Damage)

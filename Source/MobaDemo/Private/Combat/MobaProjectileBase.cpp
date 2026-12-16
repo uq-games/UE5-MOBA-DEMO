@@ -78,12 +78,15 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 			Destroy();
 			return;
 		}
-		const FVector Delta = Target->GetActorLocation() - Start;
+		FVector End = Target->GetActorLocation();
+		if (bLevelFlight)
+			End.Z = Start.Z;
+		const FVector Delta = End - Start;
 		Direction = Delta.GetSafeNormal();
 		SetActorRotation(Direction.Rotation());
 		if (Delta.Size() <= Step + HitRadius)
 		{
-			SetActorLocation(Target->GetActorLocation());
+			SetActorLocation(End);
 			Impact(*Target);
 			return;
 		}

@@ -71,18 +71,12 @@ palette.set_editor_property('styles',styles)
 save(palette)
 setup(load(gas+'GameplayCues/GCN_Milady_Activating'),lift_height=420)
 staff=load('/Game/Assets/HeroPrototypes/Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff')
-extent=staff.get_bounds().box_extent
-u.log('STAFF BOUNDS '+str(extent))
-length=max(extent.x,extent.y,extent.z)
-rotation=u.Rotator(pitch=-90 if extent.z==length else 0,yaw=-90 if extent.y==length else 0,roll=0)
+exec((scripts/'Moba13Spear.py').read_text(encoding='utf8'))
 for key in ('HainuoSpear','HainuoEcho','MiladySignalDevice'):
     b=load(combat+'BP_'+key)
     body=comp(defaults(b),'body')
     if key.startswith('Hainuo'):
-        body.set_static_mesh(staff)
-        body.set_relative_rotation(rotation,False,True)
-        body.set_relative_scale3d(u.Vector(*([99/length]*3)))
-        for i in range(body.get_num_materials()):body.set_material(i,load(root+'M_StarCurrent'))
+        fit_spear(b,staff)
     else:
         body.set_static_mesh(load('/Engine/BasicShapes/Sphere'))
         body.set_relative_scale3d(u.Vector(.58,.47,.47))

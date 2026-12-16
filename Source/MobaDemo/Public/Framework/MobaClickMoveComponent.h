@@ -19,6 +19,7 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	UMobaClickMoveComponent();
 
 	void OnMoveStarted();
+	void StartAttackMove();
 	void MoveFromPeek(FVector Fallback);
 	bool YieldToManualInput();
 	UPROPERTY(Transient, BlueprintReadOnly) bool bIdleAttackActive = false;
@@ -84,7 +85,9 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	void UpdateChase();
 	void ConsiderIdleAttack();
 	FTimerHandle IdleTimer;
-	double ManualUntil = 0;
+	TWeakObjectPtr<APawn> AttackMovePawn;
+	FVector AttackMoveGoal = FVector::ZeroVector;
+	bool bWaitingForTarget = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<AMobaMoveFeedback> MoveFeedback;

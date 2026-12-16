@@ -28,7 +28,7 @@ void UMobaClickMoveComponent::BeginPlay()
 		return;
 	}
 
-	GetWorld()->GetTimerManager().SetTimer(IdleTimer, this, &UMobaClickMoveComponent::ConsiderIdleAttack, .21f, true);
+	GetWorld()->GetTimerManager().SetTimer(IdleTimer, this, &UMobaClickMoveComponent::ConsiderIdleAttack, .08f, true);
 	if (!MoveFeedbackClass)
 		return;
 	FActorSpawnParameters Spawn;
@@ -91,15 +91,21 @@ void UMobaClickMoveComponent::StopAutoMove()
 
 void UMobaClickMoveComponent::OnMoveStarted()
 {
+	AttackMovePawn.Reset();
 	UE_LOG(LogTemp, Verbose, TEXT("Move pressed allowed=%d"), CanIssueMoveCommand());
 	CancelChase();
 	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
 	FHitResult Hit;
-	if (CanIssueMoveCommand() && Hero && GetController().TraceCombatCursor(*Hero, Hit))
+	if (Hero && GetController().TraceCombatCursor(*Hero, Hit))
 	{
 		AActor* Enemy = Hit.GetActor();
 		if (IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
 		{
+			if (!CanIssueMoveCommand())
+			{
+				bSuppressContinuousMove = true;
+				return;
+			}
 			UE_LOG(LogTemp, Verbose, TEXT("Move command acquired %s"), *GetNameSafe(Enemy));
 			StopAutoMove();
 			OnMoveEnded();
@@ -113,6 +119,7 @@ void UMobaClickMoveComponent::OnMoveStarted()
 		}
 	}
 
+	GetController().InterruptIdleAttack();
 	bMoveInputHeld = true;
 	bSuppressContinuousMove = false;
 	IssueMoveToCursor(true);
@@ -135,8 +142,23 @@ void UMobaClickMoveComponent::OnMoveEnded()
 	}
 }
 
+void UMobaClickMoveComponent::StartAttackMove()
+{
+	auto* Hero = Cast<AMobaHeroCharacter>(GetController().GetPawn());
+	FVector Point;
+	if (!GetController().IsLocalController() || !Hero || Hero->IsHardMovementBlocked() ||
+	    !ResolveGround(Point))
+		return;
+	CancelMoveCommand();
+	AttackMovePawn = Hero;
+	AttackMoveGoal = Point;
+	bWaitingForTarget = true;
+	ConsiderIdleAttack();
+}
+
 void UMobaClickMoveComponent::CancelMoveCommand()
 {
+	AttackMovePawn.Reset();
 	bSuppressContinuousMove = true;
 	CancelChase();
 	StopAutoMove();
@@ -399,6 +421,7 @@ void UMobaClickMoveComponent::FollowCachedPath(float DeltaTime)
 		++CurrentPathIndex;
 	}
 
+	AttackMovePawn.Reset();
 	StopAutoMove();
 }
 
@@ -453,7 +476,6 @@ void UMobaClickMoveComponent::MoveFromPeek(FVector Fallback)
 
 bool UMobaClickMoveComponent::YieldToManualInput()
 {
-	ManualUntil = GetWorld()->GetTimeSeconds() + .48;
 	if (!bIdleAttackActive)
 		return false;
 	bIdleAttackActive = false;
@@ -461,6 +483,11 @@ bool UMobaClickMoveComponent::YieldToManualInput()
 	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
 	if (!ASC || Hero->MovingBySkill())
 		return false;
+	if (Hero->RecoveryClip)
+	{
+		Hero->CancelRecovery();
+		return false;
+	}
 	if (auto* Basic = ASC->ActiveInput(BasicAttackInputTag))
 	{
 		Basic->K2_CancelAbility();
@@ -475,26 +502,45 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 	auto& PC = GetController();
 	auto* Hero = Cast<AMobaHeroCharacter>(PC.GetPawn());
 	auto* ASC = IsValid(Hero) ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-	if (!ASC || ASC->GetAvatarActor() != Hero || !Hero->IsLocallyControlled() || !PC.IsLocalController())
+	if (!ASC || ASC->GetAvatarActor() != Hero || !Hero->IsLocallyControlled() || !PC.IsLocalController() ||
+	    !Hero->IsTargetableForCombat())
 	{
 		bIdleAttackActive = false;
+		AttackMovePawn.Reset();
 		return;
 	}
+	const bool bAdvancing = AttackMovePawn.Get() == Hero;
 	if (!ASC->ActiveInput(BasicAttackInputTag))
 		bIdleAttackActive = false;
-	if (!bAutoAttack || bIdleAttackActive || GetWorld()->GetTimeSeconds() < ManualUntil || PC.HasSkillPreview() ||
-	    !Hero->IsTargetableForCombat() || Hero->IsHardMovementBlocked() || Hero->MovingBySkill() ||
-	    ChaseTimer.IsValid() || bMoveInputHeld || PathPawn.IsValid() || Hero->GetVelocity().SizeSquared2D() > 100 ||
-	    ASC->HasMatchingGameplayTag(State_InBush) || ASC->HasMatchingGameplayTag(State_Ability_Recalling) ||
-	    ASC->HasMatchingGameplayTag(State_Combat_Casting) || !ASC->CanActivateAbilityByInputTag(BasicAttackInputTag))
+	if (bIdleAttackActive || (!bAdvancing && (!bAutoAttack || PathPawn.IsValid() ||
+	    Hero->GetVelocity().SizeSquared2D() > FMath::Square(85.f))) || PC.HasSkillPreview() ||
+	    Hero->IsHardMovementBlocked() || Hero->MovingBySkill() || ChaseTimer.IsValid() || bMoveInputHeld ||
+	    ASC->HasMatchingGameplayTag(State_Ability_Recalling) || ASC->HasMatchingGameplayTag(State_Combat_Casting))
 		return;
 	const auto* Vision = GetWorld()->GetSubsystem<UMobaVisionSubsystem>();
 	const auto* Attack = ASC->GetAbilityByInputTag(BasicAttackInputTag);
-	if (!Attack || !Vision || Vision->BushAt(Hero->GetActorLocation()) >= 0)
+	if (!Attack || !Vision)
 		return;
 	for (const auto& Spec : ASC->GetActivatableAbilities())
 		if (Spec.IsActive())
 			return;
+	// An A order owns a destination independently of the current path segment. Repath once
+	// after losing the target, including when entering brush. Never acquire inside brush.
+	auto Resume = [&]()
+	{
+		if (bAdvancing && (bWaitingForTarget || !PathPawn.IsValid()) && CanIssueMoveCommand())
+		{
+			bWaitingForTarget = false;
+			UpdatePathToLocation(*Hero, AttackMoveGoal, true);
+			if (!PathPawn.IsValid())
+				AttackMovePawn.Reset();
+		}
+	};
+	if (ASC->HasMatchingGameplayTag(State_InBush) || Vision->BushAt(Hero->GetActorLocation()) >= 0)
+	{
+		Resume();
+		return;
+	}
 	const float Range = Attack->GetCastRangeFor(*ASC);
 	AActor* Best = nullptr;
 	int32 Priority = MAX_int32;
@@ -530,6 +576,16 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 		}
 	}
 	if (!Best)
+	{
+		Resume();
+		return;
+	}
+	if (bAdvancing && !bWaitingForTarget)
+	{
+		StopAutoMove();
+		bWaitingForTarget = true;
+	}
+	if (!ASC->CanActivateAbilityByInputTag(BasicAttackInputTag))
 		return;
 	TGuardValue<TWeakObjectPtr<AActor>> Aim(CombatAimTarget, TWeakObjectPtr<AActor>(Best));
 	bIdleAttackActive = ASC->TryActivateAbilityByInputTag(BasicAttackInputTag);

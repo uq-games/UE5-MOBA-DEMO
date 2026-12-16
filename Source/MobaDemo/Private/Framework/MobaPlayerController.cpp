@@ -392,6 +392,7 @@ void AMobaPlayerController::MoveWhilePeeking()
 {
 	if (!IsLocalController() || !GetPawn() || !CameraControl->bMinimapPeeking)
 		return;
+	InterruptIdleAttack();
 	ChannelMove();
 	ClickMove->MoveFromPeek(CameraControl->PeekTarget);
 }
@@ -402,7 +403,6 @@ void AMobaPlayerController::InterruptIdleAttack()
 }
 void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 {
-	InterruptIdleAttack();
 	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(GetPawn());
 	if (!IsLocalController() || !IsValid(Hero))
 	{
@@ -411,6 +411,14 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 	if (UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
 	    ASC && ASC->GetAvatarActor() == Hero)
 	{
+		if (InputTag == MobaTags::Ability_Attack_Basic)
+		{
+			ClickMove->StartAttackMove();
+			return;
+		}
+		float Remaining = 0, Duration = 0;
+		if (ASC->CanAffordAbilityByInputTag(InputTag) && !ASC->GetAbilityCooldown(InputTag, Remaining, Duration))
+			InterruptIdleAttack();
 		if (InputTag == MobaTags::Ability_Utility_Recall)
 		{
 			ClickMove->CancelMoveCommand();
@@ -431,7 +439,6 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 
 void AMobaPlayerController::ChannelMove()
 {
-	InterruptIdleAttack();
 	if (!IsLocalController() || !GetPawn())
 		return;
 	FVector Point;
@@ -461,7 +468,9 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 	// committed movement sequence or bypass a cooldown on the server.
 	if (Action == 3 && Input == MobaTags::Ability_Attack_Basic && !Hero->MovingBySkill())
 	{
-		if (auto* Basic = ASC->ActiveInput(Input))
+		if (Hero->RecoveryClip)
+			Hero->CancelRecovery();
+		else if (auto* Basic = ASC->ActiveInput(Input))
 			Basic->K2_CancelAbility();
 		return;
 	}
@@ -494,7 +503,6 @@ void AMobaPlayerController::Server_ChannelInput_Implementation(APawn* Sender, ui
 }
 void AMobaPlayerController::StartPreview(FGameplayTag InputTag)
 {
-	InterruptIdleAttack();
 	if (const APawn* LivingPawn = GetLivingCameraTarget())
 	{
 		auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());

@@ -63,12 +63,12 @@ void UMobaGA_Hainuo_Q::ResolveHit_Implementation(AActor* Source)
 		}
 		return;
 	}
-	const auto Origin = Hero->GetActorLocation();
+	const auto Origin = Hero->GetNavAgentLocation() + FVector(0, 0, 98);
 	auto Context = MakeShared<AMobaHainuoBolt::FVolley>();
 	const float Raw = CalculateSkillDamage() + 20 * (Rank() - 1);
 	auto Fire = [&](TSubclassOf<AMobaProjectileBase> Class, AActor* Target, FVector From) {
 		if (auto* Bolt = Cast<AMobaHainuoBolt>(
-		        AMobaProjectileBase::Launch(*Hero, Class, From, GetAttackDirection(), Target, DamageEffectClass, Raw)))
+		        AMobaProjectileBase::Launch(*Hero, Class, From, GetAttackDirection().GetSafeNormal2D(), Target, DamageEffectClass, Raw)))
 			Bolt->SetVolley(Context);
 	};
 	Fire(Shot, nullptr, Origin);
@@ -79,7 +79,7 @@ void UMobaGA_Hainuo_Q::ResolveHit_Implementation(AActor* Source)
 			continue;
 		auto* To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);
 		if (To && To->HasMatchingGameplayTag(State_Mark_Hainuo))
-			Fire(ExtraShot, Target, Origin + FVector(0, 0, 140));
+			Fire(ExtraShot, Target, Origin);
 	}
 }
 void UMobaGA_Hainuo_Q::DecoratePreview(const AMobaHeroCharacter& Owner, FMobaIndicatorState& State) const
