@@ -56,13 +56,15 @@ void UMobaGA_LiuEr_W::ReleaseW(FVector Point) {
     K2_CancelAbility();
     return;
   }
-  const FVector Origin = Hero->GetActorLocation();
   const FVector Heading = Delta.SizeSquared2D() < UE_SMALL_NUMBER ? GetAttackDirection() : Delta.GetSafeNormal2D();
   const FVector Landing = LandingPoint(*Hero, Box, Delta, Heading);
+  // ForwardOffset constrains the jump only. The near edge of the strike
+  // starts at the feet after the sweep, including a shortened jump at a wall.
+  Box.ForwardOffset = 0.f;
   Hero->SetActorRotation(Heading.Rotation());
   Travel(
-      *Hero, Landing, .38f, 130.f,
-      [this, Hero, Origin, Heading, Box]() { Slash(*Hero, true, Origin, Heading, Box); },
+      *Hero, Landing, .38f, VaultHeight,
+      [this, Hero, Heading, Box]() { Slash(*Hero, true, Hero->GetActorLocation(), Heading, Box); },
       Stages.IsValidIndex(0) ? Stages[0].Get() : nullptr, .38f);
 }
 void UMobaGA_LiuEr_W::Advance() {
@@ -106,7 +108,7 @@ FVector UMobaGA_LiuEr_W::LandingPoint(const AMobaHeroCharacter& Hero, const FMob
 {
 	const float Distance = FMath::Clamp<float>(Delta.Size2D(), Box.ForwardOffset + 15.f,
 	                                          Box.ForwardOffset + Box.CastRange);
-	return SweepDash(Hero, Distance, Heading);
+	return SweepDash(Hero, Distance, Heading, VaultHeight);
 }
 
 void UMobaGA_LiuEr_W::DecoratePreview(const AMobaHeroCharacter& Hero, FMobaIndicatorState& State) const
@@ -117,10 +119,10 @@ void UMobaGA_LiuEr_W::DecoratePreview(const AMobaHeroCharacter& Hero, FMobaIndic
 	if (!Aim || !Aim->CursorPoint(Hero, Point, Target))
 		return;
 	const FVector Delta = Point - Hero.GetActorLocation();
-	if (!Delta.IsNearlyZero())
+	if (Delta.SizeSquared2D() >= UE_SMALL_NUMBER)
 		State.AimDirection = Delta.GetSafeNormal2D();
 	const auto& Box = State.Preview;
-	State.AimCenter = State.HeroLocation + State.AimDirection * (Box.ForwardOffset + Box.CastRange * .5);
 	State.Landing = LandingPoint(Hero, Box, Delta, State.AimDirection);
+	State.AimCenter = State.Landing + State.AimDirection * (Box.CastRange * .5);
 	State.bShowLanding = true;
 }

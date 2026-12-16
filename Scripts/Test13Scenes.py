@@ -153,17 +153,22 @@ def pole13(server,clients,pcs):
         check('attribute '+name,visible11(obj) and icon.get_name()=='T_StatIcon_'+name,icon.get_name())
     for k,d in [('W',97),('W',335),('Q',120)]:
         goto(x,-435,355)
-        goto(z,-435+d,370)
+        goto(z,-435+d,455 if d==97 else 370)
         qa(x,'Energy',0)
         yield from clear(x,k)
         events(z,True)
-        yield from hold(b,'Skill'+k,around(x,580,0),.56)
+        yield from hold(b,'Skill'+k,u.Vector(-215,355,8) if k=='W' else around(x,580,0),.56)
         aimshape=next(c for a in units(b,indicator) if a.get_owner()==b
                       for c in a.get_components_by_class(u.StaticMeshComponent) if c.get_name()=='AimShape')
         middle=norm11(aimshape.get_world_location()-pos(own))
         length=prop(aimshape,'relative_scale3d').x*100
         start=middle-length/2
-        offset=160*length/380 if k=='W' else 0
+        offset=0
+        if k=='W':
+            ring=next(c for c in aimshape.get_owner().get_components_by_class(u.StaticMeshComponent)
+                      if c.get_name()=='LandingRing')
+            offset=norm11(ring.get_world_location()-pos(own))
+            check('W displaced to edge of forward strike',ring.is_visible() and offset>=160,(start,offset))
         check('live '+k+' footprint',abs(start-offset)<3 and aimshape.is_visible(),(start,length))
         if k=='W':
             staff=units(b,cls('GoldenStaffActor'))[0]

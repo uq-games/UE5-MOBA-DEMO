@@ -160,7 +160,7 @@ def monkey12(server,clients,pcs):
         goto(z,-105,385)
         yield from clear(x,k)
         events(z,True)
-        yield from hold(b,'Skill'+k,around(x,600,0),.39)
+        yield from hold(b,'Skill'+k,u.Vector(-215,385,8) if k=='W' else around(x,600,0),.39)
         if k=='W':
             mat=layers(b)['AimShape']
             check('live charge fill',0<mat.get_scalar_parameter_value('Charge')<=1)

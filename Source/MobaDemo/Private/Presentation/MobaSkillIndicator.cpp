@@ -82,7 +82,7 @@ void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, cons
 static FLinearColor PreviewColor(const FMobaIndicatorState& State)
 {
 	if (State.bIsCharging)
-		return FLinearColor(.82f, .275f, .015f);
+		return FLinearColor(.66f, .16f, .005f);
 	if (State.bReady)
 	{
 		if (State.bTargetLocked && !State.bUseCustomAccentColor)
@@ -140,10 +140,13 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 				Layer.Hide();
 				return;
 			}
-			MID->SetVectorParameterValue(TEXT("PrimaryColor"), (&Layer == &LandingRing || &Layer == &LandingPath) ? FLinearColor(1.f, .32f, .008f) : Accent);
-			MID->SetVectorParameterValue(TEXT("CoreColor"), State.bTargetLocked
-			                                                    ? FLinearColor(1, .88f, .45f)
-			                                                    : FLinearColor(.04f, .24f, .72f));
+			const bool bAnchor = &Layer == &LandingRing || &Layer == &LandingPath;
+			const FLinearColor Primary = bAnchor ? FLinearColor(.78f, .145f, .002f) : Accent;
+			const FLinearColor Edge = bAnchor || State.bIsCharging ? FLinearColor(.39f, .053f, .001f)
+			                         : State.bTargetLocked ? FLinearColor(1, .88f, .45f)
+			                                               : FLinearColor(.012f, .08f, .49f);
+			MID->SetVectorParameterValue(TEXT("PrimaryColor"), Primary);
+			MID->SetVectorParameterValue(TEXT("CoreColor"), Edge);
 			MID->SetScalarParameterValue(TEXT("Charge"),
 			                             State.bIsCharging ? FMath::Clamp(State.ChargeProgress, 0.f, 1.f) : -1.f);
 			MID->SetScalarParameterValue(TEXT("Echo"), bEcho ? 1.f : 0.f);
