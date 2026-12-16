@@ -1,4 +1,6 @@
 #include "Hero/Milady/MobaMiladyDroneActor.h"
+#include "Presentation/MobaVolumeFX.h"
+#include "EngineUtils.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
 #include "Animation/AnimMontage.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
@@ -86,6 +88,17 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 		const double Now = GetWorld()->GetTimeSeconds();
 		const float Left = FVector::Dist2D(GetActorLocation(), FlightEnd);
 		FadeAlpha = FMath::SmoothStep(0.f, 170.f, Left);
+		// The two fragments share an owner and endpoint. Emit one pulse on convergence.
+		if (!bConvergencePlayed && Left < 138 && Left > 8)
+			for (TActorIterator<AMobaMiladyDroneActor> It(GetWorld()); It; ++It)
+				if (*It != this && It->GetOwner() == GetOwner() && It->FlightEnd.Equals(FlightEnd, 3) &&
+				    FVector::Dist2D(GetActorLocation(), It->GetActorLocation()) < 52)
+				{
+					bConvergencePlayed = It->bConvergencePlayed = true;
+					AMobaVolumeFX::Create(this, "Merge", (GetActorLocation()+It->GetActorLocation())*.5,
+					                      GetActorRotation(), .3f);
+					break;
+				}
 		for (auto& MID : FadeMaterials)
 			MID->SetScalarParameterValue(TEXT("FadeAlpha"), FadeAlpha);
 		const double Shot = FMath::Clamp((Now - LastShotTime) / .18, 0., 1.);

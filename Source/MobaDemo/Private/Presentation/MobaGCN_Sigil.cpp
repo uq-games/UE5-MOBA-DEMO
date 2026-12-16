@@ -1,4 +1,5 @@
 #include "Presentation/MobaGCN_Sigil.h"
+#include "Presentation/MobaVolumeFX.h"
 #include "Hero/LiuEr/MobaGoldenStaffActor.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
@@ -100,6 +101,18 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		}
 		if (auto* Track = Target->FindComponentByClass<UMobaStatusTimeline>())
 			Track->VisibilityChanged.AddUObject(this, &AMobaGCN_Sigil::UpdateVisuals);
+		FName Shape;
+		if (ActiveStyle == GameplayCue_LiuEr_PoleVault) Shape = "Vortex";
+		if (ActiveStyle == GameplayCue_Hainuo_Domain) Shape = "Domain";
+		if (ActiveStyle == GameplayCue_Hainuo_Anchor) Shape = "Anchor";
+		if (ActiveStyle == GameplayCue_Milady_UltMark) Shape = "Field";
+		if (ActiveStyle == GameplayCue_Milady_Drone) Shape = "Jets";
+		if (!Shape.IsNone())
+		{
+			const bool bGround = Shape=="Vortex" || Shape=="Domain" || Shape=="Anchor";
+			Volume = AMobaVolumeFX::Create(this, Shape, Target->GetActorLocation()+FVector(0,0,bGround ? Z : 0.f),
+			                              Target->GetActorRotation(), 0, Radius);
+		}
 		RingStart = GetWorld()->GetTimeSeconds();
 		NextPulse = Style->RepeatInterval;
 		PulseIndex = 0;
@@ -148,7 +161,7 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			BeaconMID = UMaterialInstanceDynamic::Create(BeaconGlow, this);
 			for (int32 I = 0; I < Beacon->GetNumMaterials(); ++I)
 				Beacon->SetMaterial(I, BeaconMID);
-			ChargeHits = 0;
+			ChargeDamage = 0;
 			BeaconPhase = 0;
 			LastVisualTime = RingStart;
 		}
@@ -158,7 +171,7 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			InitialScale = ScaledBody->GetRelativeScale3D();
 			ScaledBody->SetRelativeScale3D(InitialScale * 1.14);
 		}
-		if (ActiveStyle == GameplayCue_LiuEr_Enhanced)
+		if (ActiveStyle == GameplayCue_LiuEr_Enhanced || Volume)
 		{
 			Inner->SetVisibility(false);
 			UpdateVisuals();
@@ -196,6 +209,9 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 void AMobaGCN_Sigil::StopLayers()
 {
 	GetWorldTimerManager().ClearTimer(VisualTimer);
+	if (IsValid(Volume))
+		Volume->Destroy();
+	Volume = nullptr;
 	if (IsValid(Support))
 		Support->Destroy();
 	Support = nullptr;
@@ -322,7 +338,9 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	const bool bVisible = UMobaStatusTimeline::Visible(Target);
 	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
 		UpdateAnchor(Target, Palette, bVisible);
-	Inner->SetVisibility(bVisible && ActiveStyle != GameplayCue_LiuEr_Enhanced);
+	if (Volume)
+		Volume->SetActorHiddenInGame(!bVisible);
+	Inner->SetVisibility(bVisible && !Volume && ActiveStyle != GameplayCue_LiuEr_Enhanced);
 	for (auto& FX : Particles)
 		if (IsValid(FX))
 			FX->SetVisibility(bVisible);
@@ -330,6 +348,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (const auto* Drone = Cast<AMobaMiladyDroneActor>(Target))
 	{
 		const float Fade = Drone->FadeAlpha;
+		if (Volume) Volume->Intensity = Fade;
 		Inner->SetRelativeScale3D(FVector(1, Fade, Fade));
 		for (auto& FX : Particles)
 			if (IsValid(FX))
@@ -358,13 +377,6 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		if (auto* Mage = Cast<AMobaHainuo>(Target))
 			Mage->GetStaff()->SetScalarParameterValueOnMaterials("Charge", .65f + .35f * Breath);
 	}
-	if (ActiveStyle == GameplayCue_Hainuo_Domain && PulseMaterial)
-	{
-		const float Size = 680.f * FMath::SmoothStep(0.f, .42f, Age);
-		OuterRing->DecalSize = FVector(240, Size / .96f, Size / .96f);
-		OuterRing->MarkRenderStateDirty();
-		OuterRing->SetVisibility(bVisible && Age < .48f);
-	}
 	if (ActiveStyle == GameplayCue_LiuEr_Enhanced && GuideClass)
 	{
 		auto* Caster = Cast<AMobaLiuErCharacter>(Target);
@@ -391,25 +403,26 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	}
 	if (Beacon && BeaconMID)
 	{
-		const float Heat = FMath::Min(12, ChargeHits) * .13f;
+		const float Heat = FMath::Min(1.65f, ChargeDamage / 580.f);
 		const double Now = GetWorld()->GetTimeSeconds();
 		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
 		LastVisualTime = Now;
 		const float Pulse = .5f + .5f * FMath::Sin(BeaconPhase * 2);
-		const float Z = Target->IsA<ACharacter>() ? 293.f : 410.f;
+		const float Z = Target->IsA<ACharacter>() ? 239.f : 485.f;
 		Beacon->SetVisibility(bVisible);
 		Beacon->SetRelativeLocationAndRotation(
-		    FVector(50 * FMath::Cos(BeaconPhase), 50 * FMath::Sin(BeaconPhase), Z + 12 * Pulse),
+		    FVector(-92 + 25 * FMath::Cos(BeaconPhase), 28 * FMath::Sin(BeaconPhase), Z + 15 * Pulse),
 		    FRotator(-12, FMath::RadiansToDegrees(BeaconPhase), 13));
-		Beacon->SetRelativeScale3D(FVector(1.1f + Heat * .24f));
+		Beacon->SetRelativeScale3D(FVector(2.15f + Heat * .4f));
+		if (Volume) Volume->SetCharge(Heat, BeaconPhase, Beacon->GetRelativeLocation());
 		BeaconMID->SetScalarParameterValue(TEXT("Heat"), Heat + Pulse * .3f);
-		OuterRing->SetVisibility(bVisible && PulseMaterial);
+		OuterRing->SetVisibility(false);
 		OuterRing->DecalSize = FVector(320, 120 + 75 * Pulse, 120 + 75 * Pulse);
 		OuterRing->MarkRenderStateDirty();
 	}
 	if (ActiveStyle == GameplayCue_Milady_Activating && Lifted.IsValid())
 	{
-		float Fall = FMath::Min(Age / .2f, 1.f);
+		float Fall = FMath::Min(Age / .25f, 1.f);
 		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, 420 * (1 - Fall * Fall)));
 		if (Fall >= 1)
 		{

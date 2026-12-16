@@ -49,15 +49,16 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> PulseMaterial;
 	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Beacon;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> BeaconMID;
-	UPROPERTY(Transient) int32 ChargeHits = 0;
+	UPROPERTY(Transient) TObjectPtr<class AMobaVolumeFX> Volume;
+	float ChargeDamage = 0;
 	float BeaconPhase = 0.f;
 	double LastVisualTime = 0;
 	TWeakObjectPtr<USkeletalMeshComponent> ScaledBody;
 	FVector InitialScale = FVector::OneVector;
-	void AddCharge()
+	void AddCharge(float Amount)
 	{
-		if (ActiveStyle.IsValid())
-			++ChargeHits;
+		if (ActiveStyle.IsValid() && FMath::IsFinite(Amount) && Amount > 0)
+			ChargeDamage += Amount;
 	}
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();

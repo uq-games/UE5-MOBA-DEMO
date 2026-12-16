@@ -50,7 +50,9 @@ void AMobaActionFX::Beam(AActor* Source, FVector Point, FLinearColor Color)
 {
 	if (auto* FX = Begin(Source, Source->GetActorLocation(), Color, .12f))
 	{
-		FX->Segment(FVector::ZeroVector, Point - FX->GetActorLocation(), 7);
+		const FVector Ray = Point - FX->GetActorLocation();
+		for (int32 I = 0; I < 5; ++I)
+			FX->Segment(Ray * (.2 * I), Ray * (.2 * I + .14), I == 0 ? 5.f : 3.f);
 		auto* Style = UMobaCuePalette::ForWorld(FX->GetWorld())->Styles.Find(MobaTags::GameplayCue_Milady_Drop);
 		if (Style)
 			UMobaCuePalette::Emit(*FX, Style->BurstParticle, Point - FX->GetActorLocation(), .28f);

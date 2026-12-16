@@ -59,6 +59,7 @@ class MOBADEMO_API AMobaMiladyDroneActor : public AActor, public IAbilitySystemI
 	float Remaining = 1040, Speed = 650, Damage = 0;
 	FVector FlightForward = FVector::ForwardVector;
 	FVector FlightRight = FVector::RightVector;
+	bool bConvergencePlayed = false;
 	float LateralSign = 0.f;
 	float LateralOffset = 0.f;
 	float FragmentRange = 0.f;

@@ -64,6 +64,7 @@ UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Anchor, "GameplayCue.Hainuo.Anchor");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_FormMelee, "GameplayCue.Hainuo.FormMelee");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Mark, "GameplayCue.Hainuo.Mark");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Recall, "GameplayCue.Hainuo.Recall");
+UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Shards, "GameplayCue.Hainuo.Shards");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Hainuo_Shock, "GameplayCue.Hainuo.Shock");
 UE_DEFINE_GAMEPLAY_TAG(Hero_LiuEr, "Hero.LiuEr");
 UE_DEFINE_GAMEPLAY_TAG(Unit_Summon, "Unit.Summon");

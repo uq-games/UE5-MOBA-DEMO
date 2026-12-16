@@ -1,4 +1,5 @@
 #include "Combat/MobaProjectileBase.h"
+#include "Presentation/MobaVolumeFX.h"
 #include "GameFramework/Pawn.h"
 #include "Combat/MobaCombatUnitInterface.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -53,6 +54,8 @@ void AMobaProjectileBase::BeginPlay()
 		for (auto* Template : {TrailTemplate.Get(), SecondaryTrail.Get()})
 			if (auto* FX = UMobaCuePalette::Emit(*this, Template, FVector::ZeroVector, TrailScale))
 				FlightFX.Add(FX);
+		if (bLevelFlight)
+			Ribbon = AMobaVolumeFX::Create(this, "Spear", GetActorLocation(), GetActorRotation(), 0);
 		OnProjectileLaunched();
 	}
 }
@@ -160,6 +163,9 @@ void AMobaProjectileBase::OnRep_Impact()
 	if (GetNetMode() == NM_DedicatedServer)
 		return;
 	Body->SetVisibility(false);
+	if (IsValid(Ribbon))
+		Ribbon->Destroy();
+	Ribbon = nullptr;
 	for (auto& FX : FlightFX)
 		if (IsValid(FX))
 			FX->DestroyComponent();

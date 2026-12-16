@@ -1,4 +1,6 @@
 #include "Presentation/MobaGCN_GroundImpact.h"
+#include "Presentation/MobaVolumeFX.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Combat/MobaTeamAgentInterface.h"
 #include "Structure/MobaStructureBase.h"
 #include "Components/WidgetComponent.h"
@@ -16,7 +18,12 @@
 bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGameplayCueParameters& Parameters) const
 {
 	UWorld* World = IsValid(Target) ? Target->GetWorld() : nullptr;
-	if (!World || World->GetNetMode() == NM_DedicatedServer || !ImpactActorClass ||
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+		return false;
+	if (Parameters.MatchedTagName == MobaTags::GameplayCue_Hainuo_Shards)
+		return UMobaStatusTimeline::Visible(Target) &&
+		       AMobaVolumeFX::Create(Target, "Shards", Target->GetActorLocation(), FRotator::ZeroRotator, .52f);
+	if (!ImpactActorClass ||
 	    !FMath::IsFinite(Parameters.RawMagnitude) || Parameters.RawMagnitude <= 0.0f)
 	{
 		return false;
@@ -71,6 +78,17 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	Spawn.Owner = Target;
 	if (Ultimate && StaffClass)
 		World->SpawnActor<AMobaGoldenStaffActor>(StaffClass, Ground.ImpactPoint, FRotator::ZeroRotator, Spawn);
+	const auto Rotation = FRotator(0, Parameters.Normal.Rotation().Yaw, 0);
+	const FVector Foot = Ground.ImpactPoint;
+	if (Tag == MobaTags::GameplayCue_LiuEr_Slam || Tag == MobaTags::GameplayCue_LiuEr_Cleave)
+		return AMobaVolumeFX::Create(Target, Ultimate ? "Upheaval" : "Ridge", Foot, Rotation,
+		                              Ultimate ? 1.8f : .82f, Parameters.RawMagnitude) != nullptr;
+	if (Tag == MobaTags::GameplayCue_Hainuo_PortalIn || Tag == MobaTags::GameplayCue_Hainuo_PortalOut)
+		return AMobaVolumeFX::Create(Target, "Stardust", Foot, Rotation, .52f) != nullptr;
+	if (Tag == MobaTags::GameplayCue_Milady_UltDetonate)
+		return AMobaVolumeFX::Create(Target, "Implode", Foot, Rotation, .55f, Parameters.RawMagnitude) != nullptr;
+	if (Tag == MobaTags::GameplayCue_Milady_Drop)
+		return AMobaVolumeFX::Create(Target, "Drop", Foot, Rotation, .64f) != nullptr;
 	if (Tag == MobaTags::GameplayCue_LiuEr_Finisher)
 		AMobaActionFX::Blade(Target, true);
 	if (AMobaSkillImpact* Impact =

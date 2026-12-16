@@ -171,8 +171,10 @@ def sea11(server,clients,pcs):
     yield .24
     yield from cast(b,'E',z,.01)
     def waves():
-        return [prop(c,'decal_size').y for a in active(b,'Hainuo_Domain')
-                for c in a.get_components_by_class(u.DecalComponent) if c.is_visible()]
+        return [c.get_instance_transform(0,True).scale3d.x*prop(c,'static_mesh').get_bounds().box_extent.x
+                for a in units(b,cls('VolumeFX')) if a.actor_has_tag('Domain')
+                for c in a.get_components_by_class(u.InstancedStaticMeshComponent)
+                if c.is_visible() and c.get_instance_count() and 'Dome' in prop(c,'static_mesh').get_name()]
     yield from waitfor(lambda:bool(waves()),.6)
     samples=[]
     end=now(server)+.42
@@ -181,7 +183,7 @@ def sea11(server,clients,pcs):
         if vals:samples.append(min(vals))
         yield 0
     check('expanding domain wave to 680',len(samples)>3 and max(samples)-min(samples)>180 and
-          max(samples)>565,(samples[:3],samples[-3:]))
+          abs(max(samples)-680)<2,(samples[:3],samples[-3:]))
     capture(b,4)
     yield .62
 

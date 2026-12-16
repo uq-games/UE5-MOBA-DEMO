@@ -36,7 +36,7 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 	Target->GetAttachedActors(Attached);
 	for(auto* Layer : Attached)
 		if(auto* Cue=Cast<AMobaGCN_Sigil>(Layer); Cue && Cue->ActiveStyle==MobaTags::GameplayCue_Milady_UltMark)
-			Cue->AddCharge();
+			Cue->AddCharge(Parameters.RawMagnitude);
 	const auto* Ability = Cast<UMobaGameplayAbility>(Parameters.EffectContext.GetAbility());
 	const bool Critical = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Crit);
 	if (Critical)

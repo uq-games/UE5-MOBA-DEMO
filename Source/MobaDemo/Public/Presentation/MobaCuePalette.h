@@ -45,6 +45,8 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> ActionGlow;
 	UPROPERTY(EditAnywhere) TArray<TObjectPtr<class UAnimSequence>> CloneSwings;
 
+	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UStaticMesh>> VolumeMeshes;
+	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UMaterialInterface>> VolumeMaterials;
 	UPROPERTY(EditAnywhere) TMap<FGameplayTag, FMobaCueStyle> Styles;
 
 	static void DisplayActorCue(class UAbilitySystemComponent* ASC, const class UGameplayEffect* Cosmetic,
