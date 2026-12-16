@@ -3,6 +3,7 @@
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "TwoBoneIK.h"
 
 namespace
 {
@@ -45,7 +46,7 @@ bool MakeClock(const TArray<float>& Times, int32 Rate, TArray<float>& Clock)
 }
 
 // The slam's first four frames contain the whole two-handed drop. Its original
-// prop grows to 7.7 m. Keep the hand animation and fit the telescoping sections
+// prop grows to 7.7 m. Keep the shoulder motion and fit the telescoping sections
 // about the grip in component space. The return blends back into the raw track.
 bool FitShaft(const UAnimSequence* Clip, const TArray<float>& Clock, float Limit, FName Action,
               TMap<FName, TArray<FTransform>>& Overrides)
@@ -58,7 +59,16 @@ bool FitShaft(const UAnimSequence* Clip, const TArray<float>& Clock, float Limit
 	const int32 L = Rig.FindBoneIndex("hand_l"), R = Rig.FindBoneIndex("hand_r");
 	if (Root < 0 || End < 0 || L < 0 || R < 0)
 		return false;
-	for (auto Name : Names)
+	TArray<FName> Tracks = Names;
+	for (int32 Wrist : {L,R})
+	{
+		const int32 Elbow = Rig.GetParentIndex(Wrist);
+		if (Elbow <= 0 || Rig.GetParentIndex(Elbow) <= 0)
+			return false;
+		for (int32 I : {Wrist, Elbow, Rig.GetParentIndex(Elbow)})
+			Tracks.AddUnique(Rig.GetBoneName(I));
+	}
+	for (auto Name : Tracks)
 	{
 		if (!Model->IsValidBoneTrackName(Name))
 			return false;
@@ -84,11 +94,16 @@ bool FitShaft(const UAnimSequence* Clip, const TArray<float>& Clock, float Limit
 		const float Frame = T * 30.f;
 		const float Weight = 1.f - FMath::SmoothStep(13.6f, 17.f, Frame);
 		const float Stroke = FMath::SmoothStep(bVault ? .65f : 1.05f, 4.f, Frame);
-		const FVector Grip = (Pose[L].GetLocation() + Pose[R].GetLocation()) * .5;
+		// Route the butt past the flank as the wielder crouches. Lift the tip
+		// through the recovery instead of holding the original vertical plant.
+		const float Sweep = bPlant ? 0.f : Stroke;
+		const FVector Grip = (Pose[L].GetLocation() + Pose[R].GetLocation()) * .5 + FVector(-24. * Sweep, 0, 0);
 		const FVector Original = Pose[Root].GetLocation();
 		const FVector Axis = Pose[End].GetLocation() - Original;
+		const float Lift = FMath::Lerp(184.f, 137.f, FMath::SmoothStep(.28f, 1.1f, Frame));
+		const float Recovery = FMath::SmoothStep(4.2f, 13.f, Frame);
 		const float Pitch = bPlant ? FMath::Lerp(117.f, 90.f, Stroke)
-		                           : FMath::Lerp(bVault ? 137.f : 111.f, -10.f, Stroke);
+		                           : FMath::Lerp(bVault ? Lift : 111.f, -13.f, Stroke) + 23.f * Recovery;
 		const double Yaw = FMath::DegreesToRadians(bVault ? -19. * (1.-Stroke) : 0.);
 		const double Elevation = FMath::DegreesToRadians(double(Pitch));
 		const FVector Direction(FMath::Sin(Yaw)*FMath::Cos(Elevation), FMath::Cos(Yaw)*FMath::Cos(Elevation),
@@ -104,7 +119,19 @@ bool FitShaft(const UAnimSequence* Clip, const TArray<float>& Clock, float Limit
 			Fitted[I].SetLocation(FMath::Lerp(Original + (Pose[I].GetLocation() - Original) * Scale, Point, double(Weight)));
 			Fitted[I].SetRotation(FQuat::Slerp(Pose[I].GetRotation(), Turn * Pose[I].GetRotation(), Weight));
 		}
-		for (auto Name : Names)
+		// Follow the new shaft axis with both palms, keeping arm lengths and elbow poles.
+		// Bake relative keys so the runtime graph needs no IK or additional state.
+		for (int32 Wrist : {L,R})
+		{
+			const int32 Elbow = Rig.GetParentIndex(Wrist);
+			const int32 Shoulder = Rig.GetParentIndex(Elbow);
+			const double Side = Wrist == L ? 1. : -1.;
+			const FVector Palm = Grip + Direction * (Side * 13.) + FVector(Side * 5., 0., 0.);
+			const FVector Target = FMath::Lerp(Pose[Wrist].GetLocation(), Palm, double(Weight));
+			AnimationCore::SolveTwoBoneIK(Fitted[Shoulder], Fitted[Elbow], Fitted[Wrist],
+			                              Pose[Elbow].GetLocation(), Target, false, 1., 1.);
+		}
+		for (auto Name : Tracks)
 		{
 			const int32 I = Rig.FindBoneIndex(Name);
 			Overrides[Name].Add(Fitted[I].GetRelativeTransform(Fitted[Rig.GetParentIndex(I)]));

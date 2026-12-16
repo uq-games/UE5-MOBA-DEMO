@@ -11,11 +11,11 @@ for letter,frame,end,duration in [('A',4.59,31,.70),('B',4.22,30,.72),('C',6.29,
     stroke16('Attack'+letter,'Primary_Melee_'+letter+'_Slow','BasicAttack',.24,(.04,.15),0,
              [(0,.15),(.115,2.3 if letter!='C' else 3.1),(.24,frame),(.38,frame+2.2),
               (duration,end)])
-stroke16('Leap','Q_Slam','BasicAttack',.32,(.04,.16),183,
+stroke16('Leap','Q_Slam','BasicAttack',.32,(.04,.16),149,
          [(0,0),(.16,1.13),(.32,4),(.42,7),(.54,14),(.76,22)])
 stroke16('Cleave','LevelStart','SkillQ',.24,(.036,.14),0,
          [(0,78),(.104,82.9),(.24,87),(.37,90.1),(.72,98)])
-stroke16('Advance','Q_Slam','SkillW',.38,(.042,.16),199,
+stroke16('Advance','Q_Slam','SkillW',.38,(.042,.16),154,
          [(0,0),(.145,.86),(.38,4),(.49,7.5),(.63,14),(.82,21)])
 stroke16('Pillar','Q_Slam','SkillE',.34,(.044,.18),153,
          [(0,1.16),(.17,1.86),(.34,4),(.50,8),(.68,14),(.92,22)])

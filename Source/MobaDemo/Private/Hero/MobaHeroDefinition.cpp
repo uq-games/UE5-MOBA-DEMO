@@ -4,6 +4,33 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "MobaGameplayTags.h"
 
+void UMobaHeroAnimInstance::UpdateActionCloth(bool bInAction)
+{
+	// A fast change of shoulder direction during the strike can pull a simulated
+	// vertex across the whole back. Keep the pole cue's blend weight independent.
+	auto* Mesh = GetSkelMeshComponent();
+	if (bInAction && Mesh && !Mesh->bDisableClothSimulation)
+	{
+		Mesh->bDisableClothSimulation = true;
+		bPausedForAction = true;
+	}
+	else if (!bInAction && bPausedForAction)
+	{
+		if (Mesh)
+		{
+			Mesh->bDisableClothSimulation = false;
+			Mesh->ForceClothNextUpdateTeleportAndReset();
+		}
+		bPausedForAction = false;
+	}
+}
+
+void UMobaHeroAnimInstance::NativeUninitializeAnimation()
+{
+	UpdateActionCloth(false);
+	Super::NativeUninitializeAnimation();
+}
+
 void UMobaHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 {
 	Super::NativeUpdateAnimation(DeltaSeconds);
@@ -31,6 +58,8 @@ void UMobaHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	bRunPose = bMoving && !bStarting;
 	if (Hero->GetNetMode() == NM_DedicatedServer)
 		return;
+
+	UpdateActionCloth(Hero->UseSkinnedCapeForActions() && IsAnyMontagePlaying());
 
 	// Simulated proxies can receive a teleport without running the server's travel code.
 	const FVector Here = Hero->GetActorLocation();

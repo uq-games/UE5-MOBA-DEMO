@@ -22,10 +22,10 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/TestMobaUI.py') -or $scriptPath.EndsWith('/Test8VFX.py') -or $scriptPath.EndsWith('/Test9.py') -or $scriptPath.EndsWith('/Test10Marks.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py')) {
+ if ($scriptPath.EndsWith('/Test16LiuErAnim.py') -or $scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py')) {
   $argsUE=$argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
- if ($scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
+ if ($scriptPath.EndsWith('/Test16LiuErAnim.py') -or $scriptPath.EndsWith('/Test14ComboAINexus.py') -or $scriptPath.EndsWith('/Test13FeelAndVFX.py') -or $scriptPath.EndsWith('/Test11Overhaul.py') -or $scriptPath.EndsWith('/Test12Polish.py')) {
   $argsUE = @($argsUE) + '-LogCmds="LogTemp Verbose"'
  }
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
@@ -40,9 +40,12 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
- if ($Phase -in @('14','15')) {
+ if ($Phase -in @('14','15','16')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Inspect16WukongAnims.py'='PHASE16 PROFILE PASS'
+   'Assemble12Anim.py'='PHASE16 FIT PASS 7/7'
+   'Test16LiuErAnim.py'='PHASE16 ANIM PASS 7/7'
    'Assemble15Audio.py'='PHASE15 AUDIO BINDINGS PASS'
    'Test15AudioAndCloth.py'='PHASE15 PIE PASS 3/3'
    'Assemble14Combo.py'='PHASE14 COMBO PASS'
@@ -77,7 +80,7 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -in @('12','13','14','15') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
+ if ($Phase -in @('12','13','14','15','16') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'

@@ -14,9 +14,16 @@ def pole15(server,clients,pcs):
     server_silent(x)
     yield .54
     check('dismount restores simulated cloth',prop(mesh,'cloth_blend_weight')==1)
-    yield from cast(b,'A',z,.78)
+    # Exercise the persistent order through one follow-up swing. Stop before
+    # the next swing can claim the input window used to measure the E cue.
+    yield from cast(b,'A',z,0)
+    yield from waitfor(lambda:len(events(z))>=3,1.1)
+    press(b,'StopMove')
+    yield .16
     yield from cast(b,'E',z,.88)
-    check('vault enhanced attack and pillar',len(events(z))>=3,events(z))
+    hits=events(z)
+    check('vault enhanced attack and pillar',len(hits)==4 and near(hits[0],260) and
+          near(hits[1],135) and near(hits[2],60) and hits[3]>300,hits)
     b.server_purchase_item('Item_IronSword')
     yield .36
     goto(x,-815,890)

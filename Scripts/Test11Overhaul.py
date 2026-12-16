@@ -7,6 +7,7 @@ out=folder.parent/('Saved/Phase12_Regression11' if 'Phase12_Verification' in u.S
 if 'Phase13_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase13_Regression11'
 if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression11'
 if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression11'
+if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression11'
 out.mkdir(exist_ok=True)
 names="""P11_01_ArchitectureAndMap
 P11_02_ClickNearStructures

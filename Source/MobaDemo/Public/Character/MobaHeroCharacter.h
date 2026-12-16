@@ -22,6 +22,7 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	AMobaHeroCharacter();
 	void PlayLocalHitStop(float Duration, float SlowRate = .08f);
 	void RestoreAnimationRate();
+	virtual bool UseSkinnedCapeForActions() const { return false; }
 	void SetRecoveryClip(UAnimMontage* Clip);
 	void CancelRecovery();
 	void EaseMeshHome(FVector Base);

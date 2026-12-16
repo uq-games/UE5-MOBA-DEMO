@@ -92,7 +92,17 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	Spawn.ObjectFlags |= RF_Transient;
 	Spawn.Owner = Target;
 	if (Ultimate && StaffClass)
-		World->SpawnActor<AMobaGoldenStaffActor>(StaffClass, Ground.ImpactPoint, FRotator::ZeroRotator, Spawn);
+	{
+		// The planted grip is 76 cm forward in mesh space (1.33 scale). Align the
+		// near rim to that palm, leaving the upheaval and its radius on the caster.
+		const FVector Plant = Ground.ImpactPoint + Parameters.Normal.GetSafeNormal2D() * 146.;
+		FHitResult Floor;
+		const bool bOnFloor = World->LineTraceSingleByObjectType(
+		    Floor, Plant + Up, Plant - Up, FCollisionObjectQueryParams(GroundObjectType.GetValue())) &&
+		    Floor.ImpactNormal.Z >= MinSurfaceNormalZ && FMath::Abs(Floor.ImpactPoint.Z - Plant.Z) < 32.;
+		World->SpawnActor<AMobaGoldenStaffActor>(StaffClass, bOnFloor ? Floor.ImpactPoint : Ground.ImpactPoint,
+		                                        FRotator::ZeroRotator, Spawn);
+	}
 	const auto Rotation = FRotator(0, Parameters.Normal.Rotation().Yaw, 0);
 	const FVector Foot = Ground.ImpactPoint;
 	if (Tag == MobaTags::GameplayCue_LiuEr_Slam || Tag == MobaTags::GameplayCue_LiuEr_Cleave)

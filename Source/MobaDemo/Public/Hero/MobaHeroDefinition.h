@@ -70,6 +70,7 @@ class MOBADEMO_API UMobaHeroAnimInstance : public UAnimInstance
 	UPROPERTY(BlueprintReadOnly, Transient) FRotator ArmMotion = FRotator::ZeroRotator;
 	UPROPERTY(BlueprintReadOnly, Transient) FRotator TailMotion = FRotator::ZeroRotator;
 	UPROPERTY(BlueprintReadOnly, Transient) FRotator ShoulderMotion = FRotator::ZeroRotator;
+	virtual void NativeUninitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
   private:
 	float GroundTime = 0;
@@ -79,4 +80,6 @@ class MOBADEMO_API UMobaHeroAnimInstance : public UAnimInstance
 	FVector PreviousLocation = FVector::ZeroVector;
 	bool bTracked = false;
 	bool bWasDashing = false;
+	bool bPausedForAction = false;
+	void UpdateActionCloth(bool bInAction);
 };
