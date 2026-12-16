@@ -30,6 +30,13 @@ def swing16(server,clients,pcs):
     def playing(a,name):
         m=a.get_current_active_montage()
         return m if m and m.get_name()==name else None
+    def inspect_staff():
+        staff,=units(b,cls('GoldenStaffActor'))
+        part,=staff.get_components_by_class(u.StaticMeshComponent)
+        assert not units(server,cls('GoldenStaffActor'))
+        assert prop(part,'static_mesh').get_name()=='SM_CinnabarStaff' and part.get_material(0).get_name()=='M_CinnabarStaff'
+        assert not part.is_collision_enabled()
+        return staff
     def location(bone):
         p=mesh.get_socket_transform(bone,u.RelativeTransformSpace.RTS_COMPONENT).translation
         return [p.x,p.y,p.z]
@@ -51,6 +58,11 @@ def swing16(server,clients,pcs):
         if key=='Advance':
             yield from hold(b,button,around(x,260*dx,260*dy),.52)
             assert playing(anim,'AM12_LiuEr_Charge')
+            pole=inspect_staff()
+            cap=pos(pole)+u.Vector(0,0,644*pole.get_actor_scale3d().z)
+            for foot in ('ball_l','ball_r'):
+                delta=mesh.get_socket_location(foot)-cap
+                assert abs(delta.z)<13 and norm11(delta)<19,delta
             capture(b,'P16_Charge')
         else:
             assert aim(b,pos(z))
@@ -89,7 +101,7 @@ def swing16(server,clients,pcs):
                 capture(b,'P16_'+key+'_'+phase)
                 u.log(f'P16 FRAME {key} {phase} target={goal:.4f} sample={t:.4f}')
         if key=='Pillar':
-            giant,=units(b,cls('GoldenStaffActor'))
+            giant=inspect_staff()
             check('giant rim at planted grip',135<norm11(pos(giant)-pos(own))<155 and not units(server,cls('GoldenStaffActor')))
         u.log('P16 MAX '+key+' '+str(high))
         check(key+' cloth simulation restored',not prop(mesh,'disable_cloth_simulation'))

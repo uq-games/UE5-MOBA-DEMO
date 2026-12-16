@@ -40,9 +40,10 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
- if ($Phase -in @('14','15','16')) {
+ if ($Phase -in @('14','15','16','16Staff')) {
   $log="$out\$Action.log"
   $expected=@{
+   'BuildGoldenStaff.py'='STAFF ASSEMBLY PASS'
    'Inspect16WukongAnims.py'='PHASE16 PROFILE PASS'
    'Assemble12Anim.py'='PHASE16 FIT PASS 7/7'
    'Test16LiuErAnim.py'='PHASE16 ANIM PASS 7/7'

@@ -23,6 +23,8 @@ stroke16('Pillar','Q_Slam','SkillE',.34,(.044,.18),153,
 folder16='/Game/Blueprints/Character/LiuEr/'
 path16=scripts.parent/'Saved/Phase16_Verification'
 profiles16=json.loads((path16/'WukongAnimProfile.json').read_text(encoding='utf8'))['clips']
+if 'Phase16Staff_Verification' in u.SystemLibrary.get_command_line():
+    path16=scripts.parent/'Saved/Phase16Staff_Verification'
 def timed16(key):
     cfg=actions16[key]
     meta=profiles16[cfg['source']]

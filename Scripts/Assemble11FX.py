@@ -7,14 +7,11 @@ for mod in ('MobaEditor','MobaFXMaterial','Moba10Material'):
 
 root=base+'Presentation/CombatFX/'
 cues=gas+'GameplayCues/GCN_'
-def surface(name,code,solid=False,**params):
+def surface(name,code,**params):
     mat=create(root+'M11_'+name,u.Material,u.MaterialFactoryNew())
     mat.modify()
     edit.delete_all_material_expressions(mat)
-    # Depth-test lacquer and gilt as solid geometry. The two instanced batches
-    # share an origin and have no guaranteed translucent draw order.
-    mode=u.BlendMode.BLEND_MASKED if solid else u.BlendMode.BLEND_TRANSLUCENT
-    mat.set_editor_properties(dict(blend_mode=mode,
+    mat.set_editor_properties(dict(blend_mode=u.BlendMode.BLEND_TRANSLUCENT,
         shading_model=u.MaterialShadingModel.MSM_UNLIT,used_with_skeletal_mesh=True,
         used_with_instanced_static_meshes=True,two_sided=True))
     finish_material(mat,code,params)
@@ -58,18 +55,8 @@ gold=step(.0,Charge)*saturate(1.-abs(p.x+1.-2.*Charge)*18.);
 wash=.22;
 """,sky,.22,1.5,Charge=-1.)
 setup(load(base+'Presentation/BP_SkillIndicator'),rectangle_material=box)
-shaft=surface('Lacquer',"""
-float glow=pow(.5+.5*sin(26.*Coord.y+ClockTime*8.),4.);
-float rim=pow(abs(Coord.x*2.-1.),6.);
-return float4((float3(.255,.008,.002)+float3(.255,.028,.005)*glow)*(1.-.28*rim),1.);
-""",solid=True)
-cap=surface('Gilt',"""
-float s=pow(.5+.5*cos(Coord.y*11.+ClockTime*9.),3.);
-float glint=pow(saturate(1.-abs(Coord.x-.38)*3.),4.);
-return float4(float3(.72,.22,.012)+float3(.89,.51,.098)*s+float3(.36,.24,.09)*glint,1.);
-""",solid=True)
-staff=bp(combat+'BP_LiuErGoldenStaff','MobaGoldenStaffActor')
-setup(staff,panel=load('/Engine/BasicShapes/Cube'),lacquer=shaft,gold=cap)
+exec((scripts/'BuildGoldenStaff.py').read_text(encoding='utf8'),{})
+staff=load(combat+'BP_LiuErGoldenStaff')
 setup(load(cues+'LiuEr_Slam'),staff_class=staff.generated_class())
 fracture="""
 float arc=frac(a*2.387+.1*sin(r*22.+a*4.));

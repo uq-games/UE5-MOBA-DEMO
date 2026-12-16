@@ -13,7 +13,5 @@ class MOBADEMO_API AMobaGoldenStaffActor : public AActor
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
   private:
-	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UStaticMesh> Panel;
-	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> Lacquer;
-	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> Gold;
+	UPROPERTY(EditDefaultsOnly, Category = "Appearance") TObjectPtr<class UStaticMesh> StaffMesh;
 };
