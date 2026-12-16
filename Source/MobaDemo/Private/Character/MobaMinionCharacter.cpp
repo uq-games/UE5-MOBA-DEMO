@@ -23,13 +23,14 @@ AMobaMinionCharacter::AMobaMinionCharacter()
 	OwnedASC->SetIsReplicated(true);
 	OwnedASC->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 	OwnedAttributes = CreateDefaultSubobject<UMobaAttributeSet>(TEXT("Attributes"));
-	GetCapsuleComponent()->InitCapsuleSize(36.f, 72.f);
+	GetCapsuleComponent()->InitCapsuleSize(32.f, 72.f);
 	GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, -72), FRotator(0, -90, 0));
 	OverheadHealthBarComponent->SetRelativeLocation(FVector(0, 0, 110));
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bUseRVOAvoidance = true;
-	GetCharacterMovement()->AvoidanceConsiderationRadius = 180.f;
+	GetCharacterMovement()->AvoidanceConsiderationRadius = 135.f;
+	GetCharacterMovement()->AvoidanceWeight = .52f;
 }
 void AMobaMinionCharacter::InitializeLane(FGameplayTag Team, const TArray<TObjectPtr<AActor>> &Route)
 {

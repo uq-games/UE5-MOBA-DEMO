@@ -164,11 +164,18 @@ def tick11(_):
             u.SystemLibrary.execute_console_command(world,'RebuildNavigation')
             return
         if frames-requested<100:return
-        for x,y,z in [(-5500,0,60),(5500,0,60),(-1720,230,15),(3400,-265,15),(0,680,15),(0,-680,15)]:
+        probes=[(-5500,0,60),(5500,0,60),(-1720,230,15),(3400,-265,15),(0,680,15),(0,-680,15)]
+        for center in (-3400,-1720,1720,3400):
+            for sign in (-1,1):
+                for offset in (255,340,425,510):
+                    probes.append((center,sign*offset,15))
+                probes.append((center+sign*295,0,15))
+        for x,y,z in probes:
             path=nav.find_path_to_location_synchronously(world,u.Vector(x,y,z),u.Vector(0,0,12))
             assert path and path.is_valid() and not path.is_partial(), (x,y,z)
         assert level.save_current_level()
         u.log('PHASE11 MAP PASS 6/6')
+        u.log(f'PHASE14 NAV PASS {len(probes)}/46')
     except Exception:
         u.log_error(traceback.format_exc())
     u.unregister_slate_post_tick_callback(handle11)

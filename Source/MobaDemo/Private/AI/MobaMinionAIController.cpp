@@ -8,6 +8,9 @@
 #include "Engine/World.h"
 #include "MobaGameplayTags.h"
 #include "TimerManager.h"
+#include "NavigationSystem.h"
+#include "EngineUtils.h"
+#include "Structure/MobaStructureBase.h"
 
 AMobaMinionAIController::AMobaMinionAIController()
 {
@@ -18,7 +21,9 @@ void AMobaMinionAIController::OnPossess(APawn *NewPawn)
 	Super::OnPossess(NewPawn);
 	if (!HasAuthority())
 		return;
-	WaypointIndex = 0;
+	WaypointIndex = AttackCount = 0;
+	NextAttack = AssistUntil = SidestepUntil = 0.;
+	SampleStart = -1.;
 	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaMinionAIController::OnDamage);
 	GetWorldTimerManager().SetTimer(DecisionTimer, this, &AMobaMinionAIController::Think, FMath::Max(ThinkInterval, 0.1f),
@@ -59,6 +64,8 @@ void AMobaMinionAIController::Think()
 	auto *Minion = Cast<AMobaMinionCharacter>(GetPawn());
 	if (!HasAuthority() || !Minion || Minion->IsMoveCommandBlocked())
 	{
+		SampleStart = -1.;
+		SidestepUntil = 0.;
 		StopMovement();
 		MoveGoal.Reset();
 		return;
@@ -66,6 +73,8 @@ void AMobaMinionAIController::Think()
 	auto *ASC = Cast<UMobaAbilitySystemComponent>(Minion->GetAbilitySystemComponent());
 	if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Summon_Activating))
 	{
+		SampleStart = -1.;
+		SidestepUntil = 0.;
 		StopMovement();
 		Target.Reset();
 		MoveGoal.Reset();
@@ -93,11 +102,14 @@ void AMobaMinionAIController::Think()
 	AActor *Goal = Enemy;
 	if (Enemy && IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) <= Range)
 	{
+		SampleStart = -1.;
+		SidestepUntil = 0.;
 		StopMovement();
 		MoveGoal.Reset();
 		Minion->SetActorRotation(GetCombatAimDirection(*Minion).Rotation());
 		if (Now >= NextAttack && ASC->TryActivateAbilityByInputTag(AttackInputTag))
 		{
+			++AttackCount;
 			Minion->PlayAttack();
 			NextAttack = Now + FMath::Max(AttackInterval, 0.1f) *
 			                       (ASC->HasMatchingGameplayTag(MobaTags::State_Buff_MechFrenzy) ? .5f : 1.f);
@@ -113,9 +125,76 @@ void AMobaMinionAIController::Think()
 			++WaypointIndex;
 		Goal = Route.IsValidIndex(WaypointIndex) ? Route[WaypointIndex].Get() : nullptr;
 	}
-	if (Goal && (MoveGoal.Get() != Goal || GetMoveStatus() == EPathFollowingStatus::Idle))
+	// A summon may land beyond the last waypoint. Head towards the nearest living enemy structure.
+	if (!Goal)
 	{
-		MoveGoal = Goal;
-		MoveToActor(Goal, Enemy ? FMath::Max(5.f, Range - 40.f) : 65.f, false, true, true, nullptr, true);
+		for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
+			if (!It->IsUnitDead() && Minion->IsHostileTo(*It) &&
+			    (!Goal || Minion->GetSquaredDistanceTo(*It) < Minion->GetSquaredDistanceTo(Goal)))
+				Goal = *It;
 	}
+	if (Goal)
+		Advance(*Minion, *Goal, Enemy ? FMath::Max(5.f, Range - 40.f) : 65.f, Now);
+	else
+		SampleStart = -1.;
+}
+
+void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptance, double Now)
+{
+	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav || Now < SidestepUntil)
+		return;
+	const FVector Here = Unit.GetActorLocation();
+	const FVector Center = Goal.GetActorLocation();
+	const FVector Toward = (Center - Here).GetSafeNormal2D();
+	FNavLocation Point;
+	const float Side = (Unit.GetUniqueID() & 1) ? 1.f : -1.f;
+	if (SampleStart < 0. || Now - SampleStart >= .85)
+	{
+		const bool Stuck = SampleStart >= 0. && FVector::Dist2D(Here, SampleLocation) < 20.;
+		SampleStart = Now;
+		SampleLocation = Here;
+		if (Stuck)
+		{
+			if (!Target.IsValid() && FVector::Dist2D(Here, Center) < WaypointAcceptanceRadius + 120.f)
+				++WaypointIndex;
+			bReverseSide = !bReverseSide;
+			MoveGoal.Reset();
+			for (const float Sign : {1.f, -1.f})
+			{
+				const float Angle = 45.f * Sign * Side * (bReverseSide ? 1.f : -1.f);
+				const FVector Offset = Toward.RotateAngleAxis(Angle, FVector::UpVector) * 235.;
+				if (Nav->ProjectPointToNavigation(Here + Offset, Point, FVector(100, 100, 260)) &&
+				    FVector::Dist2D(Here, Point.Location) > 80. &&
+				    MoveToLocation(Point.Location, 12, false, true, false, false, nullptr, false) ==
+				        EPathFollowingRequestResult::RequestSuccessful)
+				{
+					SidestepUntil = Now + .38;
+					return;
+				}
+			}
+		}
+	}
+	if (MoveGoal.Get() == &Goal && GetMoveStatus() != EPathFollowingStatus::Idle)
+		return;
+	MoveGoal = &Goal;
+	if (Goal.IsA<AMobaStructureBase>() ||
+	    !Nav->ProjectPointToNavigation(Center, Point, FVector(30, 30, 300)))
+	{
+		const auto* Combat = Cast<IMobaCombatUnitInterface>(&Goal);
+		const float Radius = (Combat ? Combat->GetCombatRadius() : 100.f) +
+		                     Unit.GetSimpleCollisionRadius() + 25.f;
+		const float Angle = Side * (12.f + 12.f * ((Unit.GetUniqueID() / 2) % 3));
+		for (const float Fan : {Angle, -Angle, 0.f})
+		{
+			const FVector Edge = Center - Toward.RotateAngleAxis(Fan, FVector::UpVector) * Radius;
+			if (Nav->ProjectPointToNavigation(Edge, Point, FVector(125, 125, 360)) &&
+			    MoveToLocation(Point.Location, 12, false, true, false, false, nullptr, false) !=
+			        EPathFollowingRequestResult::Failed)
+				return;
+		}
+		MoveGoal.Reset();
+	}
+	else
+		MoveToActor(&Goal, Acceptance, false, true, true, nullptr, false);
 }

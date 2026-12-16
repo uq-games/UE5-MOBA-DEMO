@@ -5,6 +5,8 @@
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Framework/MobaLaneSpawner.h"
 #include "EngineUtils.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
@@ -28,6 +30,10 @@ AMobaMiladyMechCharacter::AMobaMiladyMechCharacter()
 {
 	UnitTypeTag = Unit_Summon_Mech;
 	InheritedAttackRatio = 0;
+	GetCapsuleComponent()->InitCapsuleSize(29.f, 72.f);
+	GetCharacterMovement()->bUseRVOAvoidance = true;
+	GetCharacterMovement()->AvoidanceConsiderationRadius = 120.f;
+	GetCharacterMovement()->AvoidanceWeight = .38f;
 	AIControllerClass = AMobaSummonAIController::StaticClass();
 }
 void AMobaMiladyMechCharacter::BeginPlay()
@@ -55,7 +61,7 @@ void AMobaMiladyMechCharacter::BeginPlay()
 		TArray<TObjectPtr<AActor>> Route;
 		const float Sign = GetTeamTag() == Team_Blue ? 1.f : -1.f;
 		for (const auto& Goal : It->Route())
-			if (Goal && (Goal->GetActorLocation().X - GetActorLocation().X) * Sign > 0)
+			if (IsValid(Goal) && (Goal->GetActorLocation().X - GetActorLocation().X) * Sign > 0)
 				Route.Add(Goal);
 		InitializeLane(GetTeamTag(), Route);
 		break;

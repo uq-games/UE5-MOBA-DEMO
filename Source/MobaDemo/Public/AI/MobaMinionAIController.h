@@ -11,6 +11,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	GENERATED_BODY()
   public:
 	AMobaMinionAIController();
+	UFUNCTION(BlueprintPure, Category="AI") int32 GetAttackCount() const { return AttackCount; }
 	virtual FVector GetCombatAimDirection(const APawn &Avatar) const override;
 	virtual AActor *GetCombatAimTarget() const override
 	{
@@ -43,6 +44,12 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	FVector EngagementOrigin = FVector::ZeroVector;
 	double NextAttack = 0;
 	double AssistUntil = 0;
+	void Advance(APawn& Unit, AActor& Goal, float Acceptance, double Now);
+	FVector SampleLocation = FVector::ZeroVector;
+	double SampleStart = -1.;
+	double SidestepUntil = 0.;
+	int32 AttackCount = 0;
+	bool bReverseSide = false;
 	int32 WaypointIndex = 0;
 	FTimerHandle DecisionTimer;
 };

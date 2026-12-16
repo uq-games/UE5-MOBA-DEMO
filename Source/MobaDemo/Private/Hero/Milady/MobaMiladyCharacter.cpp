@@ -16,6 +16,7 @@
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
 #include "NavigationSystem.h"
+#include "NavigationPath.h"
 #include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 
@@ -27,6 +28,21 @@ bool Project(UWorld* World, FVector Point, FVector& Safe)
 	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
 	FNavLocation Ground;
 	if (!Nav || !Nav->ProjectPointToNavigation(Point, Ground, FVector(110, 110, 300)))
+		return false;
+	Safe = Ground.Location;
+	return true;
+}
+static bool SpawnPoint(UWorld* World, FVector Point, FVector& Safe, float Extent = 115.f)
+{
+	auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	FNavLocation Ground;
+	if (!Nav || !Nav->ProjectPointToNavigation(Point, Ground, FVector(Extent, Extent, 350)))
+		return false;
+	if (World->OverlapAnyTestByObjectType(Ground.Location + FVector(0, 0, 74), FQuat::Identity,
+	                                      FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeCapsule(30, 71)))
+		return false;
+	const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Ground.Location, FVector(0, 0, 12));
+	if (!Path || !Path->IsValid() || Path->IsPartial())
 		return false;
 	Safe = Ground.Location;
 	return true;
@@ -210,7 +226,14 @@ void AMobaMilady::Deploy(FVector Point, int32 Count, TSubclassOf<UGameplayEffect
 	{
 		FVector Safe;
 		FVector Candidate = Point + FVector(0, 92.f * (I - (Count - 1) * .5f), 0);
-		if (!MobaMiladyDrop::Project(GetWorld(), Candidate, Safe) && !MobaMiladyDrop::Project(GetWorld(), Point, Safe))
+		bool bPlaced = MobaMiladyDrop::SpawnPoint(GetWorld(), Candidate, Safe) ||
+		               MobaMiladyDrop::SpawnPoint(GetWorld(), Point, Safe, 320.f);
+		for (int32 Slot = 0; !bPlaced && Slot < 16; ++Slot)
+		{
+			const FVector Offset = FVector(125 + 130 * (Slot / 8), 0, 0).RotateAngleAxis(45.f * Slot, FVector::UpVector);
+			bPlaced = MobaMiladyDrop::SpawnPoint(GetWorld(), Point + Offset, Safe, 180.f);
+		}
+		if (!bPlaced)
 			continue;
 		FTransform Spawn(GetActorRotation(), Safe + FVector(0, 0, 74));
 		auto* Bot = PS->Summons->SpawnTrackedSummon(Mech, Spawn, this, Unit_Summon_Mech, 5, 8);
