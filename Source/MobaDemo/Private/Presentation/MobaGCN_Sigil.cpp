@@ -400,7 +400,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 				auto* Lock = Caster->LeapTarget();
 				FMobaIndicatorState State;
 				State.bReady = State.bUseCustomAccentColor = true;
-				State.CustomAccentColor = FLinearColor(.65f,.34f,.058f);
+				State.CustomAccentColor = FLinearColor(.82f, .30f, .015f);
 				State.HeroLocation = Caster->GetActorLocation();
 				State.bTargetLocked = IsValid(Lock);
 				State.AimCenter = State.bTargetLocked ? Lock->GetActorLocation() : State.HeroLocation;

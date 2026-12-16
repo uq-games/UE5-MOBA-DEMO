@@ -7,6 +7,8 @@
 #include "Economy/MobaRecovery.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "MobaGameplayTags.h"
+#include "Presentation/MobaSkillIndicator.h"
+#include "Combat/MobaCombatAimInterface.h"
 #include "Vision/MobaVision.h"
 
 using namespace MobaTags;
@@ -56,9 +58,7 @@ void UMobaGA_LiuEr_W::ReleaseW(FVector Point) {
   }
   const FVector Origin = Hero->GetActorLocation();
   const FVector Heading = Delta.SizeSquared2D() < UE_SMALL_NUMBER ? GetAttackDirection() : Delta.GetSafeNormal2D();
-  const float TravelDistance = FMath::Clamp<float>(Delta.Size2D(), Box.ForwardOffset + 15.f,
-                                                   Box.ForwardOffset + Box.CastRange);
-  const FVector Landing = SafeDash(*Hero, TravelDistance, Heading);
+  const FVector Landing = LandingPoint(*Hero, Box, Delta, Heading);
   Hero->SetActorRotation(Heading.Rotation());
   Travel(
       *Hero, Landing, .38f, 130.f,
@@ -99,4 +99,28 @@ void UMobaGA_LiuEr_W::EndAbility(FGameplayAbilitySpecHandle H,
       ASC->RefundCooldownFraction(Cooldown_Skill_W, .2f);
   }
   Super::EndAbility(H, Info, Activation, Replicate, Cancelled);
+}
+
+FVector UMobaGA_LiuEr_W::LandingPoint(const AMobaHeroCharacter& Hero, const FMobaAbilityPreviewInfo& Box,
+                                     FVector Delta, FVector Heading)
+{
+	const float Distance = FMath::Clamp<float>(Delta.Size2D(), Box.ForwardOffset + 15.f,
+	                                          Box.ForwardOffset + Box.CastRange);
+	return SweepDash(Hero, Distance, Heading);
+}
+
+void UMobaGA_LiuEr_W::DecoratePreview(const AMobaHeroCharacter& Hero, FMobaIndicatorState& State) const
+{
+	const auto* Aim = Cast<IMobaCombatAimInterface>(Hero.GetController());
+	FVector Point;
+	AActor* Target = nullptr;
+	if (!Aim || !Aim->CursorPoint(Hero, Point, Target))
+		return;
+	const FVector Delta = Point - Hero.GetActorLocation();
+	if (!Delta.IsNearlyZero())
+		State.AimDirection = Delta.GetSafeNormal2D();
+	const auto& Box = State.Preview;
+	State.AimCenter = State.HeroLocation + State.AimDirection * (Box.ForwardOffset + Box.CastRange * .5);
+	State.Landing = LandingPoint(Hero, Box, Delta, State.AimDirection);
+	State.bShowLanding = true;
 }

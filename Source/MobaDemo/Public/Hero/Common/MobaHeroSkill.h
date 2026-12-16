@@ -28,6 +28,7 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
   protected:
 	UPROPERTY(EditDefaultsOnly) FMobaAbilityPreviewInfo Preview;
 	FActiveGameplayEffectHandle Status(AActor* Target, TSubclassOf<UGameplayEffect> Effect) const;
+	static FVector SweepDash(const AMobaHeroCharacter& Hero, float MaxTravel, FVector Direction);
 	FVector SafeDash(AMobaHeroCharacter& Hero, float MaxTravel, FVector Direction = FVector::ZeroVector);
 	void Travel(AMobaHeroCharacter& Hero, FVector Target, float Duration, float Height, TFunction<void()> Finish,
 	            UAnimMontage* LandingClip = nullptr, float ContactTime = 0.f);

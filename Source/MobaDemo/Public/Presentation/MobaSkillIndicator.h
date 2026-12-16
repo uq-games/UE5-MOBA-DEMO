@@ -26,6 +26,8 @@ struct MOBADEMO_API FMobaIndicatorState
 	UPROPERTY(BlueprintReadWrite) FVector AimCenter = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadWrite) FVector AimDirection = FVector::ForwardVector;
 	UPROPERTY(BlueprintReadWrite) FMobaAbilityPreviewInfo Preview;
+	bool bShowLanding = false;
+	FVector Landing = FVector::ZeroVector;
 	bool bGuideOnly = false;
 	UPROPERTY(BlueprintReadWrite) bool bReady = false;
 	UPROPERTY(BlueprintReadWrite) bool bOnCooldown = false;
@@ -57,6 +59,10 @@ protected:
 	virtual void BeginPlay() override;
 	UPROPERTY(Transient) FMobaGroundLayer OuterRange;
 	UPROPERTY(Transient) FMobaGroundLayer AimShape;
+	UPROPERTY(Transient) FMobaGroundLayer LandingRing;
+	UPROPERTY(Transient) FMobaGroundLayer LandingPath;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> LandingRingMaterial;
+	UPROPERTY(EditDefaultsOnly) TObjectPtr<UMaterialInterface> LandingPathMaterial;
 	UPROPERTY(Transient) FMobaGroundLayer Tether;
 	UPROPERTY(Transient) FMobaGroundLayer TargetLock;
 	UPROPERTY(Transient) TArray<FMobaGroundLayer> SecondaryLocks;

@@ -42,6 +42,8 @@ void AMobaSkillIndicator::BeginPlay()
 		return Pair;
 	};
 	OuterRange = Layer(TEXT("OuterRange"), 8);
+	LandingRing = Layer(TEXT("LandingRing"), 13);
+	LandingPath = Layer(TEXT("LandingPath"), 12);
 	Tether = Layer(TEXT("Tether"), 9);
 	AimShape = Layer(TEXT("AimShape"), 10);
 	TargetLock = Layer(TEXT("TargetLock"), 11);
@@ -80,12 +82,12 @@ void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, cons
 static FLinearColor PreviewColor(const FMobaIndicatorState& State)
 {
 	if (State.bIsCharging)
-		return FLinearColor(.012f, .41f, 1.16f);
+		return FLinearColor(.82f, .275f, .015f);
 	if (State.bReady)
 	{
 		if (State.bTargetLocked && !State.bUseCustomAccentColor)
 			return FLinearColor(1, .26f, .16f);
-		return State.bUseCustomAccentColor ? State.CustomAccentColor : FLinearColor(.014f, .45f, 1.15f);
+		return State.bUseCustomAccentColor ? State.CustomAccentColor : FLinearColor(.015f, .105f, .68f);
 	}
 	if (State.bOnCooldown)
 		return FLinearColor(.72f, .40f, .14f);
@@ -138,10 +140,10 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 				Layer.Hide();
 				return;
 			}
-			MID->SetVectorParameterValue(TEXT("PrimaryColor"), Accent);
+			MID->SetVectorParameterValue(TEXT("PrimaryColor"), (&Layer == &LandingRing || &Layer == &LandingPath) ? FLinearColor(1.f, .32f, .008f) : Accent);
 			MID->SetVectorParameterValue(TEXT("CoreColor"), State.bTargetLocked
 			                                                    ? FLinearColor(1, .88f, .45f)
-			                                                    : FLinearColor(.10f, .85f, 1.45f));
+			                                                    : FLinearColor(.04f, .24f, .72f));
 			MID->SetScalarParameterValue(TEXT("Charge"),
 			                             State.bIsCharging ? FMath::Clamp(State.ChargeProgress, 0.f, 1.f) : -1.f);
 			MID->SetScalarParameterValue(TEXT("Echo"), bEcho ? 1.f : 0.f);
@@ -168,6 +170,12 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 	else
 		Draw(AimShape, bSelf ? SelfAoEMaterial.Get() : (bPoint ? TargetAoEMaterial.Get() : nullptr),
 		     bSelf ? State.HeroLocation : State.AimCenter, P.Radius, P.Radius);
+	const FVector Route = State.Landing - State.HeroLocation;
+	const float Guide = FMath::Max(0.f, float(Route.Size2D()) - 47.f);
+	const FVector Along = Route.GetSafeNormal2D();
+	Draw(LandingPath, State.bShowLanding ? LandingPathMaterial.Get() : nullptr,
+	     State.HeroLocation + Along * Guide * .5, Guide * .5, 7, Along.Rotation().Yaw);
+	Draw(LandingRing, State.bShowLanding ? LandingRingMaterial.Get() : nullptr, State.Landing, 48, 48);
 	const auto Delta = State.AimCenter - State.HeroLocation;
 	Draw(Tether, bPoint || (bLock && !State.bUseCustomAccentColor) ? TetherMaterial.Get() : nullptr,
 	     State.HeroLocation + Delta * .5, Delta.Size2D() * .5, 9, Delta.Rotation().Yaw);
@@ -185,6 +193,8 @@ void AMobaSkillIndicator::HidePreview_Implementation()
 {
 	OuterRange.Hide();
 	AimShape.Hide();
+	LandingRing.Hide();
+	LandingPath.Hide();
 	Tether.Hide();
 	TargetLock.Hide();
 	for (const auto& Layer : SecondaryLocks)

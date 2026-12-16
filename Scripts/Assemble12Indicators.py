@@ -17,11 +17,21 @@ float d=halfSize.x-r;
 float wash=0., ink=1.;
 """
 shapes={
+    'LandingRing':"""
+float nearest=min(abs(cm.x),y);
+float arms=min(2.6-nearest,22.-r);
+d=max(min(d,r-halfSize.x+7.),max(arms,6.-r));
+wash=.98;
+""",
+    'LandingPath':"""
+d=1.9-y;
+ink=step(.42,frac((cm.x+halfSize.x)/26.));
+""",
     'OuterRange':"""
 ink=lerp(.52,step(.35,frac(a*12.732395)),GoldGuide);
 """,
-    'SelfAoE':"wash=.15;",
-    'TargetAoE':"wash=.17;",
+    'SelfAoE':"wash=.21;",
+    'TargetAoE':"wash=.22;",
     'LockReticle':"""
 float axis=min(abs(cm.x),y);
 float pixelRadius=max(.5,fwidth(r));
@@ -31,7 +41,7 @@ wash=.05;
     'Tether':"d=2.-y; ink=.65;",
     'Rectangle':"""
 d=min(halfSize.x-abs(cm.x),halfSize.y-y);
-wash=.15+.025*step(u,Charge);
+wash=.21+.025*step(u,Charge);
 """,
     'LineArrow':"""
 float tail=(1.-u)*LengthCm;
@@ -40,14 +50,14 @@ float head=min(.26*LengthCm,1.8*w);
 float shaft=w-y;
 float tip=tail*1.55*w/max(head,.01)-y;
 d=min(LengthCm-tail,min(tip,max(shaft,head-tail)));
-wash=.17;
+wash=.22;
 """}
 main="""
 float px=max(.35,fwidth(d));
-float edge=1.-smoothstep(1.1,2.1,d/px);
+float edge=1.-smoothstep(2.8,3.9,d/px);
 float mask=smoothstep(-.45,.45,d/px);
 float3 color=lerp(PrimaryColor.rgb,CoreColor.rgb,.24*edge*(1.-GoldGuide));
-return float4(color,mask*lerp(wash,.84*ink,edge)*lerp(1.,.72,Echo));
+return float4(color,mask*lerp(wash,.99*ink,edge)*lerp(1.,.72,Echo));
 """
 outline="""
 float px=max(.35,fwidth(d));
@@ -99,5 +109,5 @@ for key,shader in shapes.items():
 guide=setup(bp_aim,plane_mesh=load('/Engine/BasicShapes/Plane'),outline_materials=pairs,**props)
 for cue in ['LiuEr_Enhanced','Hainuo_Anchor']:
     setup(load(gas+'GameplayCues/GCN_'+cue),guide_class=guide)
-assert len(defaults(bp_aim).get_editor_property('outline_materials'))==7
-u.log('PHASE12 INDICATORS PASS 14/14')
+assert len(defaults(bp_aim).get_editor_property('outline_materials'))==9
+u.log('PHASE14 INDICATORS PASS 18/18')

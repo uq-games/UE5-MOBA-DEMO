@@ -82,8 +82,14 @@ FVector UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel,
     return Hero.GetActorLocation();
   if (Direction.IsNearlyZero())
     Direction = GetAttackDirection();
+  return SweepDash(Hero, MaxTravel, Direction);
+}
+FVector UMobaHeroSkill::SweepDash(const AMobaHeroCharacter &Hero, float MaxTravel, FVector Direction) {
+  if (Hero.GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
+    return Hero.GetActorLocation();
+  auto *World = Hero.GetWorld();
   const FTransform Origin = Hero.GetActorTransform();
-  auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+  auto *Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
   if (!Nav)
     return Hero.GetActorLocation();
   auto *Capsule = Hero.GetCapsuleComponent();
@@ -92,7 +98,8 @@ FVector UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel,
       Capsule->GetScaledCapsuleRadius(), Half - 2.f);
   FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroDash), false, &Hero);
   FVector Safe = Origin.GetLocation();
-  for (float Travel = 15; Travel <= MaxTravel; Travel += 15) {
+  for (float Step = 0; Step < MaxTravel; Step += 15) {
+    const float Travel = FMath::Min(Step + 15.f, MaxTravel);
     FVector Foot = Origin.GetLocation() + Direction * Travel;
     Foot.Z = Safe.Z - Half;
     FNavLocation Projected;
@@ -102,7 +109,7 @@ FVector UMobaHeroSkill::SafeDash(AMobaHeroCharacter &Hero, float MaxTravel,
       break;
     FVector Next(Foot.X, Foot.Y, Projected.Location.Z + Half + 2.);
     FHitResult Hit;
-    if (GetWorld()->SweepSingleByProfile(Hit, Safe, Next, FQuat::Identity,
+    if (World->SweepSingleByProfile(Hit, Safe, Next, FQuat::Identity,
                                          Capsule->GetCollisionProfileName(),
                                          Shape, Query))
       break;

@@ -9,6 +9,9 @@ class MOBADEMO_API UMobaGA_LiuEr_W : public UMobaGA_LiuErBase
   public:
 	virtual bool UsesStagedMotion() const override { return true; }
 	virtual bool UsesCursorData() const override { return true; }
+	virtual void DecoratePreview(const AMobaHeroCharacter& Hero, FMobaIndicatorState& State) const override;
+	static FVector LandingPoint(const AMobaHeroCharacter& Hero, const FMobaAbilityPreviewInfo& Box,
+	                            FVector Delta, FVector Heading);
 	void ReleaseW(FVector Point);
 	virtual bool BeginSequence(AActor* Source) override;
 	void Advance();
