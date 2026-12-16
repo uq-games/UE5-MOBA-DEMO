@@ -1,4 +1,5 @@
 #include "Presentation/MobaGCN_Sigil.h"
+#include "Hero/LiuEr/MobaGoldenStaffActor.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "Hero/Milady/MobaMiladyDroneActor.h"
@@ -59,9 +60,12 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 	if (LiftHeight > 0 && !Lifted.IsValid())
 		if (auto* Hero = Cast<ACharacter>(Target))
 		{
+			if (auto* Player = Cast<AMobaHeroCharacter>(Target))
+				Player->FinishMeshEase();
 			Lifted = Hero->GetMesh();
 			OriginalLocation = Lifted->GetRelativeLocation();
-			Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
+			if (Params.MatchedTagName == GameplayCue_Milady_Activating)
+				Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight));
 		}
 	AttachToActor(Target, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
@@ -84,6 +88,16 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		const bool bEnemy = Viewer && IMobaTeamAgentInterface::AreHostile(Viewer->GetPawn(), Source);
 		ActiveStyle = Params.MatchedTagName;
 		Carrier = Target;
+		if (ActiveStyle == GameplayCue_LiuEr_PoleVault && SupportClass)
+		{
+			const FTransform Pose(Target->GetActorRotation(), Target->GetActorLocation() + FVector(0,0,Z));
+			Support = GetWorld()->SpawnActorDeferred<AMobaGoldenStaffActor>(SupportClass, Pose, Target);
+			if (Support)
+			{
+				Support->bSupport = true;
+				Support->FinishSpawning(Pose);
+			}
+		}
 		if (auto* Track = Target->FindComponentByClass<UMobaStatusTimeline>())
 			Track->VisibilityChanged.AddUObject(this, &AMobaGCN_Sigil::UpdateVisuals);
 		RingStart = GetWorld()->GetTimeSeconds();
@@ -182,6 +196,9 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 void AMobaGCN_Sigil::StopLayers()
 {
 	GetWorldTimerManager().ClearTimer(VisualTimer);
+	if (IsValid(Support))
+		Support->Destroy();
+	Support = nullptr;
 	if (IsValid(Beacon))
 		Beacon->DestroyComponent();
 	Beacon = nullptr;
@@ -318,6 +335,29 @@ void AMobaGCN_Sigil::UpdateVisuals()
 			if (IsValid(FX))
 				FX->SetWorldScale3D(FVector(Style->ParticleScale * Fade));
 	}
+	if (Lifted.IsValid() && ActiveStyle == GameplayCue_LiuEr_PoleVault)
+	{
+		const float Rise = FMath::SmoothStep(0.f, .16f, Age);
+		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, LiftHeight * Rise));
+		if (IsValid(Support))
+		{
+			const FVector Feet = (Lifted->GetSocketLocation("ball_l") + Lifted->GetSocketLocation("ball_r")) * .5;
+			const auto* Hero = CastChecked<ACharacter>(Target);
+			const FVector Ground = Hero->GetNavAgentLocation();
+			Support->SetActorHiddenInGame(!bVisible);
+			Support->SetActorLocation(Ground);
+			Support->SetActorScale3D(FVector(.32, .32, FMath::Max(1., Feet.Z - Ground.Z - 4.) / 644.));
+		}
+	}
+	if (Lifted.IsValid() && ActiveStyle == GameplayCue_Hainuo_Domain)
+	{
+		const float Breath = FMath::Sin(Age * 7);
+		const float Lift = (LiftHeight + 6 * Breath) * FMath::SmoothStep(0.f, .26f, Age)
+		                   * (1 - FMath::SmoothStep(1.24f, 1.5f, Age));
+		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, Lift));
+		if (auto* Mage = Cast<AMobaHainuo>(Target))
+			Mage->GetStaff()->SetScalarParameterValueOnMaterials("Charge", .65f + .35f * Breath);
+	}
 	if (ActiveStyle == GameplayCue_Hainuo_Domain && PulseMaterial)
 	{
 		const float Size = 680.f * FMath::SmoothStep(0.f, .42f, Age);
@@ -440,6 +480,15 @@ bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueP
 			                                                FRotator::ZeroRotator, FVector(Style->ParticleScale), true,
 			                                                EPSCPoolMethod::AutoRelease);
 	}
+	if (Lifted.IsValid() && ActiveStyle == GameplayCue_LiuEr_PoleVault)
+		if (auto* Hero = Cast<AMobaHeroCharacter>(Target); Hero && !Hero->IsDead())
+		{
+			Hero->EaseMeshHome(OriginalLocation);
+			Lifted.Reset();
+		}
+	if (ActiveStyle == GameplayCue_Hainuo_Domain)
+		if (auto* Mage = Cast<AMobaHainuo>(Target))
+			Mage->GetStaff()->SetScalarParameterValueOnMaterials("Charge", 0.f);
 	ClearSigil();
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	return true;

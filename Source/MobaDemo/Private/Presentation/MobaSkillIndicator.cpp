@@ -68,7 +68,7 @@ void AMobaSkillIndicator::ShowPreview_Implementation(const FVector& Center, cons
 	const auto* PC = Cast<APlayerController>(GetOwner());
 	State.HeroLocation = PC && PC->GetPawn()
 	                         ? PC->GetPawn()->GetActorLocation()
-	                         : Center - State.AimDirection * (Preview.Shape == EShape::Line ? Preview.CastRange * .5f
+	                         : Center - State.AimDirection * (Preview.Shape == EShape::Line ? Preview.ForwardOffset + Preview.CastRange * .5f
 	                                                                                        : Preview.ForwardOffset);
 	State.bReady = bReady;
 	State.bOnCooldown = bOnCooldown;
@@ -157,7 +157,7 @@ void AMobaSkillIndicator::ShowPreviewState(const FMobaIndicatorState& State)
 	const bool bPoint = P.Shape == EShape::TargetLocationCircle;
 	const bool bLock = P.Shape == EShape::SingleTarget && State.bTargetLocked;
 	const float Range = bSelf ? P.Radius : P.CastRange;
-	Draw(OuterRange, State.bGuideOnly ? nullptr : OuterRangeMaterial.Get(), State.HeroLocation, Range, Range);
+	Draw(OuterRange, State.bGuideOnly ? nullptr : OuterRangeMaterial.Get(), State.HeroLocation, Range + P.ForwardOffset, Range + P.ForwardOffset);
 	if (P.Shape == EShape::Line)
 	{
 		const float Side =

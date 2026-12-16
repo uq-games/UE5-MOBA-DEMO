@@ -60,6 +60,7 @@ void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	RestoreAnimationRate();
 	GetWorldTimerManager().ClearTimer(StageExpiry);
+	FinishMeshEase();
 	StopKinetic();
 	DetachAbilitySystem();
 	Super::EndPlay(EndPlayReason);
@@ -316,4 +317,30 @@ void AMobaHeroCharacter::CancelRecovery()
 	if (auto* Anim=GetMesh()->GetAnimInstance(); Anim && Anim->Montage_IsPlaying(RecoveryClip))
 		Anim->Montage_Stop(.14f, RecoveryClip);
 	if (HasAuthority()) SetRecoveryClip(nullptr);
+}
+
+void AMobaHeroCharacter::FinishMeshEase()
+{
+	if (GetWorldTimerManager().IsTimerActive(EaseTimer))
+	{
+		GetWorldTimerManager().ClearTimer(EaseTimer);
+		GetMesh()->SetRelativeLocation(EaseBase);
+	}
+}
+
+void AMobaHeroCharacter::EaseMeshHome(FVector Base)
+{
+	if (GetNetMode() == NM_DedicatedServer)
+		return;
+	EaseBase = Base;
+	const FVector From = GetMesh()->GetRelativeLocation();
+	const double Start = GetWorld()->GetTimeSeconds();
+	GetWorldTimerManager().SetTimer(EaseTimer, FTimerDelegate::CreateWeakLambda(this, [this, From, Start]()
+	{
+		const float T = (GetWorld()->GetTimeSeconds() - Start) / .19f;
+		if (T >= 1 || IsDead())
+			FinishMeshEase();
+		else
+			GetMesh()->SetRelativeLocation(FMath::Lerp(From, EaseBase, FMath::SmoothStep(0.f, 1.f, T)));
+	}), .016f, true);
 }

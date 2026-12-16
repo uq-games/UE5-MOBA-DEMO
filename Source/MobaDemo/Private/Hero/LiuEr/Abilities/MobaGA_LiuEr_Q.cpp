@@ -14,5 +14,7 @@ using namespace MobaTags;
 void UMobaGA_LiuEr_Q::ResolveHit_Implementation(AActor* Source)
 {
 	auto* Hero = CastChecked<AMobaLiuErCharacter>(Source);
-	Slash(*Hero, false, Hero->GetActorLocation(), GetAttackDirection());
+	FMobaAbilityPreviewInfo Box;
+	if (PreviewFor(*Hero->GetAbilitySystemComponent(), Box))
+		Slash(*Hero, false, Hero->GetActorLocation(), GetAttackDirection(), Box);
 }

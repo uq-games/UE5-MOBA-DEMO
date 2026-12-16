@@ -8,6 +8,7 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 	GENERATED_BODY()
   public:
 	AMobaHainuo();
+	UStaticMeshComponent* GetStaff() const { return Staff; }
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void HandleDeath(AActor* Killer) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

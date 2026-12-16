@@ -13,7 +13,12 @@ locomotion={
 events={s:'Event.Combat.'+('BasicAttackHit' if s=='Attack' else 'Skill'+s+'Hit') for s in ('Attack','Q','W','E')}
 def get(o,k):return o.get_editor_property(k)
 def seq(name):
-    if name.startswith('AS10_'):return load(folder+name)
+    if name.startswith('AS13_'):
+        source=seq(name[5:])
+        path=folder+name
+        clip=load(path) if assets.does_asset_exist(path) else assets.duplicate_asset(source.get_path_name().split('.')[0],path)
+        assert u.MobaAnimTools.shape_pose(source,clip,h=='LiuEr')
+        return save(clip)
     original=load(folders[h]+'Animations/'+name)
     if get(original,'additive_anim_type')==u.AdditiveAnimationType.AAT_NONE:return original
     # The raw tracks store the authored pose. Only change the interpretation on local copies.
@@ -23,6 +28,7 @@ def seq(name):
     clip.set_editor_properties(dict(additive_anim_type=u.AdditiveAnimationType.AAT_NONE,rate_scale=1.0))
     return save(clip)
 def action(key,slot,contact,*parts,loop=False,upper=False):
+    assert len(parts)==1, "An action must use exactly one continuous sequence"
     clips=[]
     times=[]
     for name,start,end,duration in parts:
@@ -72,26 +78,29 @@ for h,names in locomotion.items():
     mesh.set_editor_properties(dict(disable_cloth_simulation=False,disable_post_process_blueprint=False,cloth_blend_weight=1.))
     settings=dict(death_montage=None)
     if h=='LiuEr':
-        aa=[action('Attack'+letter,'Attack',.24,('Primary_Melee_'+letter+'_Slow',.025,.75,.55),
-                   ('Primary_Melee_'+letter+'_Slow_Recovery',.0,.31,.265)) for letter in 'ABC']
-        heavy=action('Leap','Attack',.26,('Jump_Start',0,.158,.145),('Primary_Melee_D_Slow',.15,.995,.635))
+        aa=[action('Attack'+letter,'Attack',.24,('Primary_Melee_'+letter+'_Slow',0,None,.815)) for letter in 'ABC']
+        heavy=action('Leap','Attack',.26,('Primary_Melee_D_Slow',0,None,.78))
         bind('Attack',aa[0],.24,attacks=aa,heavy_montage=heavy)
-        bind('Q',action('Cleave','Q',.24,('Primary_Melee_E_Slow',.01,.958,.72)),.24)
-        charge=action('Charge',None,0,('RMB_Targeting_Start',0,None,.22),('RMB_Targeting_Loop',0,None,.48),loop=True)
-        # The RMB push scales the pole far beyond the playable view mid-dash.
-        flip_end=min(.51,seq('Q_Flip_Fwd').get_play_length())
-        rush=action('Advance','W',.38,('Q_Flip_Fwd',0,flip_end,.31),('Primary_Melee_C_Slow',.205,.685,.34))
-        bind('W',charge,.38,stages=[rush])
+        def rectangle(length,width,offset):
+            box=u.MobaAbilityPreviewInfo()
+            box.import_text(f'(Shape=Line,CastRange={length},Width={width},ForwardOffset={offset},bRectangle=True)')
+            return box
+        bind('Q',action('Cleave','Q',.24,('Primary_Melee_E_Slow',0,None,.76)),.24,preview=rectangle(410,240,0))
+        charge=action('Charge',None,0,('AS13_RMB_Evade_Pose_C',0,None,.74),loop=True)
+        rush=action('Advance','W',.38,('Primary_Melee_Air',0,None,.70))
+        bind('W',charge,.38,stages=[rush],preview=rectangle(380,260,160))
+        setup(load(gas+'GameplayCues/GCN_LiuEr_PoleVault'),support_class=asset_class(combat+'BP_LiuErGoldenStaff'),lift_height=138.)
         bind('E',action('Pillar','E',.34,('Cast',0,None,.95)),.34)
     elif h=='Hainuo':
         aa=[action('Attack'+letter,'Attack',.24,('Primary_Attack_'+letter+'_Medium',0,.95,.78),upper=True) for letter in 'AB']
         bind('Attack',aa[0],.24,attacks=aa,sweep=action('Close','Attack',.24,('Primary_Attack_C_Medium',.02,.94,.76)),
              stages=[action('CloseAlt','Attack',.24,('RMB_Cast',.08,1.08,.76))])
-        bind('Q',action('Spear','Q',.26,('PortalBlast_Start',0,None,.47),('PortalBlast_Loop',0,None,.35)),.26,
+        bind('Q',action('Spear','Q',.26,('PortalBlast_Start',0,None,.54)),.26,
              sweep=action('Blade','Q',.26,('CosmicRift_Execute',0,None,.85)))
         bind('W',action('Traverse','W',.15,('Torn_Space',0,.90,.58)),.15)
-        bind('E',action('Domain','E',1.50,('AS10_Blackhole_Start',0,.88,.55),('AS10_BlackHole_Loop',0,1.31,1.18),loop=True),1.50,
+        bind('E',action('Domain','E',1.50,('AS13_PortalBlast_Start',0,None,1.80)),1.50,
              stages=[action('Rewind',None,0,('UnderTow_Recall',.08,.91,.60))])
+        setup(load(gas+'GameplayCues/GCN_Hainuo_Domain'),lift_height=34.)
         staff_adjust(hero)
     else:
         aa=[action('Attack'+letter,'Attack',.24,('LMB_Fire_'+letter+'_Slow_V1',0,None,.78),upper=True) for letter in 'ABC']

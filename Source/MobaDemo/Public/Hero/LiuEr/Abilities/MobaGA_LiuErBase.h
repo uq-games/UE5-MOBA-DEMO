@@ -28,6 +28,7 @@ class MOBADEMO_API UMobaGA_LiuErBase : public UMobaHeroSkill
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UGameplayEffect> AirborneEffect;
 
-	TArray<AActor*> ScanRectangle(const FVector& Origin, FVector Direction, float Length, float HalfWidth) const;
-	void Slash(class AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction);
+	TArray<AActor*> ScanRectangle(const FVector& Origin, FVector Direction, float Length, float HalfWidth, float ForwardOffset) const;
+	void Slash(class AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction,
+	           const FMobaAbilityPreviewInfo& Box);
 };

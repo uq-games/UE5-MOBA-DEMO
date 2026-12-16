@@ -1,3 +1,5 @@
+#include "Animation/AnimData/IAnimationDataController.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
 #include "AnimGraphNode_BlendListByBool.h"
 #include "AnimGraphNode_ComponentToLocalSpace.h"
 #include "AnimGraphNode_Inertialization.h"
@@ -322,4 +324,51 @@ bool UMobaAnimTools::FitAction(UAnimMontage *Montage,
   }
   Montage->PostEditChange();
   return FMath::IsNearlyEqual(Montage->GetPlayLength(), Cursor, .01f);
+}
+
+// Only write local sequence copies. Keep all tracks on the same time curve.
+bool UMobaAnimTools::ShapePose(UAnimSequence* Source, UAnimSequence* Copy, bool bPole)
+{
+	if (!Source || !Copy || Source == Copy || Source->GetSkeleton() != Copy->GetSkeleton() ||
+	    !Copy->GetName().StartsWith("AS13_"))
+		return false;
+	const auto* Model = Source->GetDataModel();
+	if (!Model || Model->GetNumberOfKeys() < 2)
+		return false;
+	TArray<FName> Names;
+	Model->GetBoneTrackNames(Names);
+	auto& Controller = Copy->GetController();
+	Controller.OpenBracket(FText::FromString("Fit single action"), false);
+	bool bOK = true;
+	const int32 Frames = bPole ? Model->GetNumberOfKeys()-1 : 54;
+	Controller.SetNumberOfFrames(FFrameNumber(Frames), false);
+	for (FName Name : Names)
+	{
+		const bool bShaft = Name == "weapon_B_r" || Name == "weapon_C_r" || Name == "weapon_D_r";
+		if (bPole && !bShaft)
+			continue;
+		TArray<FTransform> Keys;
+		Model->GetBoneTrackTransforms(Name, Keys);
+		if (Keys.IsEmpty())
+			continue;
+		TArray<FVector3f> Pos, Scale;
+		TArray<FQuat4f> Rot;
+		for (int32 I = 0; I <= Frames; ++I)
+		{
+			// The cue supplies the shaft. Keep the mesh's telescoping extension retracted.
+			// The cast reaches 90% in the first quarter and eases through the last 10%.
+			const float Time = bPole ? 0.f : 1.f - FMath::Pow(1.f - float(I)/Frames, 8.f);
+			const float Index = Time * (Keys.Num()-1);
+			const int32 K = FMath::FloorToInt(Index);
+			FTransform T;
+			T.Blend(Keys[K], Keys[FMath::Min(K+1, Keys.Num()-1)], Index-K);
+			Pos.Add(FVector3f(T.GetTranslation()));
+			Scale.Add(FVector3f(T.GetScale3D()));
+			Rot.Add(FQuat4f(T.GetRotation()));
+		}
+		bOK &= Controller.SetBoneTrackKeys(Name, Pos, Rot, Scale, false);
+	}
+	Controller.CloseBracket(false);
+	Copy->MarkPackageDirty();
+	return bOK;
 }

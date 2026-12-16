@@ -44,7 +44,7 @@ UAnimMontage* UMobaGA_LiuErBase::PrepareAttack(AActor* Source)
 	return NextAttack(Source);
 }
 TArray<AActor*> UMobaGA_LiuErBase::ScanRectangle(const FVector& Origin, FVector Direction, float Length,
-                                                 float HalfWidth) const
+                                                 float HalfWidth, float ForwardOffset) const
 {
 	TArray<AActor*> Result;
 	AActor* Source = GetAvatarActorFromActorInfo();
@@ -61,24 +61,22 @@ TArray<AActor*> UMobaGA_LiuErBase::ScanRectangle(const FVector& Origin, FVector 
 		const FVector Delta = Target->GetActorLocation() - Origin;
 		const double X = Delta.Dot(Forward);
 		const float Radius = CastChecked<IMobaCombatUnitInterface>(Target)->GetCombatRadius();
-		if (X >= 0 && X <= Length && FMath::Abs(Delta.Dot(Right)) <= HalfWidth + Radius)
+		if (X >= ForwardOffset && X <= ForwardOffset + Length && FMath::Abs(Delta.Dot(Right)) <= HalfWidth + Radius)
 			Result.AddUnique(Target);
 	}
 	return Result;
 }
 
-void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction)
+void UMobaGA_LiuErBase::Slash(AMobaLiuErCharacter& Hero, bool bVault, FVector Origin, FVector Direction,
+                              const FMobaAbilityPreviewInfo& Box)
 {
-	FMobaAbilityPreviewInfo Box;
-	if (!PreviewFor(*Hero.GetAbilitySystemComponent(), Box))
-		return;
-	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, Origin + Direction * (Box.CastRange * .5),
-	       Box.CastRange * .5f);
+	Impact(bVault ? GameplayCue_LiuEr_Slam : GameplayCue_LiuEr_Cleave, Origin + Direction * (Box.ForwardOffset + Box.CastRange * .5),
+	       Box.CastRange * .5f, Direction);
 	const float AD = Hero.GetAttributeSet()->GetAttackDamage();
 	const float Damage = bVault ? 170 + 34 * (Rank() - 1) + 1.5f * AD : CalculateSkillDamage() + 25 * (Rank() - 1);
 	float Heal = 0;
 	bool Hit = false;
-	for (auto* Target : ScanRectangle(Origin, Direction, Box.CastRange, Box.Width * .5f))
+	for (auto* Target : ScanRectangle(Origin, Direction, Box.CastRange, Box.Width * .5f, Box.ForwardOffset))
 	{
 		if (!CanHit(&Hero, Target))
 			continue;

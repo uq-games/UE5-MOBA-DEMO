@@ -41,11 +41,11 @@ UMobaHeroSkill::Status(AActor *Target,
              : FActiveGameplayEffectHandle();
 }
 void UMobaHeroSkill::Impact(FGameplayTag Cue, FVector Position,
-                            float Radius) const {
+                            float Radius, FVector Direction) const {
   auto *ASC = GetAbilitySystemComponentFromActorInfo();
   FGameplayCueParameters Params(ASC->MakeEffectContext());
   Params.Location = Position;
-  Params.Normal = GetAttackDirection();
+  Params.Normal = Direction.IsNearlyZero() ? GetAttackDirection() : Direction;
   Params.RawMagnitude = Radius;
   // These impacts only execute on the server. Q runs inside the target-data
   // prediction window, but the owner never predicted its impact. Restore the

@@ -612,7 +612,7 @@ void AMobaPlayerController::UpdateSkillPreview()
 	State.AimCenter = State.HeroLocation;
 	if (Preview.Shape == EMobaAbilityPreviewType::Line)
 	{
-		State.AimCenter += State.AimDirection * (Preview.CastRange * .5f);
+		State.AimCenter += State.AimDirection * (Preview.ForwardOffset + Preview.CastRange * .5f);
 		if (const auto* Skill = Cast<UMobaHeroSkill>(Ability))
 		{
 			State.Preview = Preview;

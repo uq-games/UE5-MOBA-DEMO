@@ -16,7 +16,10 @@ void AMobaGoldenStaffActor::BeginPlay()
 		Destroy();
 		return;
 	}
-	SetLifeSpan(1.8f);
+	if (bSupport)
+		SetActorTickEnabled(false);
+	else
+		SetLifeSpan(1.8f);
 	// Faceted lacquer shaft, flared caps and staggered gilded inscriptions. Two draw batches.
 	for (int32 Layer = 0; Layer < 2; ++Layer)
 	{

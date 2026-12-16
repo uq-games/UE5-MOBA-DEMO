@@ -36,7 +36,7 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
 	virtual void EndAbility(FGameplayAbilitySpecHandle H, const FGameplayAbilityActorInfo* Info,
 	                        FGameplayAbilityActivationInfo Activation, bool Replicate, bool Cancelled) override;
 	bool bTravelling = false;
-	void Impact(FGameplayTag Cue, FVector Position, float Radius) const;
+	void Impact(FGameplayTag Cue, FVector Position, float Radius, FVector Direction = FVector::ZeroVector) const;
 	AActor* PickTarget(AActor* Source, float Reach) const;
 	static void Consume(UAbilitySystemComponent& ASC, FGameplayTag Tag);
 };

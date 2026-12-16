@@ -48,18 +48,21 @@ void UMobaGA_LiuEr_W::ReleaseW(FVector Point) {
   Hero->GetAbilitySystemComponent()->RemoveActiveGameplayEffect(PhaseEffect);
   PhaseEffect.Invalidate();
   Stage(0);
-  const FVector Landing = SafeDash(
-      *Hero,
-      FMath::Min<float>(Delta.Size2D(),
-                        GetCastRangeFor(*Hero->GetAbilitySystemComponent())),
-      Delta.GetSafeNormal2D());
+  // Freeze the footprint at release, before movement or any other energy gain.
+  FMobaAbilityPreviewInfo Box;
+  if (!PreviewFor(*Hero->GetAbilitySystemComponent(), Box)) {
+    K2_CancelAbility();
+    return;
+  }
   const FVector Origin = Hero->GetActorLocation();
-  const FVector Heading =
-      Delta.IsNearlyZero() ? GetAttackDirection() : Delta.GetSafeNormal2D();
+  const FVector Heading = Delta.SizeSquared2D() < UE_SMALL_NUMBER ? GetAttackDirection() : Delta.GetSafeNormal2D();
+  const float TravelDistance = FMath::Clamp<float>(Delta.Size2D(), Box.ForwardOffset + 15.f,
+                                                   Box.ForwardOffset + Box.CastRange);
+  const FVector Landing = SafeDash(*Hero, TravelDistance, Heading);
   Hero->SetActorRotation(Heading.Rotation());
   Travel(
       *Hero, Landing, .36f, 130.f,
-      [this, Hero, Origin, Heading]() { Slash(*Hero, true, Origin, Heading); },
+      [this, Hero, Origin, Heading, Box]() { Slash(*Hero, true, Origin, Heading, Box); },
       Stages.IsValidIndex(0) ? Stages[0].Get() : nullptr, .38f);
 }
 void UMobaGA_LiuEr_W::Advance() {

@@ -24,6 +24,10 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	void RestoreAnimationRate();
 	void SetRecoveryClip(UAnimMontage* Clip);
 	void CancelRecovery();
+	void EaseMeshHome(FVector Base);
+	void FinishMeshEase();
+	FTimerHandle EaseTimer;
+	FVector EaseBase = FVector::ZeroVector;
 	UPROPERTY(Replicated,Transient) TObjectPtr<UAnimMontage> RecoveryClip;
 	FTimerHandle HitStopTimer;
 	float SavedAnimRate = 1.f;

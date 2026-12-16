@@ -9,6 +9,7 @@ class MOBADEMO_API AMobaGoldenStaffActor : public AActor
 	GENERATED_BODY()
   public:
 	AMobaGoldenStaffActor();
+	bool bSupport = false;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
   private:

@@ -17,6 +17,8 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	UPROPERTY(EditDefaultsOnly) float CountdownSeconds = 0;
 	UPROPERTY(EditDefaultsOnly)
 	float LiftHeight = 0;
+	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaGoldenStaffActor> SupportClass;
+	UPROPERTY(Transient) TObjectPtr<AMobaGoldenStaffActor> Support;
 	TWeakObjectPtr<class USkeletalMeshComponent> Lifted;
 	FVector OriginalLocation = FVector::ZeroVector;
 	void RestoreMesh();
