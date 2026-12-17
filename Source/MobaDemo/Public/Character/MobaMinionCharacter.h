@@ -11,6 +11,7 @@ class MOBADEMO_API AMobaMinionCharacter : public AMobaCharacterBase
 	GENERATED_BODY()
   public:
 	AMobaMinionCharacter();
+	UPROPERTY(EditDefaultsOnly, Category="AI") TObjectPtr<class UBehaviorTree> BehaviorTreeAsset;
 	virtual void HandleDeath(AActor *Killer) override;
 	virtual FGameplayTag GetTeamTag() const override
 	{

@@ -109,7 +109,6 @@ AMobaSummonAIController::AMobaSummonAIController()
 	AggroRadius = 1000;
 	LeashDistance = 2200;
 	AttackInterval = .86f;
-	ThinkInterval = .15f;
 }
 AActor* AMobaSummonAIController::SelectPriorityTarget() const
 {

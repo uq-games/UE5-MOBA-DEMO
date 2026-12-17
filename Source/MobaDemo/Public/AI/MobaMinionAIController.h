@@ -19,11 +19,12 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 		return Target.Get();
 	}
 
+	void EvaluateLane();
+	void AttackTarget();
+	void PushLane();
   protected:
 	virtual void OnPossess(APawn *NewPawn) override;
 	virtual void OnUnPossess() override;
-	UPROPERTY(EditDefaultsOnly, Category = "AI")
-	float ThinkInterval = 0.25f;
 	UPROPERTY(EditDefaultsOnly, Category = "AI")
 	float AggroRadius = 700.f;
 	UPROPERTY(EditDefaultsOnly, Category = "AI", meta=(ClampMin="1"))
@@ -36,7 +37,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	FGameplayTag AttackInputTag;
 
  virtual AActor* SelectPriorityTarget() const {return nullptr;}
- void Think();
+
   private:
 	void OnDamage(AActor &Victim, AActor *Attacker, float Amount);
 	TWeakObjectPtr<AActor> Target;
@@ -50,7 +51,9 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	double SampleStart = -1.;
 	double SidestepUntil = 0.;
 	int32 AttackCount = 0;
-	bool bReverseSide = false;
+	TWeakObjectPtr<AActor> LeashedHero;
+	double IgnoreHeroUntil = 0;
+	float Range = 0;
+	AActor* NextGoal(class AMobaMinionCharacter& Minion);
 	int32 WaypointIndex = 0;
-	FTimerHandle DecisionTimer;
 };

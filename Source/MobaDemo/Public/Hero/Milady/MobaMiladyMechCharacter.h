@@ -36,7 +36,7 @@ class MOBADEMO_API AMobaSummonAIController : public AMobaMinionAIController
 	GENERATED_BODY()
   public:
 	AMobaSummonAIController();
-	void FocusNow() { Think(); }
+	void FocusNow() { EvaluateLane(); }
 	UFUNCTION(BlueprintPure) AActor* FocusEnemy() const { return GetCombatAimTarget(); }
 
   protected:
