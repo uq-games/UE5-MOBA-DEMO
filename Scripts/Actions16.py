@@ -25,6 +25,8 @@ path16=scripts.parent/'Saved/Phase16_Verification'
 profiles16=json.loads((path16/'WukongAnimProfile.json').read_text(encoding='utf8'))['clips']
 if 'Phase16Staff_Verification' in u.SystemLibrary.get_command_line():
     path16=scripts.parent/'Saved/Phase16Staff_Verification'
+if 'PhaseHit_Verification' in u.SystemLibrary.get_command_line():
+    path16=scripts.parent/'Saved/PhaseHit_Verification'
 if 'Phase17_Verification' in u.SystemLibrary.get_command_line():
     path16=scripts.parent/'Saved/Phase17_Regression16'
     path16.mkdir(exist_ok=True)

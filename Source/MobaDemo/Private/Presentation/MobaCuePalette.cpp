@@ -1,4 +1,6 @@
 #include "Presentation/MobaCuePalette.h"
+#include "Materials/MaterialInterface.h"
+#include "MobaGameplayTags.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "AbilitySystemComponent.h"
@@ -28,6 +30,28 @@ const UMobaCuePalette* UMobaCuePalette::ForWorld(const UWorld* World)
 	const auto* State = World && World->GetNetMode() != NM_DedicatedServer ? World->GetGameState<AMobaGameState>() : nullptr;
 	return State ? State->CombatEffects.Get() : nullptr;
 }
+
+#if WITH_EDITOR
+void UMobaCuePalette::PrepareHitDecals() const
+{
+	// PIE can defer compilation until the first draw, which projects the default
+	// grid instead of the impact/slow ring. Resolve the two palette parents once
+	// before play, never in the hit path. Cooked builds ship their shader maps.
+	const FGameplayTag Hits[] = {MobaTags::GameplayCue_LiuEr_Strike, MobaTags::GameplayCue_LiuEr_Sunk};
+	for (const FGameplayTag& Tag : Hits)
+	{
+		const FMobaCueStyle* Style = Styles.Find(Tag);
+		UMaterialInterface* Ground = Style ? Style->Ground.Get() : nullptr;
+		if (Ground && !Ground->IsComplete())
+		{
+			const double Start = FPlatformTime::Seconds();
+			Ground->EnsureIsComplete();
+			UE_LOG(LogTemp, Verbose, TEXT("Prepared combat decal %s ready=%d in %.2f ms"),
+			       *Ground->GetName(), Ground->IsComplete(), (FPlatformTime::Seconds() - Start) * 1000.);
+		}
+	}
+}
+#endif
 
 void FMobaCueStyle::Apply(UMaterialInstanceDynamic& Material, bool bHostile, float Start) const
 {

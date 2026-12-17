@@ -51,6 +51,9 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 
 	static void DisplayActorCue(class UAbilitySystemComponent* ASC, const class UGameplayEffect* Cosmetic,
 	                            bool bActive);
+#if WITH_EDITOR
+	void PrepareHitDecals() const;
+#endif
 	static const UMobaCuePalette* ForWorld(const UWorld* World);
 	static class UParticleSystemComponent* Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset, float Scale,
 	                                            USceneComponent* Parent = nullptr, FName Socket = NAME_None);

@@ -439,3 +439,10 @@ python Scripts/Report11.py
 - 首次复测河蟹在远岸拉怪时丢失客户端副本，改为等待近岸折返后再触发，保留视野规则。最终巡逻最远 443 cm，在离出生点 227 cm 处开始接敌。客户端耐心连续降到零，从拉怪开始计时 2.639 秒。返航中补击未扣血，血量从 384.55 恢复到 680，距初始出生点 18.98 cm 时确认满血满蓝、耐心条折叠。实测英雄穿过两方小兵和敌方英雄，塔和桥边仍阻挡。6 只小兵密集布置下六耳强化普攻、W 对海诺各单次完整结算 135 / 260。
 - 最终运行 `RunPhase.ps1 17 Build` 通过，0 Error / 0 弃用警告。`python Scripts/AuditPhase.py 9` 为 0 违规。`TestEditorStartup.py` 通过。历史回归 604 项全过，分别为 Phase 16 动作 43、Phase 15 音效披风 45、Phase 14 连招与 AI 47、Phase 13 手感 71、Phase 12 表现 121、Phase 11 改造 70、Phase 10 核心 149、键盘 58。`Verify15Voices.py` 覆盖 50 种音效、332 次客户端创建请求，10 次专服音频组件检查均为零。
 - `python Scripts/Report17.py` 生成 [验收画廊](../Saved/Phase17_Verification/index.html)。逐张查看 6 张专项原图及 95 张历史回归图，均为 1920×1080。推塔、攻水晶、琥珀耐心条与归位隐藏、两次穿兵出伤均可辨。首张外塔血条左端被比分栏局部遮挡，密集落点处英雄和兵模局部重叠。历史回归 P16 首次接触、Q 命中时仍可见先前记录的浅绿色方片。此次为编辑器双客户端专服 PIE，未做打包或公网延迟验收。
+
+### 六耳首次命中贴花复修 · 2026-12-17
+
+- 问题已定位。PIE 首次绘制普攻 `GameplayCue.LiuEr.Strike` 的 `M_SunImpact` 以及 Q 命中后 `GameplayCue.LiuEr.Sunk` 的 `M_SunSigil` 时，着色器尚未就绪，UE 短暂投影 `DefaultDeferredDecalMaterial` 的浅绿网格。关闭贴花后网格消失，在同一冲击圈上临时指定引擎默认贴花材质可复现。原版抓帧与对照见 [实机对照页](../Saved/PhaseHit_Verification/index.html)。
+- 在可渲染的编辑器客户端进入游戏时，通过战斗表现配置找到这两张贴花，按需调用 `EnsureIsComplete()`。实测专项启动两项合计约 183 ms，冷缓存耗时可能更长。命中路径、持续状态、原材质和粒子均未修改。专服跳过，已烘焙版本不编入该预热逻辑。
+- 复测用 `RunPhase.ps1 Hit Build`、`python Scripts/AuditPhase.py 9`、`RunPhase.ps1 Hit Contact Scripts/TestLiuErHitDecals.py` 和 `RunPhase.ps1 Hit Action Scripts/Test16LiuErAnim.py`。专项在新进程中验证攻击方和受击方原贴花与粒子、Q 岩脊及单次结算。22 项通过，24 张实机抓帧逐张检查未见网格。固定视角目标区域的浅绿色近色像素，首击由 14641 降至 12，Q 由 20387 降至 3。图像检查由 `VerifyHitDecals.py` 自动执行，依赖 Pillow 和 NumPy。
+- 编译 0 Error、0 弃用警告，审计 0 违规。七招动作另开进程复测 43/43，23 张动作图未见浅绿色方片。金色冲击圈、火花拖尾、受击闪白、Q/W 岩脊、立棍与大招岩阵仍可见。验证范围为编辑器双客户端专服 PIE，未做打包测试。

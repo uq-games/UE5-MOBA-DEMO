@@ -1,4 +1,5 @@
 #include "Framework/MobaGameState.h"
+#include "Presentation/MobaCuePalette.h"
 #include "Net/UnrealNetwork.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
@@ -75,6 +76,10 @@ void AMobaGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 void AMobaGameState::BeginPlay()
 {
 	Super::BeginPlay();
+#if WITH_EDITOR
+	if (CombatEffects && GetNetMode() != NM_DedicatedServer && FApp::CanEverRender())
+		CombatEffects->PrepareHitDecals();
+#endif
 	if (!BattleAudio || GetNetMode() == NM_DedicatedServer || !GetWorld()->AllowAudioPlayback())
 		return;
 	TArray<FSoftObjectPath> Paths;
