@@ -1,4 +1,6 @@
 #include "Vision/MobaVision.h"
+#include "EngineUtils.h"
+#include "Engine/TriggerBox.h"
 #include "Combat/MobaCollision.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -131,6 +133,11 @@ void UMobaVisionComponent::Reveal()
 void UMobaVisionSubsystem::OnWorldBeginPlay(UWorld &World)
 {
 	Super::OnWorldBeginPlay(World);
+	// Legacy map markers duplicate the real bush volumes and pickups. The built-in
+	// Trigger profile otherwise blocks new object channels at the edges of the lane.
+	for (TActorIterator<ATriggerBox> It(&World); It; ++It)
+		if (It->ActorHasTag(TEXT("HealPack")) || It->ActorHasTag(TEXT("Bush")))
+			It->SetActorEnableCollision(false);
 	if (World.GetNetMode() != NM_Client)
 		World.GetTimerManager().SetTimer(Timer, this, &UMobaVisionSubsystem::Update, .1f, true);
 }

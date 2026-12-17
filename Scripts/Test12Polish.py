@@ -8,6 +8,7 @@ out=folder.parent/('Saved/Phase13_Regression12' if 'Phase13_Verification' in u.S
 if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression12'
 if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression12'
 if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression12'
+if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression12'
 out.mkdir(exist_ok=True)
 names="""P12_01_HeroSelect_ArtUI
 P12_02_MinimapArt_LeftQuickBuy_MaxZoom

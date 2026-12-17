@@ -98,6 +98,15 @@ def map11(server,clients,pcs):
     yield from cast(b,'W',around(x,460,0),.65)
     def dots():return markers(b,'Unit.Neutral.Crab')
     yield from waitfor(lambda:bool(dots()))
+    # The bounded patrol now reverses during the old fixed sample window.
+    # Synchronize on real inward motion, then measure the same 0.67 s displacement.
+    def inbound():
+        d=pos(crab)-spawn
+        v=crab.get_velocity()
+        return d.x*v.x+d.y*v.y<0 and norm11(v)>100 and bool(dots())
+    yield from waitfor(inbound,2.)
+    assert inbound(), 'crab did not turn back toward its camp'
+    yield .14
     before=prop(dots()[0],'uv')
     yield .67
     after=prop(dots()[0],'uv')

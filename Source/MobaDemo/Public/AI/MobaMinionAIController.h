@@ -19,6 +19,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 		return Target.Get();
 	}
 
+	float PushDirection() const;
 	void EvaluateLane();
 	void AttackTarget();
 	void PushLane();
@@ -49,6 +50,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	void Advance(APawn& Unit, AActor& Goal, float Acceptance, double Now);
 	FVector SampleLocation = FVector::ZeroVector;
 	double SampleStart = -1.;
+	double EngageNearbyUntil = 0.;
 	double SidestepUntil = 0.;
 	int32 AttackCount = 0;
 	TWeakObjectPtr<AActor> LeashedHero;

@@ -1,4 +1,5 @@
 #include "Hero/Common/MobaHeroSkill.h"
+#include "Structure/MobaStructureBase.h"
 #include "Combat/MobaCollision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -97,6 +98,14 @@ FVector UMobaHeroSkill::SweepDash(const AMobaHeroCharacter &Hero, float MaxTrave
   const auto Shape = FCollisionShape::MakeCapsule(
       Capsule->GetScaledCapsuleRadius(), Half + ApexHeight * .5f - 2.f);
   FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroDash), false, &Hero);
+  // The tower plinth can depenetrate a grounded pawn beyond its simple blocker.
+  // Reserve a landing footprint at the rim, but allow dashing away from it.
+  TArray<AMobaStructureBase*, TInlineAllocator<4>> Nearby;
+  const float Clearance = 3.f * Capsule->GetScaledCapsuleRadius();
+  for (TActorIterator<AMobaStructureBase> It(World); It; ++It)
+    if (!It->IsUnitDead() && FVector::Dist2D(It->GetActorLocation(), Origin.GetLocation()) <=
+                             MaxTravel + It->GetCombatRadius() + Clearance)
+      Nearby.Add(*It);
   FVector Safe = Origin.GetLocation();
   for (float Step = 0; Step < MaxTravel; Step += 15) {
     const float Travel = FMath::Min(Step + 15.f, MaxTravel);
@@ -108,6 +117,12 @@ FVector UMobaHeroSkill::SweepDash(const AMobaHeroCharacter &Hero, float MaxTrave
         FMath::Abs(Foot.Z - Projected.Location.Z) > 32.)
       break;
     FVector Next(Foot.X, Foot.Y, Projected.Location.Z + Half + 2.);
+    for (const auto* Building : Nearby) {
+      const FVector Center = Building->GetActorLocation();
+      const double Distance = FVector::Dist2D(Next, Center);
+      if (Distance < Building->GetCombatRadius() + Clearance && Distance < FVector::Dist2D(Safe, Center))
+        return Safe;
+    }
     FHitResult Hit;
     if (World->SweepSingleByObjectType(Hit, Safe + Lift, Next + Lift, FQuat::Identity,
                                     MobaCollision::TerrainAndStructureObjects(), Shape, Query))

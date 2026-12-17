@@ -6,6 +6,7 @@ import unreal as u
 folder=scripts=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 out=folder.parent/'Saved/Phase15_Verification'
 if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression15'
+if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression15'
 out.mkdir(exist_ok=True)
 for file in ['MobaEditor','Audio15Assets','Audio15Bindings']:
     exec((folder/(file+'.py')).read_text(encoding='utf8'))

@@ -26,7 +26,7 @@ void AMobaMinionAIController::OnPossess(APawn *NewPawn)
 	if (!HasAuthority())
 		return;
 	WaypointIndex = AttackCount = 0;
-	NextAttack = AssistUntil = SidestepUntil = 0.;
+	NextAttack = AssistUntil = SidestepUntil = EngageNearbyUntil = 0.;
 	SampleStart = -1.;
 	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaMinionAIController::OnDamage);
@@ -142,6 +142,11 @@ void AMobaMinionAIController::EvaluateLane()
 		        IMobaCombatUnitInterface::FindTarget(*Minion, AggroRadius, false);
 	if (!Available(Enemy))
 		Enemy = nullptr;
+	// A distant priority target can be screened by the tower or a packed wave.
+	// While obstructed, spend an attack cycle on a reachable opponent.
+	if (Now < EngageNearbyUntil && (!Enemy || IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > Range))
+		if (AActor* Nearby = IMobaCombatUnitInterface::FindTarget(*Minion, Range, false); Available(Nearby))
+			Enemy = Nearby;
 	if (Target.Get() != Enemy)
 		EngagementOrigin = Here;
 	if (Enemy && CastChecked<IMobaCombatUnitInterface>(Enemy)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) &&
@@ -217,6 +222,9 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 		if (!Progress && Now >= NextAttack)
 		{
 			MoveGoal.Reset();
+			EngageNearbyUntil = Now + AttackInterval;
+			UE_LOG(LogTemp, Verbose, TEXT("Lane recovery %s goal=%s edge=%.1f range=%.1f"),
+			       *Unit.GetName(), *Goal.GetName(), IMobaCombatUnitInterface::EdgeDistance(Unit, Goal), Range);
 			const FCollisionQueryParams Query(SCENE_QUERY_STAT(LaneSidestep), false, &Unit);
 			const auto Space = FCollisionShape::MakeSphere(Unit.GetSimpleCollisionRadius() - 3.f);
 			for (const float Turn : {35.f, -35.f, 60.f, -60.f})
@@ -240,6 +248,8 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 	{
 		const float Edge = Structure->GetCombatRadius() + Unit.GetSimpleCollisionRadius();
 		const float Angle = Side * (10.f + 14.f * ((Unit.GetUniqueID() / 2) % 3));
+		const auto Space = FCollisionShape::MakeSphere(Unit.GetSimpleCollisionRadius() - 2.f);
+		const FCollisionQueryParams Query(SCENE_QUERY_STAT(LaneAttackPosition), false, &Unit);
 		for (float Extra : {30.f, 50.f, 75.f, 95.f})
 			for (float Fan : {Angle, -Angle, 0.f, 55.f, -55.f})
 			{
@@ -247,7 +257,9 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 				if (!Nav->ProjectPointToNavigation(Spot, Point, FVector(85,85,340)))
 					continue;
 				const double D = FVector::Dist2D(Point.Location, Center);
-				if (D > Edge && D < Structure->GetCombatRadius() + Range - 12 && Move(10))
+				if (D > Edge && D < Structure->GetCombatRadius() + Range - 12 &&
+				    !GetWorld()->OverlapAnyTestByObjectType(Point.Location + FVector(0,0,Unit.GetSimpleCollisionHalfHeight()),
+				        FQuat::Identity, FCollisionObjectQueryParams(ECC_MobaCreep), Space, Query) && Move(10))
 					return;
 			}
 		if (Nav->ProjectPointToNavigation(Center - Toward * (Edge + 95), Point, FVector(180,180,350)))
@@ -262,4 +274,14 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 		else
 			Move(Acceptance);
 	}
+}
+
+float AMobaMinionAIController::PushDirection() const
+{
+	const auto* Unit = Cast<AMobaMinionCharacter>(GetPawn());
+	const auto* Goal = MoveGoal.Get();
+	if (!Unit || !Goal || (Target.IsValid() && !Goal->IsA<AMobaStructureBase>()))
+		return 0.f;
+	const float Forward = Unit->GetTeamTag() == MobaTags::Team_Blue ? 1.f : -1.f;
+	return (Goal->GetActorLocation().X - Unit->GetActorLocation().X) * Forward > 60. ? Forward : 0.f;
 }
