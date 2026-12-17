@@ -93,6 +93,9 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	TObjectPtr<UProgressBar> LifeProgressBar;
 
   private:
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> PatienceProgressBar;
+	TWeakObjectPtr<class AMobaNeutralCreepCharacter> Neutral;
+	void RefreshPatience();
 	void RefreshStatus();
 	void CollapseOverhead();
 	void OnStatusTag(FGameplayTag Tag, int32 Count);

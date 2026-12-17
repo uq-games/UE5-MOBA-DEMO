@@ -1,4 +1,8 @@
 #include "MobaTreeTools.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Components/ProgressBar.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Float.h"
+#include "AI/MobaNeutralNodes.h"
 #include "AI/MobaLaneNodes.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardData.h"
@@ -112,4 +116,37 @@ bool UMobaTreeTools::LaneTree(UBehaviorTree* Tree, UBlackboardData* Board, bool 
 	         {InRange, UBlackboardKeyType_Bool::StaticClass()}}, UMobaBTS_MinionEvaluate::StaticClass(),
 	        {{UMobaBTT_Blocked::StaticClass(), {Blocked}}, {UMobaBTT_MinionAttack::StaticClass(), {Target, InRange}},
 	         {UMobaBTT_MinionAdvance::StaticClass(), {}, true}});
+}
+
+bool UMobaTreeTools::NeutralTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild)
+{
+	using namespace MobaBB;
+	return AssembleTree(Tree, Board, bBuild,
+	        {{Target, UBlackboardKeyType_Object::StaticClass()}, {Home, UBlackboardKeyType_Vector::StaticClass()},
+	         {Patrol, UBlackboardKeyType_Vector::StaticClass()}, {Returning, UBlackboardKeyType_Bool::StaticClass()},
+	         {InRange, UBlackboardKeyType_Bool::StaticClass()}, {Blocked, UBlackboardKeyType_Bool::StaticClass()},
+	         {Patience, UBlackboardKeyType_Float::StaticClass()}}, UMobaBTS_NeutralEvaluate::StaticClass(),
+	        {{UMobaBTT_NeutralReturnHome::StaticClass(), {Returning}}, {UMobaBTT_Blocked::StaticClass(), {Blocked}},
+	         {UMobaBTT_NeutralAttack::StaticClass(), {Target, InRange}}, {UMobaBTT_ChaseTarget::StaticClass(), {Target}},
+	         {UMobaBTT_PatrolOrIdle::StaticClass(), {}}});
+}
+
+bool UMobaTreeTools::PatienceStyle(UProgressBar* Bar, bool bBuild)
+{
+	if (!Bar)
+		return false;
+	if (bBuild)
+	{
+		Bar->Modify();
+		FProgressBarStyle Style;
+		Style.SetBackgroundImage(FSlateColorBrush(FLinearColor(.034f,.018f,.011f,1.f)));
+		Style.SetFillImage(FSlateColorBrush(FLinearColor::White));
+		Bar->SetWidgetStyle(Style);
+		Bar->SetBorderPadding(FVector2D::ZeroVector);
+		Bar->SetFillColorAndOpacity(FLinearColor::FromSRGBColor(FColor(245,176,39)));
+		Bar->SetVisibility(ESlateVisibility::Collapsed);
+		Bar->SetPercent(1.f);
+	}
+	return Bar->GetVisibility() == ESlateVisibility::Collapsed &&
+	       Bar->GetFillColorAndOpacity().Equals(FLinearColor::FromSRGBColor(FColor(245,176,39)));
 }

@@ -1,4 +1,5 @@
 #include "UI/MobaHealthBarWidget.h"
+#include "AI/MobaNeutralCamp.h"
 #include "TimerManager.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CanvasPanel.h"
@@ -32,6 +33,7 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 	if (Timeline.IsValid() && Timeline->GetOwner() == InASC->GetAvatarActor() && BoundASC.Get() == InASC &&
 	    BoundAttributeSet.Get() == InAttributeSet && HealthChangedHandle.IsValid())
 	{
+		RefreshPatience();
 		RefreshHealth();
 		RefreshMana();
 		RefreshStatus();
@@ -42,9 +44,13 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
+	Neutral = Cast<AMobaNeutralCreepCharacter>(InASC->GetAvatarActor());
+	if (Neutral.IsValid())
+		Neutral->OnPatienceChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshPatience);
+	RefreshPatience();
 	// Two opposing melee ranks can stand only one capsule diameter apart.
 	// Scale their plates uniformly so badges keep their silhouette.
-	const float PlateScale = InASC->GetAvatarActor()->IsA<AMobaMinionCharacter>() ? .57f : 1.f;
+	const float PlateScale = !Neutral.IsValid() && InASC->GetAvatarActor()->IsA<AMobaMinionCharacter>() ? .57f : 1.f;
 	SetRenderScale(FVector2D(PlateScale, PlateScale));
 	Timeline = InASC->GetAvatarActor()->FindComponentByClass<UMobaStatusTimeline>();
 	if (Timeline.IsValid())
@@ -70,8 +76,29 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 	RefreshMana();
 }
 
+void UMobaHealthBarWidget::RefreshPatience()
+{
+	if (!PatienceProgressBar)
+		return;
+	const auto* C = Neutral.Get();
+	if (!C || !C->bShowPatience)
+	{
+		PatienceProgressBar->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+	const FColor Hue = C->bReturningHome ? FColor(136, 125, 115) :
+	                   C->Patience < .35f ? FColor(255, 79, 28) : FColor(245, 176, 39);
+	PatienceProgressBar->SetFillColorAndOpacity(FLinearColor::FromSRGBColor(Hue));
+	PatienceProgressBar->SetPercent(C->Patience);
+	PatienceProgressBar->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
 void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 {
+	if (Neutral.IsValid())
+		Neutral->OnPatienceChanged.RemoveAll(this);
+	Neutral.Reset();
+	RefreshPatience();
 	if (GetWorld())
 	{
 		GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);

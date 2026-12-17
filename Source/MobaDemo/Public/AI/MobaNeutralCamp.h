@@ -33,7 +33,19 @@ class MOBADEMO_API AMobaNeutralCreepCharacter : public AMobaMinionCharacter
 	AMobaNeutralCreepCharacter();
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> KillBuffEffectClass;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> ManaRegenEffectClass;
-	float LeashRadius = 750.f;
+	float LeashRadius = 520.f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly) FVector SpawnHome = FVector::ZeroVector;
+	UPROPERTY(ReplicatedUsing=OnRep_Patience, BlueprintReadOnly) float Patience = 1.f;
+	UPROPERTY(ReplicatedUsing=OnRep_Patience, BlueprintReadOnly) bool bShowPatience = false;
+	UPROPERTY(ReplicatedUsing=OnRep_Patience, BlueprintReadOnly) bool bReturningHome = false;
+	FSimpleMulticastDelegate OnPatienceChanged;
+	void Anchor(FVector Location);
+	void SetPatience(float Value, bool bVisible, bool bReturning);
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual bool IsTargetableForCombat() const override { return !bReturningHome && Super::IsTargetableForCombat(); }
+private:
+	bool bAnchored = false;
+	UFUNCTION() void OnRep_Patience();
 };
 
 UCLASS()
@@ -41,6 +53,11 @@ class MOBADEMO_API AMobaNeutralAIController : public AAIController, public IMoba
 {
 	GENERATED_BODY()
   public:
+	void EvaluateCamp();
+	void NeutralReturnHome();
+	void NeutralAttack();
+	void ChaseTarget();
+	void PatrolOrIdle();
 	virtual FVector GetCombatAimDirection(const APawn& Avatar) const override;
 	virtual AActor* GetCombatAimTarget() const override
 	{
@@ -53,7 +70,7 @@ class MOBADEMO_API AMobaNeutralAIController : public AAIController, public IMoba
 
   private:
 	void Damaged(AActor& Victim, AActor* Attacker, float Damage);
-	void Think();
+	bool CanSeePrey(const AMobaNeutralCreepCharacter& Creep) const;
 	enum class EState : uint8
 	{
 		Idle,
@@ -62,12 +79,13 @@ class MOBADEMO_API AMobaNeutralAIController : public AAIController, public IMoba
 		Returning
 	};
 	EState State = EState::Idle;
-	int32 PatrolNode = 1, PatrolStep = 1;
+	int32 PatrolStep = -1;
 	double ResumeAt = 0;
-	FVector Home = FVector::ZeroVector;
+	double LastUpdate = 0;
+	double LastHeal = 0;
+	float AttackRange = 0;
 	TWeakObjectPtr<AActor> Target;
 	double NextAttack = 0;
-	FTimerHandle Timer;
 };
 
 UCLASS()
@@ -82,7 +100,7 @@ class MOBADEMO_API AMobaNeutralCampSpawner : public AActor
 	UPROPERTY(EditAnywhere) TSubclassOf<AMobaNeutralCreepCharacter> CreepClass;
 	UPROPERTY(EditAnywhere) float InitialSpawnDelay = 15;
 	UPROPERTY(EditAnywhere) float RespawnDelay = 45;
-	UPROPERTY(EditAnywhere) float LeashRadius = 750;
+	UPROPERTY(EditAnywhere) float LeashRadius = 520.f;
 
   protected:
 	virtual void BeginPlay() override;
