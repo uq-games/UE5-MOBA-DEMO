@@ -1,4 +1,5 @@
 #include "Vision/MobaVision.h"
+#include "Combat/MobaCollision.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "Combat/MobaCombatUnitInterface.h"
@@ -28,10 +29,17 @@ AMobaBushVolume::AMobaBushVolume()
 	Region->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Region->SetCollisionResponseToAllChannels(ECR_Ignore);
 	Region->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Region->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Overlap);
+	Region->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
 	Region->SetCanEverAffectNavigation(false);
 }
 void AMobaBushVolume::BeginPlay()
 {
+	Region->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Region->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Region->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Region->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Overlap);
+	Region->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
 	Super::BeginPlay();
 	GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Bushes.Add(this);
 }

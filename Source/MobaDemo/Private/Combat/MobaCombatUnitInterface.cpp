@@ -1,4 +1,5 @@
 #include "Combat/MobaCombatUnitInterface.h"
+#include "Combat/MobaCollision.h"
 #include "Vision/MobaVision.h"
 #include "Combat/MobaTeamAgentInterface.h"
 #include "Engine/OverlapResult.h"
@@ -22,8 +23,7 @@ float IMobaCombatUnitInterface::EdgeDistance(const AActor &Source, const AActor 
 AActor *IMobaCombatUnitInterface::FindTarget(AActor &Source, float Range, bool bTower)
 {
 	TArray<FOverlapResult> Hits;
-	FCollisionObjectQueryParams Objects(ECC_Pawn);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Objects = MobaCollision::CombatUnitObjects();
 	Source.GetWorld()->OverlapMultiByObjectType(Hits, Source.GetActorLocation(), FQuat::Identity, Objects,
 												FCollisionShape::MakeSphere(Range),
 												FCollisionQueryParams(SCENE_QUERY_STAT(MobaAcquire), false, &Source));

@@ -1,4 +1,5 @@
 #include "Combat/MobaProjectileBase.h"
+#include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "GameFramework/Pawn.h"
@@ -104,8 +105,7 @@ void AMobaProjectileBase::Tick(float DeltaSeconds)
 	{
 		Direction = Direction.GetSafeNormal2D();
 		TArray<FHitResult> Hits;
-		FCollisionObjectQueryParams Objects(ECC_Pawn);
-		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		const auto Objects = MobaCollision::CombatUnitObjects();
 		GetWorld()->SweepMultiByObjectType(Hits, Start, Start + Direction * Step, FQuat::Identity, Objects,
 		                                   FCollisionShape::MakeSphere(HitRadius),
 		                                   FCollisionQueryParams(SCENE_QUERY_STAT(MobaProjectile), false, GetOwner()));

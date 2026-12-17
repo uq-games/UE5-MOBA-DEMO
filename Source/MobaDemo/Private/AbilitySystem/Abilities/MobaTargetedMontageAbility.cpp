@@ -1,4 +1,5 @@
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
+#include "Combat/MobaCollision.h"
 #include "Vision/MobaVision.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
@@ -373,8 +374,7 @@ void UMobaTargetedMontageAbility::FindPawnOverlaps(const AActor& SourceCharacter
 	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MobaCombatOverlap), false, &SourceCharacter);
 	if (const UWorld* World = SourceCharacter.GetWorld(); World && Radius > 0.0f)
 	{
-		FCollisionObjectQueryParams Objects(ECC_Pawn);
-		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		const auto Objects = MobaCollision::CombatUnitObjects();
 		World->OverlapMultiByObjectType(OutOverlaps, Center, FQuat::Identity, Objects,
 		                                FCollisionShape::MakeSphere(Radius), QueryParams);
 	}

@@ -1,4 +1,5 @@
 #include "Hero/Milady/Abilities/MobaGA_Milady_W.h"
+#include "Combat/MobaCollision.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
 #include "Hero/Milady/MobaSignalDevice.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -46,8 +47,7 @@ void UMobaGA_Milady_W::ResolveHit_Implementation(AActor* Source)
 	auto* Hero = CastChecked<AMobaMilady>(Source);
 	Impact(GameplayCue_Milady_Drop, CursorLocation, Preview.Radius);
 	TArray<FOverlapResult> Hits;
-	FCollisionObjectQueryParams Objects(ECC_Pawn);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Objects = MobaCollision::CombatUnitObjects();
 	GetWorld()->OverlapMultiByObjectType(Hits, CursorLocation + FVector(0, 0, 70), FQuat::Identity, Objects,
 	                                     FCollisionShape::MakeSphere(Preview.Radius));
 	TSet<AActor*> Seen;

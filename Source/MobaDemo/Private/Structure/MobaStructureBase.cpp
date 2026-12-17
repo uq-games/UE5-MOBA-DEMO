@@ -1,4 +1,5 @@
 #include "Structure/MobaStructureBase.h"
+#include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Kismet/GameplayStatics.h"
@@ -30,6 +31,8 @@ AMobaStructureBase::AMobaStructureBase()
 	Collision->InitCapsuleSize(95.f, 175.f);
 	Collision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 	Collision->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	for (const auto Channel : {ECC_Pawn, ECC_MobaCreep, ECC_WorldStatic, ECC_WorldDynamic})
+		Collision->SetCollisionResponseToChannel(Channel, ECR_Block);
 	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	Collision->SetCanEverAffectNavigation(false);
 	StructureMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StructureMesh"));
@@ -50,6 +53,8 @@ void AMobaStructureBase::BeginPlay()
 {
 	// Blueprint collision profiles can override the native defaults during loading.
 	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	for (const auto Channel : {ECC_Pawn, ECC_MobaCreep, ECC_WorldStatic, ECC_WorldDynamic})
+		Collision->SetCollisionResponseToChannel(Channel, ECR_Block);
 	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	StructureMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	// Single-process PIE is not a dedicated executable. Remove the screen component

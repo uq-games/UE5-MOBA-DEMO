@@ -57,6 +57,7 @@ class MOBADEMO_API AMobaHealPackActor : public AActor
 
   private:
 	UFUNCTION() void OnRep_Availability();
+	UPROPERTY() TObjectPtr<class USphereComponent> Pickup;
 	void Scan();
 	void ResetPack();
 	FTimerHandle Timer;

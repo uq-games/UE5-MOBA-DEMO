@@ -1,4 +1,6 @@
 #include "Character/MobaHeroCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Combat/MobaCollision.h"
 #include "Framework/MobaGameState.h"
 #include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
@@ -248,7 +250,13 @@ void AMobaHeroCharacter::AdvanceKinetic()
 	FVector Next = FMath::Lerp(MotionStart, MotionTarget, FMath::InterpEaseOut(0.f, 1.f, Alpha, 1.8f));
 	Next.Z += MotionHeight * FMath::Sin(Alpha * PI);
 	FHitResult Hit;
-	SetActorLocation(Next, true, &Hit);
+	const auto* Body = GetCapsuleComponent();
+	const auto Shape = FCollisionShape::MakeCapsule(Body->GetScaledCapsuleRadius(), Body->GetScaledCapsuleHalfHeight() - 2.f);
+	const FCollisionQueryParams Query(SCENE_QUERY_STAT(KineticArc), false, this);
+	const FVector Current = GetActorLocation();
+	GetWorld()->SweepSingleByObjectType(Hit, Current, Next, FQuat::Identity,
+	                                    MobaCollision::TerrainAndStructureObjects(), Shape, Query);
+	SetActorLocation(Hit.bBlockingHit ? FMath::Lerp(Current, Next, FMath::Max(0.f, Hit.Time - .01f)) : Next, false);
 	ForceNetUpdate();
 	if (Hit.bBlockingHit || Alpha >= 1)
 	{

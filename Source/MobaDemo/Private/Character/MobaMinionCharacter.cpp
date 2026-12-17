@@ -16,6 +16,7 @@
 
 AMobaMinionCharacter::AMobaMinionCharacter()
 {
+	ConfigureBody(true);
 	Vision->VisionRadius=750.f;
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	AIControllerClass = AMobaMinionAIController::StaticClass();

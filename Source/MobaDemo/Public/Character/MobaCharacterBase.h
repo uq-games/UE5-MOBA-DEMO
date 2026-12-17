@@ -81,6 +81,7 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	bool RespawnAt(const AActor& Start);
 
   protected:
+	void ConfigureBody(bool bCreep);
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat")
 	FGameplayTag UnitTypeTag;
 
@@ -130,6 +131,9 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	FDelegateHandle AirborneHandle;
 	FDelegateHandle StunTagChangedHandle;
 	FActiveGameplayEffectHandle ActiveDeathEffect;
+	bool bCreepBody = false;
+	ECollisionResponse CapsuleCreepResponse = ECR_Ignore;
+	ECollisionResponse MeshCreepResponse = ECR_Ignore;
 	ECollisionResponse CapsulePawnResponse = ECR_Block;
 	ECollisionResponse CapsuleVisibilityResponse = ECR_Ignore;
 	ECollisionResponse MeshPawnResponse = ECR_Ignore;

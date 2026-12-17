@@ -1,4 +1,5 @@
 #include "Character/MobaCharacterBase.h"
+#include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/MobaStatusTimeline.h"
@@ -28,6 +29,7 @@
 AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer.SetDefaultSubobjectClass<UMobaCharacterMovementComponent>(CharacterMovementComponentName))
 {
+	ConfigureBody(false);
 	StatusTimeline = CreateDefaultSubobject<UMobaStatusTimeline>(TEXT("StatusTimeline"));
 	Vision = CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
 	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
@@ -90,8 +92,22 @@ void AMobaCharacterBase::RefreshBush(FGameplayTag Tag, int32 Count)
 	OnBushStateChanged(Count > 0);
 }
 
+void AMobaCharacterBase::ConfigureBody(bool bCreep)
+{
+	bCreepBody = bCreep;
+	auto* Body = GetCapsuleComponent();
+	Body->SetCollisionObjectType(bCreep ? ECC_MobaCreep : ECC_Pawn);
+	Body->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Body->SetCollisionResponseToChannel(ECC_WorldDynamic, ECR_Block);
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Body->SetCollisionResponseToChannel(ECC_MobaCreep, bCreep ? ECR_Block : ECR_Overlap);
+	GetMesh()->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Ignore);
+	GetMesh()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+}
+
 void AMobaCharacterBase::BeginPlay()
 {
+	ConfigureBody(bCreepBody);
 	// Single-process PIE is not a dedicated executable. Remove the screen component
 	// before Super dispatches its BeginPlay and implicitly instantiates the widget.
 	if (GetNetMode() == NM_DedicatedServer && OverheadHealthBarComponent)
@@ -395,12 +411,16 @@ void AMobaCharacterBase::ApplyDeathPresentation()
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
 	USkeletalMeshComponent* CharacterMesh = GetMesh();
 	CapsulePawnResponse = Capsule->GetCollisionResponseToChannel(ECC_Pawn);
+	CapsuleCreepResponse = Capsule->GetCollisionResponseToChannel(ECC_MobaCreep);
 	CapsuleVisibilityResponse = Capsule->GetCollisionResponseToChannel(ECC_Visibility);
 	MeshPawnResponse = CharacterMesh->GetCollisionResponseToChannel(ECC_Pawn);
+	MeshCreepResponse = CharacterMesh->GetCollisionResponseToChannel(ECC_MobaCreep);
 	MeshVisibilityResponse = CharacterMesh->GetCollisionResponseToChannel(ECC_Visibility);
 	Capsule->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	Capsule->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Ignore);
 	Capsule->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	CharacterMesh->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	CharacterMesh->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Ignore);
 	CharacterMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	if (GetNetMode() != NM_DedicatedServer && DeathMontage)
 	{
@@ -419,8 +439,10 @@ void AMobaCharacterBase::ResetDeathPresentation()
 		OverheadHealthBarComponent->SetVisibility(true);
 
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, CapsulePawnResponse);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_MobaCreep, CapsuleCreepResponse);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, CapsuleVisibilityResponse);
 	GetMesh()->SetCollisionResponseToChannel(ECC_Pawn, MeshPawnResponse);
+	GetMesh()->SetCollisionResponseToChannel(ECC_MobaCreep, MeshCreepResponse);
 	GetMesh()->SetCollisionResponseToChannel(ECC_Visibility, MeshVisibilityResponse);
 	if (GetNetMode() != NM_DedicatedServer && DeathMontage)
 	{

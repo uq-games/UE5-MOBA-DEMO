@@ -1,4 +1,5 @@
 #include "Framework/MobaPlayerController.h"
+#include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "TimerManager.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
@@ -817,8 +818,7 @@ bool AMobaPlayerController::TraceCombatCursor(const APawn& Hero, FHitResult& Hit
 	// Decorative level meshes can surround a building's clickable combat capsule.
 	const FVector End = Origin + Direction * HitResultTraceDistance;
 	const FCollisionQueryParams Query(SCENE_QUERY_STAT(MobaCombatCursor), false, &Hero);
-	FCollisionObjectQueryParams Types(ECC_Pawn);
-	Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Types = MobaCollision::CombatUnitObjects();
 	TArray<FHitResult> Candidates;
 	World->LineTraceMultiByObjectType(Candidates, Origin, End, Types, Query);
 	for (const FHitResult& Candidate : Candidates)

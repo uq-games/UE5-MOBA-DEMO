@@ -1,4 +1,5 @@
 #include "Hero/Milady/MobaMiladyMechCharacter.h"
+#include "Combat/MobaCollision.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -92,8 +93,7 @@ void AMobaMiladyMechCharacter::TriggerMechSelfDestruct()
 	Params.RawMagnitude = 240;
 	Hero->GetAbilitySystemComponent()->ExecuteGameplayCue(GameplayCue_Milady_MechExplode, Params);
 	TArray<FOverlapResult> Hits;
-	FCollisionObjectQueryParams Objects(ECC_Pawn);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Objects = MobaCollision::CombatUnitObjects();
 	GetWorld()->OverlapMultiByObjectType(Hits, GetActorLocation(), FQuat::Identity, Objects,
 	                                     FCollisionShape::MakeSphere(240));
 	TSet<AActor*> Seen;
@@ -117,8 +117,7 @@ AActor* AMobaSummonAIController::SelectPriorityTarget() const
 	if (!Mech)
 		return nullptr;
 	TArray<FOverlapResult> Hits;
-	FCollisionObjectQueryParams Objects(ECC_Pawn);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Objects = MobaCollision::CombatUnitObjects();
 	GetWorld()->OverlapMultiByObjectType(Hits, Mech->GetActorLocation(), FQuat::Identity, Objects,
 	                                     FCollisionShape::MakeSphere(AggroRadius));
 	AActor* Best = nullptr;

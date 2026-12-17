@@ -1,4 +1,5 @@
 #include "Hero/Milady/MobaMiladyCharacter.h"
+#include "Combat/MobaCollision.h"
 #include "Hero/Milady/MobaMiladyMechCharacter.h"
 #include "Hero/Milady/MobaMiladyDroneActor.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -39,7 +40,7 @@ static bool SpawnPoint(UWorld* World, FVector Point, FVector& Safe, float Extent
 	if (!Nav || !Nav->ProjectPointToNavigation(Point, Ground, FVector(Extent, Extent, 350)))
 		return false;
 	if (World->OverlapAnyTestByObjectType(Ground.Location + FVector(0, 0, 74), FQuat::Identity,
-	                                      FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeCapsule(30, 71)))
+	                                      MobaCollision::LivingUnitObjects(), FCollisionShape::MakeCapsule(30, 71)))
 		return false;
 	const auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(World, Ground.Location, FVector(0, 0, 12));
 	if (!Path || !Path->IsValid() || Path->IsPartial())

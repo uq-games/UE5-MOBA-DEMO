@@ -1,4 +1,6 @@
 #include "Economy/MobaRecovery.h"
+#include "Components/SphereComponent.h"
+#include "Combat/MobaCollision.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Framework/MobaGameState.h"
@@ -39,6 +41,7 @@ AMobaFountainRegenVolume::AMobaFountainRegenVolume()
 {
 	Bounds = CreateDefaultSubobject<UBoxComponent>(TEXT("Bounds"));
 	SetRootComponent(Bounds);
+	Bounds->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
 	Bounds->InitBoxExtent(FVector(480, 480, 250));
 	Bounds->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Bounds->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -89,6 +92,14 @@ AMobaHealPackActor::AMobaHealPackActor()
 	bReplicates = true;
 	bAlwaysRelevant = true;
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	Pickup = CreateDefaultSubobject<USphereComponent>(TEXT("Pickup"));
+	Pickup->SetupAttachment(RootComponent);
+	Pickup->InitSphereRadius(150.f);
+	Pickup->SetCanEverAffectNavigation(false);
+	Pickup->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Pickup->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Pickup->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Pickup->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
 	HealEffectClass = UMobaRecoveryEffect::StaticClass();
 }
 void AMobaHealPackActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
@@ -126,7 +137,7 @@ void AMobaHealPackActor::Scan()
 	for (APlayerState *Player : GS->PlayerArray)
 	{
 		auto *Hero = Player ? Cast<AMobaHeroCharacter>(Player->GetPawn()) : nullptr;
-		if (!Hero || Hero->IsDead() || FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) > 150)
+		if (!Hero || Hero->IsDead() || FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) > Pickup->GetScaledSphereRadius())
 			continue;
 		auto *A = Hero->GetAttributeSet();
 		if (!A || (A->GetHealth() >= A->GetMaxHealth() && A->GetMana() >= A->GetMaxMana()))

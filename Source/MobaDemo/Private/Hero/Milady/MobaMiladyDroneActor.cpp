@@ -1,4 +1,5 @@
 #include "Hero/Milady/MobaMiladyDroneActor.h"
+#include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaVolumeFX.h"
 #include "EngineUtils.h"
@@ -155,8 +156,7 @@ void AMobaMiladyDroneActor::Pulse()
 	if (!Hero || !HasAuthority())
 		return;
 	TArray<FOverlapResult> Hits;
-	FCollisionObjectQueryParams Objects(ECC_Pawn);
-	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	const auto Objects = MobaCollision::CombatUnitObjects();
 	const FVector Point = GetActorLocation() - FVector(0, 0, 130);
 	GetWorld()->OverlapMultiByObjectType(Hits, Point, FQuat::Identity, Objects, FCollisionShape::MakeSphere(160));
 	TArray<AActor*> Targets;

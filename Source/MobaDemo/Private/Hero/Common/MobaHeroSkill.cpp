@@ -1,4 +1,5 @@
 #include "Hero/Common/MobaHeroSkill.h"
+#include "Combat/MobaCollision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -92,14 +93,10 @@ FVector UMobaHeroSkill::SweepDash(const AMobaHeroCharacter &Hero, float MaxTrave
   auto *Capsule = Hero.GetCapsuleComponent();
   const float Half = Capsule->GetScaledCapsuleHalfHeight();
   // Cover the entire vertical envelope, including overhanging tower geometry.
-  // MoveComponent uses the live capsule responses, which may differ from the
-  // defaults of a named collision profile after spawning or respawning.
   const FVector Lift(0, 0, ApexHeight * .5f);
   const auto Shape = FCollisionShape::MakeCapsule(
       Capsule->GetScaledCapsuleRadius(), Half + ApexHeight * .5f - 2.f);
   FCollisionQueryParams Query(SCENE_QUERY_STAT(HeroDash), false, &Hero);
-  FCollisionResponseParams Response;
-  Capsule->InitSweepCollisionParams(Query, Response);
   FVector Safe = Origin.GetLocation();
   for (float Step = 0; Step < MaxTravel; Step += 15) {
     const float Travel = FMath::Min(Step + 15.f, MaxTravel);
@@ -112,8 +109,8 @@ FVector UMobaHeroSkill::SweepDash(const AMobaHeroCharacter &Hero, float MaxTrave
       break;
     FVector Next(Foot.X, Foot.Y, Projected.Location.Z + Half + 2.);
     FHitResult Hit;
-    if (World->SweepSingleByChannel(Hit, Safe + Lift, Next + Lift, FQuat::Identity,
-                                    Capsule->GetCollisionObjectType(), Shape, Query, Response))
+    if (World->SweepSingleByObjectType(Hit, Safe + Lift, Next + Lift, FQuat::Identity,
+                                    MobaCollision::TerrainAndStructureObjects(), Shape, Query))
       break;
     Safe = Next;
   }
