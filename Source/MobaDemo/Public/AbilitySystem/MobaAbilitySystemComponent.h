@@ -20,6 +20,7 @@ public:
 	void ModifyCooldownByTag(FGameplayTag Tag, float Seconds);
 	void RefundCooldownFraction(FGameplayTag Tag, float Fraction);
 	bool RollCrit() const;
+	UMobaGameplayAbility* ActiveCombatInput() const;
 	bool CombatBusy() const;
 	void ReserveFollowUp();
 	bool WaitingForFollowUp() const;

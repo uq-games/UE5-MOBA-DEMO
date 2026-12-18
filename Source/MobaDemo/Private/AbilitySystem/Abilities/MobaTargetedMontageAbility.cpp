@@ -40,6 +40,7 @@ void UMobaTargetedMontageAbility::ActivateAbility(const FGameplayAbilitySpecHand
 	}
 
 	SwingStart = GetWorld()->GetTimeSeconds();
+	PredictedContact = 0;
 	bHitResolved = false;
 	RequestedTarget.Reset();
 	CursorLocation = Source->GetActorLocation();
@@ -108,6 +109,8 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
 {
 	if (auto* Hero = ActorInfo ? Cast<AMobaHeroCharacter>(ActorInfo->AvatarActor.Get()) : nullptr)
 		if (bHitResolved && Hero->HasAuthority()) Hero->SetRecoveryClip(nullptr);
+	if (bWasCancelled)
+		PredictedContact = 0;
 	// A rejected prediction may never receive a non-null replicated stage.
 	if (bWasCancelled && PredictedStage.IsValid() && ActorInfo && ActorInfo->IsLocallyControlled())
 		if (auto* Anim = ActorInfo->GetAnimInstance(); Anim && Anim->Montage_IsPlaying(PredictedStage.Get()))
@@ -220,6 +223,8 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 		Source->ForceNetUpdate();
 	}
 	UAnimMontage* Montage = PrepareAttack(Source);
+	if (!bAuthority && IsLocallyControlled() && ChainContactDelay() > 0.f)
+		PredictedContact = SwingStart + ChargeDuration() + ChainContactDelay();
 	// Replicated stage montages replace each other before landing. The owning
 	// prediction must stay active until GAS receives the authoritative end.
 	if (!bAuthority && UsesStagedMotion())
@@ -261,6 +266,12 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	Source->GetWorldTimerManager().SetTimer(MontageTimeoutHandle, this,
 	                                        &UMobaTargetedMontageAbility::OnMontageInterrupted, MontageTimeout, false);
 	MontageTask->ReadyForActivation();
+}
+
+void UMobaTargetedMontageAbility::NoteChargeRelease()
+{
+	if (IsActive() && IsLocallyControlled() && PredictedContact > 0 && ChargeDuration() > 0.f)
+		PredictedContact = FMath::Min(PredictedContact, GetWorld()->GetTimeSeconds() + ChainContactDelay());
 }
 
 void UMobaTargetedMontageAbility::ArmContact(UAnimMontage* Clip, float ContactSeconds, TFunction<void()> OnContact)

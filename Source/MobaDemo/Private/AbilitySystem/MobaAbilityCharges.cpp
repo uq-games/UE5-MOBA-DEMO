@@ -20,6 +20,8 @@ void UMobaAbilityCharges::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UMobaAbilityCharges, State, COND_OwnerOnly);
+	// The interval depends on rank when recharge starts. A subsequent level up must not move the dial.
+	DOREPLIFETIME_CONDITION(UMobaAbilityCharges, Period, COND_OwnerOnly);
 }
 bool UMobaAbilityCharges::Spend()
 {

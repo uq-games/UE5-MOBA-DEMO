@@ -23,6 +23,11 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	virtual bool ReleaseAtContact() const { return false; }
 	bool CanRetreatBeforeContact() const;
 
+	// Owner-only scheduling. No hit, montage termination, movement or GE is predicted by this clock.
+	double LocalChainContact() const { return PredictedContact; }
+	void NoteChargeRelease();
+	virtual bool FollowUpReady(const UAbilitySystemComponent& ASC, FGameplayTag Next) const { return true; }
+
 	UMobaTargetedMontageAbility();
 	virtual bool StopsClickMove() const override
 	{
@@ -51,6 +56,7 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	{
 		return NextAttack(Source);
 	}
+	virtual float ChainContactDelay() const { return ReleaseAtContact() ? StrikeTime : 0.f; }
 	UPROPERTY(EditDefaultsOnly, Category = "Ability|Montage") float StrikeTime = 0.f;
 	FTimerHandle StrikeTimer;
 	UPROPERTY(EditDefaultsOnly) TArray<TObjectPtr<UAnimMontage>> Attacks;
@@ -123,6 +129,7 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	FTimerHandle MontageTimeoutHandle;
 	FVector AimDirection = FVector::ForwardVector;
 	double SwingStart = 0;
+	double PredictedContact = 0;
 	bool bHitResolved = false;
 	TWeakObjectPtr<UAnimMontage> ExpectedClip;
 	TFunction<void()> ContactAction;

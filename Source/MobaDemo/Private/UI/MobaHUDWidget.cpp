@@ -341,6 +341,11 @@ void UMobaHUDWidget::RefreshTimers()
 			SlotState.bBlockedByOwnerState = !Ability->DoesAbilitySatisfyTagRequirements(*ASC);
 			SlotState.bIsOnCooldown =
 			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
+			// A client's estimate of the server clock can briefly put an effect in the future.
+			// Cap only the UI snapshot. The authoritative GE and ability gates keep their own time.
+			if (SlotState.CooldownDuration > 0.f)
+				SlotState.CooldownRemaining =
+				    FMath::Clamp(SlotState.CooldownRemaining, 0.f, SlotState.CooldownDuration);
 			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
 		}
 		if (ASC && ASC->GetAvatarActor() && GameState)
@@ -351,7 +356,8 @@ void UMobaHUDWidget::RefreshTimers()
 				SlotState.CurrentCharges = Charges->State.Current;
 				SlotState.MaxCharges = Charges->Capacity;
 				SlotState.RechargeRemaining =
-				    FMath::Max(0., Charges->State.NextCharge - GameState->GetServerWorldTimeSeconds());
+				    FMath::Clamp(Charges->State.NextCharge - GameState->GetServerWorldTimeSeconds(), 0.,
+				                 static_cast<double>(Charges->Period));
 			}
 		}
 		if (Def && ASC)

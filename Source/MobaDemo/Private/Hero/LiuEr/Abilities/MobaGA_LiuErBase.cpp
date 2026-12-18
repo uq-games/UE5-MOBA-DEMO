@@ -31,6 +31,12 @@ UAnimMontage* UMobaGA_LiuErBase::PrepareAttack(AActor* Source)
 {
 	return NextAttack(Source);
 }
+bool UMobaGA_LiuErBase::FollowUpReady(const UAbilitySystemComponent& ASC, FGameplayTag Next) const
+{
+	// The end RPC may beat the effect delta. Never predict a light swing for a queued heavy follow-up.
+	return Next != Ability_Attack_Basic || !ReleaseAtContact() || ASC.HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
+}
+
 void UMobaGA_LiuErBase::GrantFollowUp(AActor* Source)
 {
 	if (HasAuthority(&CurrentActivationInfo))

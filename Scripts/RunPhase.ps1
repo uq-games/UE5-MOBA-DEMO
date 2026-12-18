@@ -31,7 +31,7 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
   $argsUE += '-language=zh-CN -locale=zh-CN -LogCmds="LogAutomationTest Log"'
  }
- if ($scriptPath -match '/Test(18|19).*\.py$') {
+ if ($scriptPath -match '/Test(18|19|20).*\.py$') {
   $argsUE = @($argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')) + '-LogCmds="LogTemp Verbose"'
  }
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
@@ -43,9 +43,11 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
- if ($Phase -in @('14','15','16','16Staff','17','Hit','18','19')) {
+ if ($Phase -in @('14','15','16','16Staff','17','Hit','18','19','20')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Test20WeakNet.py'='PHASE20 WEAK PASS'
+   'Test20Metrics.py'='PHASE20 METRICS PASS'
    'Test19WeaponLife.py'='PHASE19 WEAPON LIFETIME PASS'
    'Test19VisualOverhaul.py'='PHASE19 VISUAL PASS 24/24'
    'Inspect19Rigs.py'='PHASE19 PROFILE PASS'
@@ -76,6 +78,10 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase $Phase gate failed. See $log"}
  }
+ if ($scriptPath.EndsWith('/Test20WeakNet.py')) {
+  python "$PSScriptRoot/WeakGate20.py" "$out/$Action.log"
+  if ($LASTEXITCODE) {throw "Weak network evidence does not match the running clients"}
+ }
  if ($scriptPath.EndsWith('/TestLiuErHitDecals.py')) {
   python "$PSScriptRoot/VerifyHitDecals.py" "$out/$Action.log"
   if ($LASTEXITCODE) {throw "Unexpected green grid in contact frames"}
@@ -99,7 +105,7 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -in @('12','13','14','15','16','17','18','19') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
+ if ($Phase -in @('12','13','14','15','16','17','18','19','20') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'

@@ -149,11 +149,19 @@ void UMobaAbilitySystemComponent::RefundCooldownFraction(FGameplayTag Tag, float
 		}
 }
 
-bool UMobaAbilitySystemComponent::CombatBusy() const
+UMobaGameplayAbility* UMobaAbilitySystemComponent::ActiveCombatInput() const
 {
 	using namespace MobaTags;
-	return HasMatchingGameplayTag(State_Combat_Casting) || ActiveInput(Ability_Attack_Basic) ||
-	       ActiveInput(Ability_Skill_Q) || ActiveInput(Ability_Skill_W) || ActiveInput(Ability_Skill_E);
+	for (const auto& Tag : {Ability_Attack_Basic.GetTag(), Ability_Skill_Q.GetTag(),
+	                        Ability_Skill_W.GetTag(), Ability_Skill_E.GetTag()})
+		if (auto* Active = ActiveInput(Tag))
+			return Active;
+	return nullptr;
+}
+
+bool UMobaAbilitySystemComponent::CombatBusy() const
+{
+	return HasMatchingGameplayTag(MobaTags::State_Combat_Casting) || ActiveCombatInput();
 }
 
 void UMobaAbilitySystemComponent::ReserveFollowUp()

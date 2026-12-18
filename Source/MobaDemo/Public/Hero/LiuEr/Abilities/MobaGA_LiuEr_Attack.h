@@ -16,5 +16,7 @@ class MOBADEMO_API UMobaGA_LiuEr_Attack : public UMobaGA_LiuErBase
 	virtual void ResolveHit_Implementation(AActor* Source) override;
 
   private:
+	static constexpr float LeapTime = .32f;
+	virtual float ChainContactDelay() const override { return bEnhanced ? LeapTime : 0.f; }
 	bool bEnhanced = false;
 };

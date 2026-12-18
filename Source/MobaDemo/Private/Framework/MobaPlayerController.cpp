@@ -22,6 +22,7 @@
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaInputConfig.h"
 #include "Framework/MobaPlayerState.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Hero/Common/MobaGA_Recall.h"
 #include "Hero/Common/MobaHeroSkill.h"
 #include "Hero/MobaHeroDefinition.h"
@@ -55,6 +56,22 @@ void AMobaPlayerController::PlayLocalEffect(const TSoftObjectPtr<USoundBase>& Cl
 {
 	if (IsLocalController())
 		UMobaBattleAudio::Emit(const_cast<AMobaPlayerController*>(this), Clip, GetFocalLocation(), .72f);
+}
+
+void AMobaPlayerController::PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel)
+{
+	// A non-seamless rematch closes the old connection before the old pawn leaves the world.
+	// There is no server to acknowledge predicted movement during this interval.
+	const auto* Match = GetWorld() ? GetWorld()->GetGameState<AMobaGameState>() : nullptr;
+	if (!bIsSeamlessTravel && IsLocalController() && GetNetMode() == NM_Client && Match &&
+	    Match->MatchResult.Phase == EMobaMatchPhase::Ended)
+	{
+		ClearCombo();
+		if (auto* Avatar = GetCharacter())
+			if (auto* Movement = Avatar->GetCharacterMovement())
+				Movement->SetComponentTickEnabled(false);
+	}
+	Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
 
 void AMobaPlayerController::SetPawn(APawn* InPawn)
@@ -570,6 +587,15 @@ void AMobaPlayerController::BeginHeldCharge()
 	}
 }
 
+void AMobaPlayerController::ReleaseCharge(FVector Point, FGameplayTag InputTag)
+{
+	if (const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn()))
+		if (const auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()))
+			if (auto* Active = Cast<UMobaTargetedMontageAbility>(ASC->ActiveInput(InputTag)))
+				Active->NoteChargeRelease();
+	Server_ChannelInput(GetPawn(), 2, Point, InputTag);
+}
+
 void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 {
 	if (InputTag == ActivePreviewInputTag)
@@ -584,7 +610,7 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 			FVector Point;
 			AActor* Actor = nullptr;
 			if (CursorPoint(*GetPawn(), Point, Actor))
-				Server_ChannelInput(GetPawn(), 2, Point, InputTag);
+				ReleaseCharge(Point, InputTag);
 			else
 				Server_ChannelInput(GetPawn(), 0, FVector::ZeroVector, FGameplayTag());
 			return;
@@ -607,7 +633,7 @@ void AMobaPlayerController::CommitPreview(FGameplayTag InputTag)
 				FVector Point;
 				AActor* Actor = nullptr;
 				if (CursorPoint(*Hero, Point, Actor))
-					Server_ChannelInput(GetPawn(), 2, Point, InputTag);
+					ReleaseCharge(Point, InputTag);
 			}
 		}
 	}
@@ -862,6 +888,19 @@ void AMobaPlayerController::QueueCombo(FGameplayTag Tag)
 	Buffered.Tag = Tag;
 	Buffered.Pawn = Hero;
 	Buffered.Expires = GetWorld()->GetTimeSeconds() + .22;
+	// Admit only a predicted contact inside the original 220 ms slot. GAS can confirm it later
+	// (EndAbility and the follow-up effect travel separately). Never extend a cooldown or idle input.
+	const auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
+	auto* Active = ASC ? Cast<UMobaTargetedMontageAbility>(ASC->ActiveCombatInput()) : nullptr;
+	if (Active && Active->LocalChainContact() > 0 && Active->LocalChainContact() <= Buffered.Expires)
+	{
+		Buffered.Predecessor = Active;
+		Buffered.Contact = Active->LocalChainContact();
+		const auto* State = GetPlayerState<APlayerState>();
+		const double RTT = State ? State->GetPingInMilliseconds() * .001 : 0.;
+		// Bound confirmation to two measured round trips including a possible retransmission.
+		Buffered.ConfirmBy = Buffered.Contact + FMath::Clamp(2. * RTT + .08, .1, .55);
+	}
 	GetWorldTimerManager().SetTimer(BufferTimer, this, &AMobaPlayerController::TryCombo, .01f, true);
 	TryCombo();
 }
@@ -870,13 +909,32 @@ void AMobaPlayerController::TryCombo()
 {
 	auto* Hero = Cast<AMobaHeroCharacter>(Buffered.Pawn.Get());
 	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	const double Now = GetWorld()->GetTimeSeconds();
 	if (!ASC || !IsLocalController() || GetPawn() != Hero || ASC->GetAvatarActor() != Hero || Hero->IsDead() ||
-	    GetWorld()->GetTimeSeconds() > Buffered.Expires || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
+	    Now > FMath::Max(Buffered.Expires, Buffered.ConfirmBy) || ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
 	{
 		ClearCombo();
 		return;
 	}
 	const auto Tag = Buffered.Tag;
+	if (Buffered.Contact > 0)
+	{
+		const auto* Previous = Buffered.Predecessor.Get();
+		// An out-of-date charging tag can still block movement while confirmation is in flight.
+		// Only actual cast interruption clears the admitted command early.
+		if (!Previous || Previous->LocalChainContact() != Buffered.Contact ||
+		    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun) ||
+		    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne))
+		{
+			ClearCombo();
+			return;
+		}
+		if (Previous->IsActive() || !Previous->FollowUpReady(*ASC, Tag))
+			return;
+		// One dispatch opportunity on acknowledgement. Normal targeting, costs, tags and server
+		// validation still apply. A failed attempt cannot wait past its original input window.
+		Buffered.ConfirmBy = 0;
+	}
 	float Left, Duration;
 	if (ASC->GetAbilityCooldown(Tag, Left, Duration) || !ASC->CanAffordAbilityByInputTag(Tag))
 		return;
@@ -902,7 +960,7 @@ void AMobaPlayerController::TryCombo()
 		ActivateAbilityInput(Tag);
 		const auto* Skill = Cast<UMobaHeroSkill>(ASC->ActiveInput(Tag));
 		if (Skill && Skill->ChargeDuration() > 0)
-			Server_ChannelInput(Hero, 2, Buffered.Point, Tag);
+			ReleaseCharge(Buffered.Point, Tag);
 	}
 	ClearCombo();
 }

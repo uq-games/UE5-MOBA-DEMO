@@ -72,6 +72,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void PlayerTick(float DeltaTime) override;
+	virtual void PreClientTravel(const FString& PendingURL, ETravelType TravelType, bool bIsSeamlessTravel) override;
 	virtual void UpdateCameraManager(float DeltaSeconds) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Movement")
@@ -128,6 +129,9 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 		TWeakObjectPtr<AActor> Target;
 		TWeakObjectPtr<APawn> Pawn;
 		double Expires = 0;
+		TWeakObjectPtr<class UMobaTargetedMontageAbility> Predecessor;
+		double Contact = 0;
+		double ConfirmBy = 0;
 	};
 	FComboRequest Buffered;
 	FTimerHandle BufferTimer;
@@ -137,6 +141,7 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	void QueueCombo(FGameplayTag Tag);
 	void TryCombo();
 	void ClearCombo();
+	void ReleaseCharge(FVector Point, FGameplayTag InputTag);
 	void CommitPreview(FGameplayTag InputTag);
 	void CancelPreview(FGameplayTag InputTag);
 	void UpdateSkillPreview();
