@@ -417,16 +417,17 @@ void UMobaHUDWidget::RefreshEconomy()
 		WalletText->SetText(FText::AsNumber(Data.Gold));
 	Label9("LevelBadge", FString::FromInt(Data.Level));
 	const auto* Next = PS->Inventory->Recommended();
-	const bool Ready = Next && Next->Cost <= Data.Gold;
+	const bool Ready = Next && PS->Inventory->CanPurchase(Next->ItemId);
 	bCanQuickBuy = Ready;
 	if (auto* Button = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
 	{
 		Button->SetVisibility(Next ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		Button->SetIsEnabled(Ready);
+		Button->SetToolTipText(Next ? Next->Description : FText::GetEmpty());
 		Button->SetBackgroundColor(FLinearColor::Transparent);
 	}
 	Picture("NextIcon", Next ? Next->Icon.Get() : nullptr);
-	Label9("NextItem", Next ? FString::FromInt(Next->Cost) : FString());
+	Label9("NextItem", Next ? FString::FromInt(PS->Inventory->EffectiveCost(Next->ItemId)) : FString());
 	for (const FName Id : {FName("QuickRim"), FName("QuickKey"), FName("QuickPlate"), FName("QuickTrim")})
 		if (auto* Art = GetWidgetFromName(Id))
 			Art->SetVisibility(Next ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -440,13 +441,13 @@ void UMobaHUDWidget::RefreshEconomy()
 		const auto* Item = Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr;
 		Picture(*FString::Printf(TEXT("Bag%d"), i), Item ? Item->Icon.Get() : nullptr);
 		if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Slot%d"), i))))
-			ItemSlot->Present(Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr, i, Data.Gold, bOpen);
+			ItemSlot->Present(Item, i, *PS->Inventory, bOpen);
 	}
 	if (bOpen)
 	{
 		for (int32 i = 0; i < Rules->Catalog.Num(); ++i)
 			if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Buy%d"), i))))
-				ItemSlot->Present(Rules->Catalog[i], INDEX_NONE, Data.Gold, true);
+				ItemSlot->Present(Rules->Catalog[i], INDEX_NONE, *PS->Inventory, true);
 	}
 	OnEconomyUpdated(Data.Gold, Data.Level, Data.Experience, Data.NextLevelExp);
 	OnInventoryUpdated(Items);

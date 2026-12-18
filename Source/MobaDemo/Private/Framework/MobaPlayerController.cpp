@@ -252,9 +252,7 @@ void AMobaPlayerController::Server_PurchaseItem_Implementation(FName ItemId)
 	auto* PS = GetPlayerState<AMobaPlayerState>();
 	if (HasAuthority() && PS && PS->GetOwner() == this && PS->Inventory)
 	{
-		const int32 Before = PS->Inventory->EquippedItems.Num();
-		PS->Inventory->Purchase(ItemId);
-		if (!ShopSound.IsNull() && PS->Inventory->EquippedItems.Num() > Before)
+		if (PS->Inventory->Purchase(ItemId) && !ShopSound.IsNull())
 			Client_PlayFeedback(ShopSound.ToSoftObjectPath(), FVector::ZeroVector);
 	}
 }

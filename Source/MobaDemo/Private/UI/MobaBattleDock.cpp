@@ -24,7 +24,7 @@ void UMobaHUDWidget::BuyRecommended()
 	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
 	auto* Bag = OwnState.IsValid() ? OwnState->Inventory.Get() : nullptr;
 	auto* Next = Bag ? Bag->Recommended() : nullptr;
-	if (PC && PC->IsLocalController() && Next && Bag->Wallet.Gold >= Next->Cost)
+	if (PC && PC->IsLocalController() && Next && Bag->CanPurchase(Next->ItemId))
 		PC->Server_PurchaseItem(Next->ItemId);
 }
 

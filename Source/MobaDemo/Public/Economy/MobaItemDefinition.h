@@ -17,6 +17,7 @@ class MOBADEMO_API UMobaItemDefinition : public UPrimaryDataAsset
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText Description;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText StatSummary;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) int32 Cost = 300;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TArray<FName> RecipeComponents;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) float SellRefundRatio = .7f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UTexture2D> Icon;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<UGameplayEffect> ItemEffectClass;

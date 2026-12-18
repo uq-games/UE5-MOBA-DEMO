@@ -28,7 +28,9 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	FChanged OnEconomyChanged;
 	FChanged OnInventoryChanged;
 	void Award(int32 Gold, int32 Experience);
-	void Purchase(FName Id);
+	UFUNCTION(BlueprintPure) int32 EffectiveCost(FName Id) const;
+	UFUNCTION(BlueprintPure) bool CanPurchase(FName Id) const;
+	bool Purchase(FName Id);
 	const class UMobaItemDefinition* Recommended() const;
 	void Sell(int32 Index);
 	const UMobaEconomyConfig* Config() const;
@@ -37,6 +39,14 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	UFUNCTION() void OnRep_Wallet();
 	UFUNCTION() void OnRep_Inventory();
 	bool CanTrade() const;
+	struct FQuote
+	{
+		const UMobaItemDefinition* Item = nullptr;
+		TArray<int32, TInlineAllocator<6>> Slots;
+		int32 Cost = 0;
+		bool bFits = false;
+	};
+	FQuote Quote(FName Id) const;
 	bool bTrading = false;
 	TArray<FActiveGameplayEffectHandle> Handles;
 };

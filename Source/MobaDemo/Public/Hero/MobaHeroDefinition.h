@@ -43,6 +43,7 @@ class MOBADEMO_API UMobaHeroDefinition : public UPrimaryDataAsset
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UMobaHeroLevelConfig> LevelGrowthConfig;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText DisplayName;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText RoleTitle;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Economy") FName RecommendedBoots;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<class AMobaHeroCharacter> HeroPawnClass;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<class UGameplayEffect> DefaultAttributesEffect;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TArray<TSubclassOf<class UGameplayAbility>> StartupAbilities;

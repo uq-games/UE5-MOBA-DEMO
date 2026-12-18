@@ -3,13 +3,14 @@
 #include "MobaShopSlot.generated.h"
 
 class UMobaItemDefinition;
+class UMobaInventoryComponent;
 
 UCLASS()
 class MOBADEMO_API UMobaShopSlot : public UUserWidget
 {
 	GENERATED_BODY()
   public:
-	void Present(const UMobaItemDefinition *Item, int32 ItemSlot, int32 Gold, bool bShopOpen);
+	void Present(const UMobaItemDefinition* Item, int32 ItemSlot, const UMobaInventoryComponent& Bag, bool bShopOpen);
 
   protected:
 	virtual void NativeConstruct() override;

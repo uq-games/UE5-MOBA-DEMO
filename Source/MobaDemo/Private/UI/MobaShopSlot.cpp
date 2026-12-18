@@ -3,6 +3,7 @@
 #include "Components/TextBlock.h"
 #include "Framework/MobaPlayerController.h"
 #include "Economy/MobaItemDefinition.h"
+#include "Economy/MobaInventoryComponent.h"
 
 void UMobaShopSlot::NativeConstruct()
 {
@@ -16,20 +17,24 @@ void UMobaShopSlot::NativeDestruct()
 		TradeButton->OnClicked.RemoveDynamic(this, &UMobaShopSlot::Trade);
 	Super::NativeDestruct();
 }
-void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, int32 Gold, bool bShopOpen)
+void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, const UMobaInventoryComponent& Bag, bool bShopOpen)
 {
 	SellIndex = ItemSlot;
 	ItemId = Item ? Item->ItemId : NAME_None;
 	if (!ItemLabel || !TradeButton)
 		return;
 	const bool bBuy = SellIndex == INDEX_NONE;
-	TradeButton->SetIsEnabled(Item && (bBuy ? Gold >= Item->Cost : true));
+	TradeButton->SetIsEnabled(Item && (!bBuy || Bag.CanPurchase(ItemId)));
 	FString Text = TEXT("—");
 	if (Item)
 	{
 		Text = Item->DisplayName.ToString();
 		if (bBuy)
-			Text += FString::Printf(TEXT("    %d G\n%s"), Item->Cost, *Item->StatSummary.ToString());
+		{
+			const int32 Due = Bag.EffectiveCost(ItemId);
+			Text += FString::Printf(TEXT("   %s%d G\n%s"), Due < Item->Cost ? TEXT("补 ") : TEXT(""), Due,
+			                        *Item->StatSummary.ToString());
+		}
 		else if (bShopOpen)
 			Text += FString::Printf(TEXT("\n+%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio));
 		TradeButton->SetToolTipText(Item->Description);

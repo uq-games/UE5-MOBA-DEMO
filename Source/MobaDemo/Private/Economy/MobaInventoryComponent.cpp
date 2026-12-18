@@ -5,6 +5,7 @@
 #include "Framework/MobaGameState.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "EngineUtils.h"
+#include "GameplayEffectAggregator.h"
 #include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
@@ -97,30 +98,89 @@ bool UMobaInventoryComponent::CanTrade() const
 	return false;
 }
 
-void UMobaInventoryComponent::Purchase(FName Id)
+UMobaInventoryComponent::FQuote UMobaInventoryComponent::Quote(FName Id) const
 {
-	if (!CanTrade() || EquippedItems.Num() >= 6)
-		return;
-	const auto* Item = Config()->Find(Id);
-	if (!Item || Item->Cost <= 0 || Wallet.Gold < Item->Cost)
-		return;
-	const auto* GE = Item->ItemEffectClass.GetDefaultObject();
+	const auto* Rules = Config();
+	const auto* Item = Rules ? Rules->Find(Id) : nullptr;
+	if (!Item || Item->Cost <= 0)
+		return {};
+
+	FQuote Offer;
+	Offer.Item = Item;
+	Offer.Cost = Item->Cost;
+	// Each recipe entry claims at most one distinct inventory instance.
+	for (FName Part : Item->RecipeComponents)
+	{
+		const auto* Required = Rules->Find(Part);
+		if (!Required || Required == Item || Required->Cost <= 0)
+			return {};
+		for (int32 Index = 0; Index < EquippedItems.Num(); ++Index)
+		{
+			if (EquippedItems[Index] == Part && !Offer.Slots.Contains(Index))
+			{
+				Offer.Slots.Add(Index);
+				Offer.Cost = FMath::Max(0, Offer.Cost - Required->Cost);
+				break;
+			}
+		}
+	}
+	Offer.Slots.Sort();
+	Offer.bFits = EquippedItems.Num() - Offer.Slots.Num() < 6;
+	return Offer;
+}
+
+int32 UMobaInventoryComponent::EffectiveCost(FName Id) const
+{
+	return Quote(Id).Cost;
+}
+
+bool UMobaInventoryComponent::CanPurchase(FName Id) const
+{
+	const auto Offer = Quote(Id);
+	return Offer.bFits && Wallet.Gold >= Offer.Cost;
+}
+
+bool UMobaInventoryComponent::Purchase(FName Id)
+{
+	if (!CanTrade() || Handles.Num() != EquippedItems.Num())
+		return false;
+	const FQuote Offer = Quote(Id);
+	if (!Offer.bFits || Wallet.Gold < Offer.Cost)
+		return false;
+	const auto* GE = Offer.Item->ItemEffectClass.GetDefaultObject();
 	if (!GE || GE->DurationPolicy != EGameplayEffectDurationType::Infinite ||
 	    GE->GetStackingType() != EGameplayEffectStackingType::None)
-		return;
+		return false;
 	TGuardValue<bool> Lock(bTrading, true);
 	auto* ASC = CastChecked<AMobaPlayerState>(GetOwner())->GetAbilitySystemComponent();
-	const auto Spec = ASC->MakeOutgoingSpec(Item->ItemEffectClass, 1, ASC->MakeEffectContext());
+	for (const int32 Index : Offer.Slots)
+		if (!ASC->GetActiveGameplayEffect(Handles[Index]))
+			return false;
+	const auto Spec = ASC->MakeOutgoingSpec(Offer.Item->ItemEffectClass, 1, ASC->MakeEffectContext());
 	if (!Spec.IsValid())
-		return;
-	const auto Handle = ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data);
-	if (!Handle.IsValid())
-		return;
-	Handles.Add(Handle);
-	EquippedItems.Add(Id);
-	Wallet.Gold -= Item->Cost;
+		return false;
+	{
+		// Keep the original items intact on GE rejection. Batch attribute notifications
+		// so observers only see the final modifiers, never both sets at once.
+		FScopedAggregatorOnDirtyBatch Batch;
+		const auto Handle = ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data);
+		if (!Handle.IsValid())
+			return false;
+		const int32 InsertAt = Offer.Slots.IsEmpty() ? EquippedItems.Num() : Offer.Slots[0];
+		for (int32 I = Offer.Slots.Num() - 1; I >= 0; --I)
+		{
+			const int32 Index = Offer.Slots[I];
+			ASC->RemoveActiveGameplayEffect(Handles[Index]);
+			Handles.RemoveAt(Index);
+			EquippedItems.RemoveAt(Index);
+		}
+		Handles.Insert(Handle, InsertAt);
+		EquippedItems.Insert(Id, InsertAt);
+		Wallet.Gold -= Offer.Cost;
+	}
 	OnRep_Inventory();
 	OnRep_Wallet();
+	return true;
 }
 
 void UMobaInventoryComponent::Sell(int32 Index)
@@ -152,14 +212,23 @@ const UMobaItemDefinition* UMobaInventoryComponent::Recommended() const
 {
 	const auto* PS = Cast<AMobaPlayerState>(GetOwner());
 	const auto* Rules = Config();
-	if (!PS || !Rules || EquippedItems.Num() >= 6)
+	const auto* Hero = PS && Rules ? GetWorld()->GetGameState<AMobaGameState>()->Hero(PS->SelectedHeroId) : nullptr;
+	const auto* Boots = Hero ? Rules->Find(Hero->RecommendedBoots) : nullptr;
+	if (!Boots || Boots->RecipeComponents.Num() != 2)
 		return nullptr;
-	static const TArray<FName> Fighter = {"Item_IronSword",  "Item_SwiftBoots",   "Item_ShadowBlade",
-	                                      "Item_TitanPlate", "Item_VitalCrystal", "Item_ShadowBlade"};
-	static const TArray<FName> Mage = {"Item_SpellBook",   "Item_SwiftBoots", "Item_ManaPendant",
-	                                   "Item_ArcaneStaff", "Item_TitanPlate", "Item_ArcaneStaff"};
-	TArray<FName> Missing = PS->SelectedHeroId == "LiuEr" ? Fighter : Mage;
-	for (const auto& Equipped : EquippedItems)
-		Missing.RemoveSingle(Equipped);
-	return Missing.IsEmpty() ? nullptr : Rules->Find(Missing[0]);
+	const FName Core = Boots->RecipeComponents[1];
+	if (!EquippedItems.Contains(Boots->ItemId))
+	{
+		if (EquippedItems.Num() < 6)
+			for (FName Part : {Core, Boots->RecipeComponents[0]})
+				if (!EquippedItems.Contains(Part))
+					return Rules->Find(Part);
+		if (Quote(Boots->ItemId).bFits)
+			return Boots;
+	}
+	if (EquippedItems.Num() >= 6)
+		return nullptr;
+	if (EquippedItems.Contains(Core) && !EquippedItems.Contains("Item_ClothArmor"))
+		return Rules->Find("Item_ClothArmor");
+	return Rules->Find(Core);
 }
