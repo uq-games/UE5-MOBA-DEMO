@@ -13,6 +13,7 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Components/ProgressBar.h"
+#include "UI/MobaHealPreview.h"
 #include "Engine/World.h"
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
@@ -48,8 +49,11 @@ void UMobaHUDWidget::NativeConstruct()
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectThird);
 	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::LockHero);
-	if (const APlayerController* Controller = GetOwningPlayer())
+	if (APlayerController* Controller = GetOwningPlayer())
 	{
+		// OnRep_Pawn can call SetPawn with the already replicated value. Only this delegate compares OldPawn.
+		Controller->OnPossessedPawnChanged.AddUniqueDynamic(this, &UMobaHUDWidget::BindHealSource);
+		BindHealSource(nullptr, Controller->GetPawn());
 		BindToPlayerState(Controller->GetPlayerState<AMobaPlayerState>());
 	}
 	if (UWorld* World = GetWorld())
@@ -60,8 +64,24 @@ void UMobaHUDWidget::NativeConstruct()
 	}
 }
 
+void UMobaHUDWidget::BindHealSource(APawn*, APawn* Pawn)
+{
+	if (HealSource.IsValid())
+		HealSource->OnPendingHealChanged.RemoveAll(this);
+	HealSource = Cast<AMobaHeroCharacter>(Pawn);
+	if (HealSource.IsValid())
+		HealSource->OnPendingHealChanged.AddUObject(this, &UMobaHUDWidget::RefreshAttributes);
+	if (OwnState.IsValid())
+		RefreshAttributes();
+}
+
 void UMobaHUDWidget::NativeDestruct()
 {
+	if (auto* Controller = GetOwningPlayer())
+		Controller->OnPossessedPawnChanged.RemoveDynamic(this, &UMobaHUDWidget::BindHealSource);
+	if (HealSource.IsValid())
+		HealSource->OnPendingHealChanged.RemoveAll(this);
+	HealSource.Reset();
 	if (UWorld* World = GetWorld())
 	{
 		World->GameStateSetEvent.RemoveAll(this);
@@ -235,6 +255,8 @@ void UMobaHUDWidget::RefreshAttributes()
 	const float MaxHealth = Attributes ? Attributes->GetMaxHealth() : 0.0f;
 	const float Mana = Attributes ? Attributes->GetMana() : 0.0f;
 	const float MaxMana = Attributes ? Attributes->GetMaxMana() : 0.0f;
+	Lag.SetMaximum(MaxHealth);
+	MobaHealPreview::Update(PendingHealBar, HealSource.Get(), Health, MaxHealth);
 	if (HealthBar)
 	{
 		HealthBar->SetPercent(MaxHealth > 0.0f ? FMath::Clamp(Health / MaxHealth, 0.0f, 1.0f) : 0.0f);

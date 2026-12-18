@@ -37,7 +37,8 @@ void UMobaCuePalette::PrepareHitDecals() const
 	// PIE can defer compilation until the first draw, which projects the default
 	// grid instead of the impact/slow ring. Resolve the two palette parents once
 	// before play, never in the hit path. Cooked builds ship their shader maps.
-	const FGameplayTag Hits[] = {MobaTags::GameplayCue_LiuEr_Strike, MobaTags::GameplayCue_LiuEr_Sunk};
+	const FGameplayTag Hits[] = {MobaTags::GameplayCue_LiuEr_Strike, MobaTags::GameplayCue_LiuEr_Sunk,
+	                             MobaTags::GameplayCue_Utility_Recovery};
 	for (const FGameplayTag& Tag : Hits)
 	{
 		const FMobaCueStyle* Style = Styles.Find(Tag);

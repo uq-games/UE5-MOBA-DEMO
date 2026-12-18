@@ -20,6 +20,10 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 
   public:
 	AMobaHeroCharacter();
+	DECLARE_MULTICAST_DELEGATE(FOnPendingHealChanged);
+	FOnPendingHealChanged OnPendingHealChanged;
+	float GetPendingHealAmount() const { return PendingHealAmount; }
+	void SetPendingHealAmount(float Amount);
 	void PlayLocalHitStop(float Duration, float SlowRate = .08f);
 	void RestoreAnimationRate();
 	virtual bool UseSkinnedCapeForActions() const { return false; }
@@ -63,6 +67,9 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	TArray<TSubclassOf<UGameplayAbility>> StartupAbilities;
 
   private:
+	UPROPERTY(ReplicatedUsing = OnRep_PendingHeal, BlueprintReadOnly, meta=(AllowPrivateAccess="true"))
+	float PendingHealAmount = 0.f;
+	UFUNCTION() void OnRep_PendingHeal();
 	UPROPERTY(ReplicatedUsing = OnRep_Stage) TObjectPtr<UAnimMontage> StageClip;
 	UFUNCTION() void OnRep_Stage(UAnimMontage* Previous);
 	FVector MotionStart, MotionTarget;

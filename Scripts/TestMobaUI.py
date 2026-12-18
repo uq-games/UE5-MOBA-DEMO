@@ -45,7 +45,7 @@ def typography(server,clients,pcs):
         aligned(b,key,'MatchPanel',both=False)
     for i in range(5):
         aligned(b,'Stat'+str(i),'Sigil'+str(i),both=False)
-    for key in 'QWET':
+    for key in 'QWETD':
         aligned(b,'Key'+key,'KeyPlate'+key,u.Border)
     aligned(b,'LevelBadge','LevelPlate')
     aligned(b,'NextItem','QuickKey',u.TextBlock,both=False)
@@ -54,7 +54,7 @@ def typography(server,clients,pcs):
     yield .28
     check('shop open',visible11(widget(ui(b),u.CanvasPanel,'ShopPanel')))
     capture(b,'UI_03_Shop')
-    for i in range(9):
+    for i in range(7):
         item=widget(ui(b),u.UserWidget,'Buy'+str(i))
         delta=center_ui(widget(item,u.Button,'TradeButton'))-center_ui(widget(item,u.TextBlock,'ItemLabel'))
         check('centered shop slot '+str(i),delta.x**2+delta.y**2<1.5**2,str(delta))

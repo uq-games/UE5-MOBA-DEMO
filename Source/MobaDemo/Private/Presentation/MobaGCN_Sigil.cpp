@@ -370,6 +370,8 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	{
 		if (ActiveStyle == GameplayCue_LiuEr_PoleVault)
 			LoopVoice = UMobaBattleAudio::Play(Target, "PoleWind", .16f, true);
+		else if (ActiveStyle == GameplayCue_Utility_Recovery)
+			LoopVoice = UMobaBattleAudio::Play(Target, "Stardust", .085f, true);
 		else if (ActiveStyle == GameplayCue_Hainuo_Domain)
 			LoopVoice = UMobaBattleAudio::Play(Target, "Stardust", .13f, true);
 		else if (ActiveStyle == GameplayCue_Milady_Drone)

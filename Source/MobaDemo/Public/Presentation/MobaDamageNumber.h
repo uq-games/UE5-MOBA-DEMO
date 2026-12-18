@@ -37,4 +37,7 @@ class MOBADEMO_API AMobaDamageNumber : public AActor
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Damage Number")
 	float RiseDistance = 0.0f;
+
+  private:
+	FVector2D LaneOffset = FVector2D::ZeroVector;
 };

@@ -64,6 +64,11 @@ void AMobaHeroCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	GetWorldTimerManager().ClearTimer(StageExpiry);
 	FinishMeshEase();
 	StopKinetic();
+	if (HasAuthority() && AbilitySystemComponent.IsValid() && AbilitySystemComponent->GetAvatarActor() == this)
+	{
+		FGameplayTagContainer Recovery(MobaTags::Ability_Utility_Recovery);
+		AbilitySystemComponent->CancelAbilities(&Recovery);
+	}
 	DetachAbilitySystem();
 	Super::EndPlay(EndPlayReason);
 }
@@ -161,9 +166,27 @@ void AMobaHeroCharacter::RefreshMovementSpeed()
 void AMobaHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMobaHeroCharacter, PendingHealAmount);
 	DOREPLIFETIME(AMobaHeroCharacter, StageClip);
 	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, RecoveryClip, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, ComboIndex, COND_OwnerOnly);
+}
+
+void AMobaHeroCharacter::SetPendingHealAmount(float Amount)
+{
+	if (!HasAuthority() || !FMath::IsFinite(Amount) || FMath::IsNearlyEqual(PendingHealAmount, Amount))
+		return;
+	PendingHealAmount = FMath::Max(0.f, Amount);
+	OnRep_PendingHeal();
+	ForceNetUpdate();
+	// Health itself travels on the owning PlayerState. Schedule both channels together.
+	if (APlayerState* PS = GetPlayerState())
+		PS->ForceNetUpdate();
+}
+
+void AMobaHeroCharacter::OnRep_PendingHeal()
+{
+	OnPendingHealChanged.Broadcast();
 }
 
 // Multi-stage actions can outlive the predicting client's first montage task.

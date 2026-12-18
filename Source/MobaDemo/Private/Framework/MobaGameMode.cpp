@@ -359,8 +359,20 @@ void AMobaGameMode::NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Da
 	if (!HasAuthority())
 		return;
 	if (IsValid(Attacker) && IMobaTeamAgentInterface::AreHostile(Attacker, &Victim))
+	{
 		if (auto* V = Attacker->FindComponentByClass<UMobaVisionComponent>())
 			V->Reveal();
+		if (Damage > 0.f && Victim.IsA<AMobaHeroCharacter>())
+		{
+			auto* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Victim);
+			if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_Recovery) &&
+			    (Attacker->IsA<AMobaDefensiveStructure>() || ResolveRewardOwner(Attacker)))
+			{
+				FGameplayTagContainer Recovery(MobaTags::Ability_Utility_Recovery);
+				ASC->CancelAbilities(&Recovery);
+			}
+		}
+	}
 	OnUnitDamaged.Broadcast(Victim, Attacker, Damage);
 }
 

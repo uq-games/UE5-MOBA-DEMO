@@ -30,6 +30,8 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> DamageLagBar;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> PendingHealBar;
+	TWeakObjectPtr<class AMobaHeroCharacter> HealSource;
 	FMobaDamageLag Lag;
 	bool bLastMelee = false;
 	float BadgePulse = 0;

@@ -20,6 +20,7 @@
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Components/ProgressBar.h"
+#include "UI/MobaHealPreview.h"
 #include "GameplayEffectTypes.h"
 
 void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet)
@@ -44,6 +45,9 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
+	HealSource = Cast<AMobaHeroCharacter>(InASC->GetAvatarActor());
+	if (HealSource.IsValid())
+		HealSource->OnPendingHealChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshHealth);
 	Neutral = Cast<AMobaNeutralCreepCharacter>(InASC->GetAvatarActor());
 	if (Neutral.IsValid())
 		Neutral->OnPatienceChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshPatience);
@@ -98,6 +102,10 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	if (Neutral.IsValid())
 		Neutral->OnPatienceChanged.RemoveAll(this);
 	Neutral.Reset();
+	if (HealSource.IsValid())
+		HealSource->OnPendingHealChanged.RemoveAll(this);
+	HealSource.Reset();
+	MobaHealPreview::Update(PendingHealBar, nullptr, 0.f, 0.f);
 	RefreshPatience();
 	if (GetWorld())
 	{
@@ -188,6 +196,8 @@ void UMobaHealthBarWidget::RefreshHealth()
 	const float MaxHealth = Attributes->GetMaxHealth();
 	const float Ratio = MaxHealth > 0.0f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.0f, 1.0f) : 0.0f;
 
+	Lag.SetMaximum(MaxHealth);
+	MobaHealPreview::Update(PendingHealBar, HealSource.Get(), CurrentHealth, MaxHealth);
 	if (IsValid(HealthProgressBar))
 	{
 		HealthProgressBar->SetPercent(Ratio);

@@ -424,6 +424,13 @@ void AMobaPlayerController::ActivateAbilityInput(FGameplayTag InputTag)
 			ClickMove->StartAttackMove();
 			return;
 		}
+		// A non-channelled utility must not take ownership of movement or a queued attack.
+		if (InputTag == MobaTags::Ability_Utility_Recovery)
+		{
+			CheckSkillFeedback(InputTag);
+			ASC->TryActivateAbilityByInputTag(InputTag);
+			return;
+		}
 		if (!bPlayingRequest && InputTag != MobaTags::Ability_Utility_Recall && ASC->CombatBusy())
 		{
 			QueueCombo(InputTag);

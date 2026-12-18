@@ -43,13 +43,25 @@ void UMobaHUDWidget::Picture(FName Id, UTexture2D* Texture)
 	}
 }
 
+namespace
+{
+FString HotkeyForSlot(const FGameplayTag& Input)
+{
+	if (Input == MobaTags::Ability_Utility_Recall)
+		return TEXT("T");
+	if (Input == MobaTags::Ability_Utility_Recovery)
+		return TEXT("D");
+	return Input.ToString().Right(1);
+}
+}
+
 void UMobaHUDWidget::DrawSkill(const FMobaSkillSlotViewState& View, const UMobaHeroDefinition& Def)
 {
 	auto* ASC = OwnASC.Get();
 	auto* Info = Def.AbilityDisplayMap.Find(View.InputTag);
 	if (!Info || !ASC)
 		return;
-	FString Key = View.InputTag == MobaTags::Ability_Utility_Recall ? TEXT("T") : View.InputTag.ToString().Right(1);
+	FString Key = HotkeyForSlot(View.InputTag);
 	auto Id = [&](const TCHAR* Field) { return FName(*(FString(Field) + Key)); };
 	Picture(Id(TEXT("Icon")), Info->Icon);
 	bool Split = View.InputTag == MobaTags::Ability_Skill_Q &&
@@ -102,7 +114,7 @@ void UMobaHUDWidget::RefreshDock()
 		TooltipHero = Def->HeroId;
 		for (const auto& Pair : Def->AbilityDisplayMap)
 		{
-			const FString Key = Pair.Key == MobaTags::Ability_Utility_Recall ? TEXT("T") : Pair.Key.ToString().Right(1);
+			const FString Key = HotkeyForSlot(Pair.Key);
 			if (auto* Frame = GetWidgetFromName(*(TEXT("SkillFrame") + Key)))
 			{
 				Frame->SetVisibility(ESlateVisibility::Visible);
