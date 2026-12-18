@@ -4,12 +4,8 @@ import json, shutil, struct, time, traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/('Saved/Phase13_Regression12' if 'Phase13_Verification' in u.SystemLibrary.get_command_line() else 'Saved/Phase12_Verification')
-if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression12'
-if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression12'
-if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression12'
-if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression12'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,12)
 names="""P12_01_HeroSelect_ArtUI
 P12_02_MinimapArt_LeftQuickBuy_MaxZoom
 P12_03_IndicatorUnderTower_Hainuo

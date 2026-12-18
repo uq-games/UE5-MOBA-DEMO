@@ -4,11 +4,8 @@ import shutil,struct,time,traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase14_Verification'
-if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression14'
-if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression14'
-if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression14'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,14)
 names="""P14_01_LiuEr_W_LandingRing_And_CobaltIndicators
 P14_02_LiuEr_2A1A3A_ComboFlow
 P14_03_Nexus_CounterAttack

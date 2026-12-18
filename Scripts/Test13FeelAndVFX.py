@@ -4,12 +4,8 @@ import shutil,struct,time,traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase13_Verification'
-if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression13'
-if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression13'
-if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression13'
-if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression13'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,13)
 names="""P13_01_AutoAttack_And_AttackMove
 P13_02_Hainuo_HorizontalSpear_3DDomain
 P13_03_LiuEr_PoleStandW_OffsetRect

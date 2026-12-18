@@ -125,8 +125,8 @@ def typography(server,clients,pcs):
 
 if globals().get('case')!='typography':
     folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-    out=folder.parent/'Saved/PhaseUI_Verification'
-    out.mkdir(exist_ok=True)
+    exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+    out=evidence_dir(folder,'UI')
     cases={'typography':('Hainuo','LiuEr')}
     extra_scenes=['Test12Scenes','TestMobaUI']
     def verify_frames(requested):

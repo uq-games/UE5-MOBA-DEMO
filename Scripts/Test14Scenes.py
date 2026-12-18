@@ -192,6 +192,20 @@ def traffic14(server,clients,pcs):
         qa(a,'MaxHealth',4200)
         qa(a,'Health',4200)
     yield .28
+    # Also verify drawn numbers against the score border in the crowded tower frame.
+    measure=u.MobaAnimTools.measure_widget
+    panel=measure(widget(ui(b),u.Image,'MatchPanel'))
+    numbers=[]
+    for number in units(b,cls('DamageNumber')):
+        component=number.get_component_by_class(u.WidgetComponent)
+        paint=component.get_user_widget_object()
+        if not component.is_visible() or not paint:continue
+        text=widget(paint,u.TextBlock,'DamageText')
+        point=measure(text)
+        if point.z>0 and point.w>0:
+            numbers.append((str(text.get_text()),round(point.x-panel.x),round(point.y-panel.y)))
+    u.log('P14 SCORE CLEARANCE '+str((str(panel),numbers)))
+    assert panel.z>500 and numbers and all(abs(dx)>panel.z*.5+42 or dy>panel.w*.5+20 for _,dx,dy in numbers),numbers
     capture(b,4)
     yield from track14(server,lane+bots,3.45,'tower')
     dmg(x,tower,99999)

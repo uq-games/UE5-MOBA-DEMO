@@ -43,6 +43,10 @@ def lane17(server,clients,pcs):
     cohort=[a for a in blue+bots if valid17(a)]
     start=now(server)
     samples={a.get_name():[(start,pos(a).x)] for a in cohort}
+    def attack_counts():
+        return {a.get_name():a.get_controller().get_attack_count() for a in cohort if valid17(a)}
+    counts=attack_counts()
+    approaching=[]
     target=tower
     hp0=hp(target)
     next_move=start
@@ -66,7 +70,26 @@ def lane17(server,clients,pcs):
                 press(b,'Move')
             next_move=t+.6
         if hp(target)<hp0:
-            check('real wave damage '+target.get_name(),any(valid17(a) and dist(a,target)<730 and a.get_controller().get_attack_count() for a in cohort),(hp0,hp(target)))
+            # A timed-out mech can explode in the same server frame in which its pawn disappears.
+            # Never pass on that damage alone. Require another HP loss and a living cohort member
+            # in range with a new attack and the correct blackboard target.
+            attackers=[]
+            for a in cohort:
+                if not valid17(a) or dist(a,target)>=730:continue
+                ai=a.get_controller()
+                board=ai.get_component_by_class(u.BlackboardComponent)
+                if board.get_value_as_object('CombatTarget')==target and ai.get_attack_count()>counts[a.get_name()]:
+                    attackers.append((a.get_name(),ai.get_attack_count(),round(dist(a,target))))
+            expired=[(name,d) for a,name,d in approaching if not valid17(a)]
+            if target==core and not attackers and expired:
+                u.log('P17 EXPIRED MECH before living strike '+str((expired,hp0,hp(target))))
+                hp0=hp(target)
+                counts=attack_counts()
+                approaching=[]
+                yield .10
+                continue
+            u.log('P17 LIVING STRIKE '+target.get_name()+' '+str(attackers))
+            check('real wave damage '+target.get_name(),bool(attackers),(hp0,hp(target)))
             if target==core:
                 capture(b,2)
                 break
@@ -75,7 +98,9 @@ def lane17(server,clients,pcs):
             dmg(x,tower,99999)
             cleared=now(server)
             target=core
+            counts=attack_counts()
             hp0=hp(core)
+        approaching=[(a,a.get_name(),round(dist(a,core))) for a in bots if valid17(a) and dist(a,core)<730]
         yield .10
     for name,h in samples.items():
         u.log(f'P17 LANE {name} '+str([round(p) for _,p in h]))

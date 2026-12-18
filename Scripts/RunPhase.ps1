@@ -31,6 +31,9 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/TestEditorStartup.py')) {
   $argsUE += '-language=zh-CN -locale=zh-CN -LogCmds="LogAutomationTest Log"'
  }
+ if ($scriptPath -match '/Test18.*\.py$') {
+  $argsUE = @($argsUE.Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')) + '-LogCmds="LogTemp Verbose"'
+ }
  $editor=Start-Process "$engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList $argsUE -WindowStyle Hidden -PassThru
  # Wait for this editor alone. Trace services may be shared across projects.
  $editor.WaitForExit()
@@ -40,9 +43,11 @@ if ($Action -eq 'Build'){
   if (!(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet) -or
       (Select-String -LiteralPath $log -Pattern ': Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet)) {throw "UI check failed. See $log"}
  }
- if ($Phase -in @('14','15','16','16Staff','17','Hit')) {
+ if ($Phase -in @('14','15','16','16Staff','17','Hit','18')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Assemble18WrapUp.py'=$(if ($Action -eq 'Readback18') {'PHASE18 READBACK PASS'} else {'PHASE18 ASSEMBLY PASS'})
+   'Test18CraftRecoveryBotBT.py'='PHASE18 PIE PASS 6/6'
    'Assemble17AIAndUI.py'=$(if ($Action -eq 'Readback17') {'PHASE17 READBACK PASS'} else {'PHASE17 ASSEMBLY PASS'})
    'TestLiuErHitDecals.py'='HIT DECALS PASS'
    'Test17AIBTPatienceCollision.py'='PHASE17 PIE PASS 3/3'
@@ -88,7 +93,7 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase 13 gate failed. See $log"}
  }
- if ($Phase -in @('12','13','14','15','16','17') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
+ if ($Phase -in @('12','13','14','15','16','17','18') -and ($Phase -eq '12' -or $scriptPath.EndsWith('/Test12Polish.py'))) {
   $markers=@{
    'Assemble12Anim.py'='PHASE12 ANIM PASS 3/3'
    'Assemble12Camera.py'='PHASE12 CAMERA PASS'

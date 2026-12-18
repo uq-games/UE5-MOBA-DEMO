@@ -4,7 +4,8 @@ import shutil,struct,time,traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase17_Verification'
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,17)
 names="""P17_01_MidWaveCleared_PushToTower
 P17_02_TowerDown_PushToNexus
 P17_03_Neutral_PatienceDraining

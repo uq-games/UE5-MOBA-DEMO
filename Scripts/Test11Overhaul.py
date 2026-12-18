@@ -3,13 +3,8 @@ import unreal as u
 from pathlib import Path
 import time,traceback,shutil,struct
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/('Saved/Phase12_Regression11' if 'Phase12_Verification' in u.SystemLibrary.get_command_line() else 'Saved/Phase11_Verification')
-if 'Phase13_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase13_Regression11'
-if 'Phase14_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase14_Regression11'
-if 'Phase15_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase15_Regression11'
-if 'Phase16_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase16_Regression11'
-if 'Phase17_Verification' in u.SystemLibrary.get_command_line():out=folder.parent/'Saved/Phase17_Regression11'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,11)
 names="""P11_01_ArchitectureAndMap
 P11_02_ClickNearStructures
 P11_03_RiverCrabPatrolAndMinimap

@@ -10,6 +10,9 @@ class UMobaTreeTools : public UBlueprintFunctionLibrary
 {
 	GENERATED_BODY()
 public:
+	// Freeze passive income only in this server's PIE world, never on the shared DataAsset.
+	UFUNCTION(BlueprintCallable, Category="Moba|Test")
+	static bool SetupShopProbe(APawn* Buyer, int32 Grant);
 	UFUNCTION(BlueprintCallable, Category="Moba|AI")
 	static bool RunningTree(APawn* Unit, FName Expected);
 	UFUNCTION(BlueprintCallable, Category="Moba|AI")

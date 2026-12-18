@@ -7,6 +7,7 @@ def capture(pc,index):
     assert u.MobaAnimTools.capture_game(pc,name),name
     u.log('PHASE'+name[1:3]+' SHOT '+name)
 
+out.mkdir(parents=True,exist_ok=True)
 queue=list(cases)
 result=dict(running=False,failures=[],start=time.monotonic())
 def complete(failed):
@@ -45,7 +46,7 @@ def run_next(_):
     result['running']=True
     u.log('CASE '+key)
     ctx=dict(stage='6',selection=True,phase7=True,folder=folder,case=key,completion=complete,prop=prop,
-             capture=capture,solo9=False,showcase9=True)
+             capture=capture,solo9=key in globals().get('solo_cases',()),showcase9=True)
     try:
         for file in ['VerifyMoba','Test8Scenes','Test9Actions','Test11Scenes']+extra_scenes:
             p=folder/(file+'.py')

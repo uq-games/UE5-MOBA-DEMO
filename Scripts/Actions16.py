@@ -22,17 +22,16 @@ stroke16('Pillar','Q_Slam','SkillE',.34,(.044,.18),153,
 
 folder16='/Game/Blueprints/Character/LiuEr/'
 path16=scripts.parent/'Saved/Phase16_Verification'
-profiles16=json.loads((path16/'WukongAnimProfile.json').read_text(encoding='utf8'))['clips']
-if 'Phase16Staff_Verification' in u.SystemLibrary.get_command_line():
-    path16=scripts.parent/'Saved/Phase16Staff_Verification'
-if 'PhaseHit_Verification' in u.SystemLibrary.get_command_line():
-    path16=scripts.parent/'Saved/PhaseHit_Verification'
-if 'Phase17_Verification' in u.SystemLibrary.get_command_line():
-    path16=scripts.parent/'Saved/Phase17_Regression16'
-    path16.mkdir(exist_ok=True)
+profile16_path=path16/'WukongAnimProfile.json'
+if any(s in u.SystemLibrary.get_command_line() for s in ['Phase16Staff_Verification','PhaseHit_Verification']):
+    path16=scripts.parent/'Saved'/('PhaseHit_Verification' if 'PhaseHit_Verification' in u.SystemLibrary.get_command_line() else 'Phase16Staff_Verification')
+else:
+    exec((scripts/'MobaEvidence.py').read_text(encoding='utf8'))
+    path16=evidence_dir(scripts,16)
 def timed16(key):
     cfg=actions16[key]
-    meta=profiles16[cfg['source']]
+    # Rebuilding a sequence needs the original profile. Regression reads only the saved sequence.
+    meta=json.loads(profile16_path.read_text(encoding='utf8'))['clips'][cfg['source']]
     assert not meta['additive'] and not meta['root_motion']
     assert meta['max_reach_cm']<390 or cfg['shaft']>0
     source=load(meta['path'])

@@ -1,4 +1,8 @@
 #include "MobaTreeTools.h"
+#include "Economy/MobaItemDefinition.h"
+#include "Economy/MobaInventoryComponent.h"
+#include "Framework/MobaGameState.h"
+#include "Framework/MobaPlayerState.h"
 #include "AIController.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
@@ -7,6 +11,21 @@
 #include "Combat/MobaCollision.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
+
+bool UMobaTreeTools::SetupShopProbe(APawn* Buyer, int32 Grant)
+{
+	if (!IsValid(Buyer) || !Buyer->HasAuthority() || Buyer->GetWorld()->WorldType != EWorldType::PIE || Grant < 0)
+		return false;
+	auto* State = Buyer->GetWorld()->GetGameState<AMobaGameState>();
+	auto* Player = Buyer->GetPlayerState<AMobaPlayerState>();
+	if (!State || !State->Economy || !Player || !Player->Inventory)
+		return false;
+	if (State->Economy->GetOuter() != State)
+		State->Economy = DuplicateObject<UMobaEconomyConfig>(State->Economy, State);
+	State->Economy->PassiveGold = 0;
+	Player->Inventory->Award(Grant, 0);
+	return true;
+}
 
 bool UMobaTreeTools::RunningTree(APawn* Unit, FName Expected)
 {
