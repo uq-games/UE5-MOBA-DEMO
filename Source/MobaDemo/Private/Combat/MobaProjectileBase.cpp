@@ -54,14 +54,20 @@ void AMobaProjectileBase::BeginPlay()
 		SetLifeSpan(MaxRange / FMath::Max(1.f, Speed) + 1.f);
 	if (GetNetMode() != NM_DedicatedServer && !bImpacted)
 	{
-		for (auto* Template : {TrailTemplate.Get(), SecondaryTrail.Get()})
-			if (auto* FX = UMobaCuePalette::Emit(*this, Template, FVector::ZeroVector, TrailScale))
-				FlightFX.Add(FX);
 		if (FlightStroke == "Pulse")
 			PulseRay = AMobaSlashArc::Pulse(*this);
 		else if (bLevelFlight || !FlightStroke.IsNone())
 			Ribbon = AMobaVolumeFX::Create(this, FlightStroke.IsNone() ? FName("Spear") : FlightStroke,
 			                               GetActorLocation(), GetActorRotation(), 0);
+		// The pulse and orb have a complete tip and stream, originating at the
+		// weapon. Do not also leave the older trail at the centre of the capsule.
+		const bool bGuided = PulseRay || (FlightStroke == "Orb" && Ribbon);
+		if (bGuided)
+			Body->SetVisibility(false);
+		else if (!Ribbon || FlightStroke.IsNone())
+			for (auto* Template : {TrailTemplate.Get(), SecondaryTrail.Get()})
+				if (auto* FX = UMobaCuePalette::Emit(*this, Template, FVector::ZeroVector, TrailScale))
+					FlightFX.Add(FX);
 		const auto* Unit = Cast<IMobaCombatUnitInterface>(GetOwner());
 		if (Unit && Unit->GetUnitTypeTag() == MobaTags::Unit_Structure_Nexus)
 			UMobaBattleAudio::Play(this, "NexusCannon");

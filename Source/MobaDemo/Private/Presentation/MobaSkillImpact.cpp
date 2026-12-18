@@ -48,7 +48,9 @@ void AMobaSkillImpact::PlayImpact(float Radius, bool bHostile, FGameplayTag Cue,
 		ImpactLifeSpan = FMath::Max(ImpactLifeSpan, RingDuration + .05f);
 		ImpactRing->SetDecalMaterial(Style->Ground);
 		const float Scale = Style->ParticleScale * (bEmpowered ? 1.35f : 1.f);
-		Palette->Emit(*this, Style->BurstParticle, Style->ParticleOffset, Scale);
+		// The blue ground outline shows the range. The weapon owns the sweep.
+		if (Cue != MobaTags::GameplayCue_Hainuo_Sweep)
+			Palette->Emit(*this, Style->BurstParticle, Style->ParticleOffset, Scale);
 		for (auto& Particle : Style->Layers)
 			Palette->Emit(*this, Particle, Style->ParticleOffset, Scale);
 		if (bEmpowered)

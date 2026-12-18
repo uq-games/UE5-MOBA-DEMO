@@ -46,6 +46,8 @@ if ($Action -eq 'Build'){
  if ($Phase -in @('14','15','16','16Staff','17','Hit','18','19')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Test19WeaponLife.py'='PHASE19 WEAPON LIFETIME PASS'
+   'Test19VisualOverhaul.py'='PHASE19 VISUAL PASS 24/24'
    'Inspect19Rigs.py'='PHASE19 PROFILE PASS'
    'Assemble19Impact.py'='PHASE19 IMPACT PASS 3/3'
    'Assemble19Slash.py'='PHASE19 SLASH PASS 12/12'
@@ -74,8 +76,8 @@ if ($Action -eq 'Build'){
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase $Phase gate failed. See $log"}
  }
- if ($Phase -eq 'Hit' -and $scriptPath.EndsWith('/TestLiuErHitDecals.py')) {
-  python "$PSScriptRoot/VerifyHitDecals.py"
+ if ($scriptPath.EndsWith('/TestLiuErHitDecals.py')) {
+  python "$PSScriptRoot/VerifyHitDecals.py" "$out/$Action.log"
   if ($LASTEXITCODE) {throw "Unexpected green grid in contact frames"}
  }
  if ($scriptPath.EndsWith('/Test15AudioAndCloth.py')) {

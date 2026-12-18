@@ -1,9 +1,12 @@
 """Run after RunPhase.ps1 Hit Contact Scripts/TestLiuErHitDecals.py. Requires Pillow and NumPy."""
 from pathlib import Path
+import sys
 import numpy as np
 from PIL import Image
 
-out=Path(__file__).resolve().parents[1]/'Saved/PhaseHit_Verification'
+logfile=Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parents[1]/'Saved/PhaseHit_Verification/Contact.log'
+owner=logfile.parent
+out=owner if owner.name=='PhaseHit_Verification' else owner.with_name(owner.name.removesuffix('_Verification')+'_RegressionHit')
 
 def green_area(path):
     # Fixed 1490 camera, target's feet on the central blue stone. Count the
@@ -14,7 +17,7 @@ def green_area(path):
     r,g,b=rgb.transpose(2,0,1)
     return int(((r>109)&(r<203)&(g>r+5)&(g<r+37)&(b<r-13)&(b>r-69)).sum())
 
-log=(out/'Contact.log').read_text(encoding='utf8',errors='replace')
+log=logfile.read_text(encoding='utf8',errors='replace')
 assert 'HIT DECALS PASS' in log and 'CHECK FAIL' not in log and 'LogPython: Error:' not in log
 for key in ['Strike','Repeat','Sunk']:
     frames=[out/f'PHI_{key}_{i:02}.png' for i in range(8)]

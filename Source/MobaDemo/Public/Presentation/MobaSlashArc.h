@@ -38,6 +38,7 @@ class MOBADEMO_API AMobaSlashArc : public AActor
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Ink;
 	enum class EMotion : uint8 { Fixed, Eject, Scanner, Projectile };
 	EMotion Motion = EMotion::Fixed;
+	FVector BeamOrigin = FVector::ZeroVector;
 	FVector BeamAnchor = FVector::ZeroVector;
 	FVector InitialScale = FVector::OneVector;
 	float Duration = 0.f;

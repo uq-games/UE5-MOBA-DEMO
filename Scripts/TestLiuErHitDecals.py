@@ -4,7 +4,8 @@ import shutil,struct,time,traceback
 import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/PhaseHit_Verification'
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,'Hit')
 extra_scenes=['Test12Scenes','Test13Scenes','TestHitScenes']
 cases={'hit_decals':('LiuEr','Hainuo')}
 

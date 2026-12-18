@@ -302,6 +302,47 @@ FVector2D VisualOffset(const APlayerController* Viewer, const UWidgetComponent* 
 	           ? Point - Origin : FVector2D::ZeroVector;
 }
 
+// The widget origin is the HP strip. Its name, control and optional mark
+// extend upward. Never pull an off-screen pawn back into the HUD.
+double HeroTopInset(const APlayerController* Viewer, const AActor& Hero, FVector2D Anchor, bool bMarked)
+{
+	if (Anchor.Y > 300.)
+		return -UE_DOUBLE_BIG_NUMBER;
+	if (Anchor.Y < 0.)
+	{
+		FVector2D Center;
+		if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Hero.GetActorLocation(), Center, true) ||
+		    Center.Y < 0.)
+			return -UE_DOUBLE_BIG_NUMBER;
+	}
+	const double Width = UWidgetLayoutLibrary::GetViewportSize(Viewer).X /
+	                     FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(Viewer));
+	const double Side = FMath::Abs(Anchor.X - .5 * Width);
+	const double Header = 78. * (1. - FMath::SmoothStep(414., 490., Side));
+	return Header + (bMarked ? 102. : 50.);
+}
+
+// On a steep camera a plate moved down from behind the score can
+// cover the pawn. Estimate the available headroom from the projected
+// distance between the body and the original 220 cm anchor. Use opposite
+// sides for the two players so crossing the center cannot flip the layout.
+double HeroSideInset(const APlayerController* Viewer, const AActor& Hero, FVector2D Anchor, double Drop)
+{
+	FVector2D Body;
+	if (Drop <= 0. || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Hero.GetActorLocation(), Body, true))
+		return 0.;
+	const double Span = FMath::Max(0., Body.Y - Anchor.Y);
+	const double Weight = FMath::SmoothStep(0., 24., Drop - FMath::Max(0., .24 * Span - 18.));
+	if (Weight <= 0.)
+		return 0.;
+	const double Width = UWidgetLayoutLibrary::GetViewportSize(Viewer).X /
+	                     FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(Viewer));
+	const double Offset = 104. + FMath::Clamp(.79 * Span, 55., 150.);
+	const bool bLeft = Anchor.X + Offset > Width - 110. ||
+	                   (Viewer->GetPawn() == &Hero && Anchor.X - Offset > 110.);
+	return Weight * (bLeft ? -Offset : Offset);
+}
+
 // Reserve room for visible hero names and badges without changing any world-space anchor.
 FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, bool bMarked)
 {
@@ -315,6 +356,7 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 
 	const FVector2D Lift = VisualOffset(Viewer, Source, Origin);
 	Origin += Lift;
+	const bool bHero = Unit->IsA<AMobaHeroCharacter>();
 	FVector2D Shift = FVector2D::ZeroVector;
 	for (const auto& Player : State->PlayerArray)
 	{
@@ -327,15 +369,22 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 			continue;
 		Point += VisualOffset(Viewer, Bar, Point);
 		const FVector2D Gap = Origin + Shift - Point;
-		if (Unit->IsA<AMobaHeroCharacter>())
+		if (bHero)
 		{
-			// In a duel lift the upper plate only. Break an exact tie in favour of the local player.
-			if (FMath::Abs(Gap.X) >= 207 || Gap.Y > 0 || (Gap.Y == 0 && Viewer->GetPawn() != Unit))
+			if (FMath::Abs(Gap.X) >= 207.)
 				continue;
 			const auto* Plate = Bar->GetUserWidgetObject();
 			const auto* Badge = Plate ? Plate->GetWidgetFromName(TEXT("MarkBadgeContainer")) : nullptr;
-			const double Clearance = Badge && Badge->IsVisible() ? 110.0 : 68.0;
-			Shift.Y -= FMath::Max(0.0, Clearance + Gap.Y);
+			const bool bOtherMarked = Badge && Badge->IsVisible();
+			// Prefer lifting the upper bar. At the top edge only the lower
+			// bar can yield. Both widgets resolve ties from the same raw points.
+			if (Gap.Y < 0 || (Gap.Y == 0 && Viewer->GetPawn() == Unit))
+				Shift.Y -= FMath::Max(0.0, (bOtherMarked ? 110. : 68.) + Gap.Y);
+			else if (Point.Y < 192.)
+			{
+				const double Upper = HeroTopInset(Viewer, *Hero, Point, bOtherMarked);
+				Shift.Y += FMath::Max(0., Upper + (bMarked ? 110. : 68.) - Origin.Y);
+			}
 			continue;
 		}
 		const double Below = bMarked ? 84.0 : 34.0;
@@ -348,7 +397,13 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 		else
 			Shift.Y += Vertical;
 	}
-	return Lift + Shift.GetClampedToMaxSize(Unit->IsA<AMobaHeroCharacter>() ? 110 : 70);
+	if (bHero)
+	{
+		Shift.Y = FMath::Max(Shift.Y, HeroTopInset(Viewer, *Unit, Origin, bMarked) - Origin.Y);
+		Shift.X = HeroSideInset(Viewer, *Unit, Origin, Shift.Y);
+		return Lift + Shift;
+	}
+	return Lift + Shift.GetClampedToMaxSize(70.);
 }
 }
 
@@ -381,7 +436,7 @@ void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
 		const FVector2D Target = AvoidHeroBars(GetOwningPlayer(), Unit, MarkBadgeContainer && MarkBadgeContainer->IsVisible());
 		const FVector2D Previous = GetRenderTransform().Translation;
 		if (!Previous.Equals(Target, .1))
-			SetRenderTranslation(Unit->IsA<AMobaHeroCharacter>() && Target.Y < Previous.Y
+			SetRenderTranslation(Unit->IsA<AMobaHeroCharacter>() && (Target.Y < Previous.Y || Target.Y > 0.)
 			                         ? Target
 			                         : FMath::Vector2DInterpTo(Previous, Target, Delta, 28.f));
 	}

@@ -75,6 +75,8 @@ class Evidence:
             assert path.stat().st_mtime>=self.build_time,('log predates this build',key)
         log=self.logs[key]=read_log(path)
         assert marker in log and not re.search(BAD,log),key
+        if runs and self.phase>=19:
+            assert 'when no more RPCs are allowed' not in log,('clipped transient feedback',key)
         if runs:
             checks=list(map(int,re.findall(r'MOBA3 PIE FINISHED \((\d+), 0\)',log)))
             assert len(checks)==log.count('MOBA3 PIE FINISHED')==runs,(key,checks)

@@ -277,7 +277,7 @@ void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette
 {
 	if (!AnchorCore && bVisible)
 	{
-		AnchorCore = Palette->AddGlyph(*this, "AnchorCore", 4, {78, 176});
+		AnchorCore = Palette->AddGlyph(*this, "AnchorCore", 4, {60, 134});
 		if (AnchorCore)
 			AnchorCore->SetRelativeLocation(FVector(0, 0, 78));
 	}
@@ -483,19 +483,22 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
 		LastVisualTime = Now;
 		const float Pulse = .5f + .5f * FMath::Sin(BeaconPhase * 2);
-		const float Z = Target->IsA<ACharacter>() ? 205.f : 485.f;
+		const float Z = Target->IsA<ACharacter>() ? 79.f : 385.f;
 		// Keep the core beside the nameplate on either team, independent of victim facing.
 		FVector Eye;
 		FRotator View = FRotator::ZeroRotator;
 		if (const auto* Viewer = GetWorld()->GetFirstPlayerController())
 			Viewer->GetPlayerViewPoint(Eye, View);
 		const FVector Side = FRotationMatrix(View).GetUnitAxis(EAxis::Y);
-		const FVector Offset = GetActorQuat().UnrotateVector(Side * (207. + 12. * FMath::Cos(BeaconPhase)));
+		// Damage numbers leave above and right. Keep the generator below that lane.
+		const FVector Toward = -View.Vector().GetSafeNormal2D();
+		const FVector Offset = GetActorQuat().UnrotateVector(
+		    Side * (165. + 8. * FMath::Cos(BeaconPhase)) + Toward * 46.);
 		Beacon->SetVisibility(bVisible);
 		Beacon->SetRelativeLocationAndRotation(
 		    Offset + FVector(0, 0, Z + 15 * Pulse),
 		    FRotator(-12, FMath::RadiansToDegrees(BeaconPhase), 13));
-		Beacon->SetRelativeScale3D(FVector(2.15f + Heat * .4f));
+		Beacon->SetRelativeScale3D(FVector(1.87f + Heat * .33f));
 		if (Volume) Volume->SetCharge(Heat, BeaconPhase, Beacon->GetRelativeLocation());
 		BeaconMID->SetScalarParameterValue(TEXT("Heat"), Heat + Pulse * .3f);
 		OuterRing->SetVisibility(false);

@@ -123,8 +123,13 @@ void AMobaGCN_Armament::UpdateStyle(float Delta)
 		{
 			Level = NewLevel;
 			Heat->SetScalarParameterValue("Power", Level);
+			const float Width = Level == 3 ? 1.81f : Level == 2 ? 1.27f : .82f;
+			const float Length = Level == 3 ? 1.64f : Level == 2 ? 1.19f : .78f;
 			for (auto& Part : Parts)
+			{
+				Part->SetRelativeScale3D(FVector(Width, Length, Width));
 				Part->SetVisibility(Level > 0);
+			}
 		}
 		return;
 	}

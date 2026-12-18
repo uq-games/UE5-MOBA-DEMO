@@ -42,6 +42,7 @@ AMobaVolumeFX *AMobaVolumeFX::Create(AActor *Source, FName Style, FVector Point,
 	if (FX)
 	{
 		FX->Kind = Style;
+		FX->LaunchOrigin = Point;
 		FX->Tags.Add(Style);
 		FX->Palette = Data;
 		FX->Reach = Extent;
@@ -162,11 +163,19 @@ void AMobaVolumeFX::Earth(float Age)
 	if (Kind == "Vortex")
 	{
 		Add("FootSeal", "Array", "Vortex", Up(5), FVector(268, 268, .001), FRotator(0, Age * 175, 0));
+		for (int I = 0; I < 3; ++I)
+		{
+			const float A = Age * 6 + 2 * PI * I / 3;
+			const float Radius = 102 + 8 * FMath::Sin(Age * 10 + I);
+			const auto P = Radial(A) * Radius + Up(13 + I * 10);
+			Add("Vane", "Coil", "HelixGilt", P, FVector(101, 19, 30),
+			    FRotator(18, FMath::RadiansToDegrees(A) + 110, 37));
+		}
 		for (int I = 0; I < 18; ++I)
 		{
 			const float T = FMath::Frac(Age * 1.8f + I * .618f);
 			const float A = I * 2.4f + 2 * T;
-			const FVector P = Radial(A) * (115 - 98 * T) + Up(5 + 35 * T * T);
+			const FVector P = Radial(A) * (115 - 98 * T) + Up(5 + 69 * T * T);
 			Line("Gold", P, P + Radial(A + 1.9f) * 23, 3 * FMath::Sin(PI * T));
 		}
 		return;
@@ -178,15 +187,15 @@ void AMobaVolumeFX::Earth(float Age)
 	for (int I = 0; I < Count; ++I)
 	{
 		const float Angle = 2 * PI * I / Count;
-		const float Rise = FMath::SmoothStep(0.f, .12f, Age - (bRing ? 0.f : I * .013f));
-		const float H = R.FRandRange(.68f, 1.14f) * (bRing ? 224 : 91);
-		const float W = (bRing ? 116.f : Reach * .245f) * R.FRandRange(.85f, 1.12f);
+		const float Rise = FMath::SmoothStep(0.f, bRing ? .12f : .082f, Age - (bRing ? 0.f : (I / 2) * .014f));
+		const float H = R.FRandRange(.68f, 1.14f) * (bRing ? 224 : 98);
+		const float W = (bRing ? 116.f : Reach * .28f) * R.FRandRange(.85f, 1.12f);
 		const FVector Axis = bRing ? Radial(Angle) * Reach * R.FRandRange(.57f, .7f)
 		                           : FVector(Reach * ((2.f * I + 1) / Count - 1),
-		                                     (I % 2 ? -1 : 1) * R.FRandRange(47, 61), 0);
+		                                     (I % 2 ? -1 : 1) * R.FRandRange(61, 76), 0);
 		const float Yaw = bRing ? I * 360.f / Count : (I % 2 ? -65 : 65);
 		const FName Shape = I % 2 ? "Basalt" : "Granite";
-		Add(Shape, Shape, Shape, Axis + Up(H * (Rise * Fade - .72f)), FVector(W * .93, W * 1.24, H),
+		Add(Shape, Shape, Shape, Axis + Up(H * (Rise * Fade - (bRing ? .72f : .84f))), FVector(W * .93, W * 1.24, H),
 		    FRotator(-R.FRandRange(25, 43), Yaw, R.FRandRange(-17, 17)));
 	}
 	if (Age < 1.28f)
@@ -222,12 +231,12 @@ void AMobaVolumeFX::Earth(float Age)
 	{
 		const float T = FMath::Sin(PI * FMath::Sqrt(Age / .97f));
 		const FVector Plant(146, 0, 0);
-		Add("Sunbeam", "Column", "PillarLight", Plant + Up(311), FVector(162 * T, 162 * T, 620));
+		Add("Sunbeam", "Column", "PillarLight", Plant + Up(311), FVector(207 * T, 207 * T, 620));
 		for (int I = 0; I < 20; ++I)
 		{
 			const FVector Start = Plant + Radial(I * 2.4f) * (68 + I % 4 * 12);
 			const float Z = FMath::Frac(.33f * I + Age * 1.3f) * 360;
-			Add("Ascend", "Gem", "Gold", Start + Up(Z), FVector(4, 4, 61) * T);
+			Add("Ascend", "Gem", "Gold", Start + Up(Z), FVector(6, 6, 78) * T);
 		}
 	}
 }
@@ -238,16 +247,20 @@ void AMobaVolumeFX::TimeMagic(float Age)
 	{
 		const bool bOrb = Kind == "Orb";
 		const bool bEcho = Kind == "Echo";
-		const float Len = bOrb ? 143 : bEcho ? 190 : 259;
-		const float Width = bOrb || bEcho ? 27 : 43;
+		const double Advance = FVector::Dist(LaunchOrigin, GetActorLocation());
+		const double Span = FMath::Max(325., LaunchOffset.Length() * 1.92);
+		const FVector Offset = LaunchOffset * (1. - FMath::SmoothStep(0., Span, Advance));
+		const float Len = FMath::Min(float(Advance + 15), bOrb ? 161.f : bEcho ? 196.f : 265.f);
+		const float Width = bOrb ? 40 : bEcho ? 47 : 71;
 		const float Head = bOrb ? 18 : 85;
-		const FVector Offset = LaunchOffset * (1.f - FMath::SmoothStep(0.f, .217f, Age));
 		for (int I = 0; I < 2; ++I)
 			Add(I ? "HelixB" : "HelixA", "Coil", (I != 0) != bEcho ? "HelixGilt" : "HelixFrost",
 			    Offset + FVector(Head - Len * .5, 0, 0), FVector(Len, Width, Width),
 			    FRotator(0, 0, 180 * I + Age * 784));
-		Add("Head", "Gem", "Gold", Offset + FVector(Head + 9, 0, 0), FVector(18, 18, bOrb ? 46 : 67),
-		    FRotator(-90, 0, 0));
+		Add("Head", "Gem", "Crystal", Offset + FVector(Head + 9, 0, 0),
+		    bOrb ? FVector(24, 24, 52) : FVector(19, 19, 76), FRotator(-90, 0, 0));
+		Add("Lance", "Ray", "HelixFrost", Offset + FVector(Head - Len * .39, 0, 0),
+		    FVector(Len * .87, bOrb ? 19 : 30, bOrb ? 19 : 30));
 		return;
 	}
 	if (Kind == "Domain")
@@ -265,23 +278,23 @@ void AMobaVolumeFX::TimeMagic(float Age)
 		{
 			const float T = FMath::Frac(I * .618f + Age * .71f);
 			const FVector P = Radial(I * 2.4f + Age * .16f) * R * FMath::Sqrt(1 - T * T) * .94 + Up(R * .72f * T);
-			const FVector Size = FVector(6, 6, 29) * FMath::Sin(T * PI);
+			const FVector Size = FVector(5, 5, 23) * FMath::Sin(T * PI);
 			Add("Hours", "Gem", "Ice", P, Size);
 		}
 		return;
 	}
 	if (Kind == "Anchor")
 	{
-		const FVector Pivot = Up(87 + 9 * FMath::Sin(4 * Age));
+		const FVector Pivot = Up(79 + 8 * FMath::Sin(4 * Age));
 		const float Turn = Age * 93;
-		Orbit("Gold", Pivot, 93, FRotator(38, Turn, 12), 5);
-		Orbit("Ice", Pivot, 71, FRotator(-48, -Turn, 18), 5);
-		Add("Focus", "Gem", "Crystal", Pivot, FVector(49, 49, 132), FRotator(0, Turn, 0));
+		Orbit("Gold", Pivot, 72, FRotator(38, Turn, 12), 3);
+		Orbit("Ice", Pivot, 55, FRotator(-48, -Turn, 18), 3);
+		Add("Focus", "Gem", "Crystal", Pivot, FVector(39, 39, 99), FRotator(0, Turn, 0));
 		for (int I = 0; I < 12; ++I)
 		{
 			const FRotator Frame(38, Turn, 12);
 			const FVector D = Frame.RotateVector(Radial(PI * I / 6));
-			Line("Gold", Pivot + D * 88, Pivot + D * (I % 3 ? 99 : 111), 4);
+			Line("Gold", Pivot + D * 69, Pivot + D * (I % 3 ? 77 : 89), 2.8f);
 		}
 		return;
 	}
@@ -306,18 +319,18 @@ void AMobaVolumeFX::Machine(float Age)
 	if (Kind == "Frenzy")
 	{
 		const float Height = 2 * FMath::Sin(Age * 16);
-		const float Length = 84 + Heat * 79 + Height;
+		const float Length = 78 + Heat * 99 + Height;
 		for (float Side : {-1.f, 1.f})
 		{
 			const FVector Eye = Center + FVector(36, Side * 19, 2);
-			Add("Eyes", "Cloud", "Crimson", Eye, FVector(14, 23, 11 + Height),
+			Add("Eyes", "Cloud", "Crimson", Eye, FVector(16, 17, 12 + Height),
 			    FRotator(0, 30 * Side, 0));
-			Add("EyeBurst", "Ray", "Ruby", Eye + FVector(4, 0, 0), FVector(53 + Height, 17, 17),
+			Add("EyeBurst", "Ray", "Ruby", Eye + FVector(4, 0, 0), FVector(35 + Height, 13, 13),
 			    FRotator(7 * Side, 90 + Side * 30, 0));
-			Add("Edges", "Ray", "Ruby", Center + FVector(16, Side * 39, 6), FVector(46, 16, 16),
+			Add("Edges", "Ray", "Ruby", Center + FVector(16, Side * 39, 6), FVector(37, 11, 11),
 			    FRotator(-11, Side * -28, 0));
-			Add("Stream", "Ray", "Tail", FVector(-Length * .5 - 14, Side * 21, 9 + Height),
-			    FVector(Length, 26, 26), FRotator(8, -Side * 4, 0));
+			Add("Stream", "Ray", "Tail", FVector(-Length * .5 - 14, Side * 24, 19 + Height),
+			    FVector(Length, 31, 31), FRotator(8, -Side * 4, 0));
 		}
 		return;
 	}
@@ -327,15 +340,17 @@ void AMobaVolumeFX::Machine(float Age)
 		{
 			const FVector Nozzle(-35, Side * 24, 0);
 			const float Length = (75 + 14 * FMath::Sin(Age * 43)) * Intensity;
-			Add("Exhaust", "Gem", "Violet", Nozzle - FVector(Length * .5, 0, 0),
-			    FVector(12, 12, Length) * Intensity, FRotator(-90, 0, 0));
-			Line("Ice", Nozzle, Nozzle - FVector(Length * .63, 0, 0), 5 * Intensity);
+			Add("Exhaust", "Ray", "Magnet", Nozzle - FVector(Length * .5, 0, 0),
+			    FVector(Length, 28, 28) * Intensity, FRotator(0, -Side * 6, 0));
+			Add("Ignition", "Fan", "Surge", Nozzle - FVector(Length * .19, 0, 0),
+			    FVector(46, 21, 21) * Intensity, FRotator(0, 180, 0));
 		}
 		return;
 	}
 	if (Kind == "Merge")
 	{
 		Orbit("Violet", Up(0), 25 + Age * 215, FRotator(31, Age * 210, 0), 7 - 20 * Age);
+		Add("Rejoin", "Fan", "Surge", Up(0), FVector(182, 191, 100) * (.34 + Age * 3), FRotator(0, Age * 415, 0));
 		Orbit("Ice", Up(0), 65 - 165 * Age, FRotator(-36, -Age * 210, 0), 5 - 15 * Age);
 		return;
 	}
@@ -360,7 +375,7 @@ void AMobaVolumeFX::Machine(float Age)
 			for (int I = 0; I < 3; ++I)
 			{
 				const FVector D = Radial(I * 2 * PI / 3 + Age * 5) * 43;
-				Line("Gold", D + Up(Floor), D + Up(665), 3 * Width);
+				Line("Gold", D + Up(Floor), D + Up(665), 5 * Width);
 			}
 		}
 		if (T >= 1)
@@ -380,10 +395,10 @@ void AMobaVolumeFX::Machine(float Age)
 	{
 		const float Yaw = FMath::RadiansToDegrees(Spin);
 		for (int I = 0; I < 3; ++I)
-			Orbit(I == 1 ? "Gold" : "Violet", Center, 75 + 10 * I + Heat * 8, FRotator(57, Yaw + 120 * I, 15),
+			Orbit(I == 1 ? "Gold" : "Violet", Center, 61 + 8 * I + Heat * 6, FRotator(57, Yaw + 120 * I, 15),
 			      4 + Heat);
-		Add("Iris", "Cloud", "Ion", Center, FVector(29 + Heat * 18));
-		const int Arcs = 2 + FMath::FloorToInt(Heat * 1.32f);
+		Add("Iris", "Cloud", "Ion", Center, FVector(43 + Heat * 25));
+		const int Arcs = 2 + FMath::FloorToInt(Heat * .94f);
 		for (int I = 0; I < Arcs; ++I)
 		{
 			FVector Last = Center;
@@ -391,11 +406,11 @@ void AMobaVolumeFX::Machine(float Age)
 			{
 				const float T = J / 8.f;
 				const FVector Jitter =
-				    Radial(Spin + I * 2.4f + 2 * FMath::Sin(J * 29.f + Age * 45)) * (32 + Heat * 10);
+				    Radial(Spin + I * 2.4f + 2 * FMath::Sin(J * 29.f + Age * 45)) * (21 + Heat * 5);
 				const FVector P = Center * (1 - T) + Jitter * FMath::Sin(PI * T);
-				const float Width = 13 + Heat * 4.8f;
-				Add("Violet", "Ray", "Laser", (Last + P) * .5,
-				    FVector((P - Last).Size() * 1.09, Width, Width), (P - Last).Rotation());
+				const float Width = (I == 0 ? 20 : 12) + Heat * 6.f;
+				Add("Violet", "Ray", "Magnet", (Last + P) * .5,
+				    FVector((P - Last).Size() * 1.13, Width, Width), (P - Last).Rotation());
 				Last = P;
 			}
 		}
@@ -414,11 +429,14 @@ void AMobaVolumeFX::Machine(float Age)
 	if (T > .31f && !bReleased)
 	{
 		bReleased = true;
+		AMobaSlashArc::Discharge(*this, GetActorLocation() + Up(4), Reach * 1.11f,
+		                        AMobaSlashArc::ELight::Tempest, .35f);
 		AMobaSlashArc::Illuminate(*this, GetActorLocation() + Pivot, FVector::UpVector,
 		                          AMobaSlashArc::ELight::Tempest, 2.7f);
 	}
 	if (Flash > 0)
-		Add("Pulse", "Cloud", "Ion", Pivot, FVector(Reach * 2 * Flash));
+		Add("Pulse", "Dome", "Ion", Up(Reach * Flash * .34),
+		    FVector(1.93, 1.93, .68) * Reach * Flash);
 	if (T > .28f)
 	{
 		for (int I = 0; I < 9; ++I)
@@ -430,9 +448,12 @@ void AMobaVolumeFX::Machine(float Age)
 				const float Part = J / 6.f;
 				const FVector P = Pivot + D * (Part * Reach * Flash) +
 				    Up((J % 2 ? -24 : 24) + 52 * FMath::Sin(I * 4.2f) * Part);
-				const float Width = 17 * (1 - T);
-				Add("Forks", "Ray", "Laser", (P + Last) * .5, FVector((P-Last).Size() * 1.1, Width, Width),
+				const float Width = (I % 3 ? 27 : 41) * (1 - FMath::SmoothStep(.74f, .99f, T));
+				Add("Forks", "Ray", "Magnet", (P + Last) * .5, FVector((P-Last).Size() * 1.15, Width, Width),
 				    (P - Last).Rotation());
+				if (J > 1 && I % 3 == 0)
+					Add("CoronaForks", "Ray", "Surge", (P + Last) * .5 + Up(5),
+					    FVector((P - Last).Size() * 1.18, Width * .65, Width * .65), (P - Last).Rotation());
 				Last = P;
 			}
 		}

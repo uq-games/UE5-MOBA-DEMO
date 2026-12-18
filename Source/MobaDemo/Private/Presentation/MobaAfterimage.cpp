@@ -46,9 +46,9 @@ void FMobaTrail::Sample(AMobaHeroCharacter& Hero)
 		while (Count < 3 && Position >= Start + Duration * (.043 + .246 * Count) &&
 		       FVector::DistSquared(Previous, Location) > FMath::Square(22.))
 		{
-			const auto Fraction = Count == 0 ? 0. : .76;
+			const auto Fraction = Count == 0 ? 0. : Count == 1 ? .27 : .46;
 			AMobaAfterimage::Leave(Hero, FMath::Lerp(Previous, Location, Fraction));
-			Previous = FMath::Lerp(Previous, Location, .84);
+			Previous = FMath::Lerp(Previous, Location, .66);
 			++Count;
 		}
 	}
@@ -94,7 +94,7 @@ void AMobaAfterimage::Leave(AMobaHeroCharacter& Hero, FVector At)
 	Pose->CopyPoseFromSkeletalComponent(Mesh);
 	auto* Ink = UMaterialInstanceDynamic::Create(Shader, Echo);
 	const bool bStar = Hero.GetWeaponCue() == MobaTags::GameplayCue_Weapon_Fate;
-	Ink->SetVectorParameterValue("Tint", bStar ? FLinearColor(.016f, .79f, 1.83f) : FLinearColor(1.83f, .124f, .006f));
+	Ink->SetVectorParameterValue("Tint", bStar ? FLinearColor(.004f, .48f, 1.71f) : FLinearColor(1.25f, .059f, .016f));
 	Ink->SetScalarParameterValue("Birth", World->GetTimeSeconds());
 	Ink->SetScalarParameterValue("FadeTime", Fade);
 	for (int32 I = 0; I < Pose->GetNumMaterials(); ++I)

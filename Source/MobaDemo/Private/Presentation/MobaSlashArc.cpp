@@ -26,7 +26,7 @@ FStrata Spectrum(AMobaSlashArc::ELight Light)
 	switch (Light)
 	{
 	case ELight::Glacier:
-		return {{2.56f, 4.f, 4.31f}, {.014f, .96f, 2.57f}, {.002f, .055f, .27f}};
+		return {{1.8f, 3.55f, 4.31f}, {.002f, .69f, 2.12f}, {.001f, .029f, .19f}};
 	case ELight::Amethyst:
 		return {{2.5f, 2.98f, 5.5f}, {.66f, .025f, 2.1f}, {.105f, .001f, .21f}};
 	case ELight::Tempest:
@@ -34,7 +34,7 @@ FStrata Spectrum(AMobaSlashArc::ELight Light)
 	case ELight::Sun:
 		return {{4.f, 3.35f, 1.48f}, {2.18f, .79f, .056f}, {.27f, .033f, .005f}};
 	default:
-		return {{4.6f, 2.8f, .68f}, {2.23f, .119f, .005f}, {.203f, .001f, .012f}};
+		return {{4.2f, 2.35f, .53f}, {2.05f, .103f, .003f}, {.079f, .001f, .012f}};
 	}
 }
 }
@@ -128,8 +128,17 @@ void AMobaSlashArc::Tick(float DeltaTime)
 		Align(Source->GetActorLocation(), BeamAnchor);
 		break;
 	case EMotion::Projectile:
-		Align(BeamAnchor, Source->GetActorLocation());
+	{
+		// A homing shot is spawned at the capsule. Its first few server samples
+		// may still be *behind* the emitting jewel. Blend by travelled distance
+		// so the streak never retreats between network updates.
+		const FVector Position = Source->GetActorLocation();
+		const double Span = FMath::Max(360., 1.91 * FVector::Dist(BeamOrigin, BeamAnchor));
+		const double Progress = FVector::Dist(BeamOrigin, Position) / Span;
+		const auto Bias = (BeamAnchor - BeamOrigin) * (1. - FMath::SmoothStep(0., 1., Progress));
+		Align(BeamAnchor, Position + Bias);
 		break;
+	}
 	case EMotion::Eject:
 		SetActorScale3D(InitialScale * (.13 + 1.17 * (1. - FMath::Square(1. - Age))));
 		break;
@@ -144,7 +153,7 @@ void AMobaSlashArc::Illuminate(AActor& Source, FVector Point, FVector Direction,
 	                    FVector(Scale), .265f, 1.f, 1.f))
 	{
 		FX->Motion = EMotion::Eject;
-		FX->SetActorScale3D(FVector(.22 * Scale));
+		FX->SetActorScale3D(FVector(.37 * Scale));
 	}
 }
 
@@ -181,23 +190,23 @@ void AMobaSlashArc::Hit(AActor& Target, const AActor* InstigatorActor, bool bHea
 	const auto* Camera = View ? View->PlayerCameraManager.Get() : nullptr;
 	const FVector Normal = Camera ? -Camera->GetCameraRotation().Vector() : FVector::UpVector;
 	const auto Slant = FRotationMatrix::MakeFromZX(Normal, Incoming).Rotator();
-	Draw(Target, bHeavy ? "HeavyHit" : "Hit", "Array", "Cross", Light, Impact + Normal * 46, Slant, FVector(124 * Size),
+	Draw(Target, bHeavy ? "HeavyHit" : "Hit", "Array", "Cross", Light, Impact + Normal * 42, Slant, FVector(124 * Size),
 	     .175f, 1.f, bHeavy ? 1.f : 0.f);
 	Illuminate(Target, Impact, Incoming + FVector(0, 0, .36), Light, Size);
 	if (bHeavy)
 		Draw(Target, "Shock", "Array", "Sundial", ELight::Sun, Impact, FRotator::ZeroRotator,
-		     FVector(118 * Size), .28f, .94f, 1.f);
+		     FVector(118 * Size), .28f, .72f, 1.f);
 }
 
 void AMobaSlashArc::DroneBeam(AActor& Source, FVector Point, float Strength)
 {
 	if (auto* FX = Draw(Source, "Lightning", "Ray", "Laser", ELight::Amethyst, Source.GetActorLocation(),
-	                    FRotator::ZeroRotator, FVector(1.68), .274f, Strength))
+	                    FRotator::ZeroRotator, FVector(2.08), .274f, Strength))
 	{
 		FX->Motion = EMotion::Scanner;
 		FX->BeamAnchor = Point;
 		FX->Align(Source.GetActorLocation(), Point);
-		Illuminate(Source, Point, Source.GetActorLocation() - Point, ELight::Tempest, .65f);
+		Illuminate(Source, Point, Source.GetActorLocation() - Point, ELight::Tempest, .91f);
 		Discharge(Source, Point, 67, ELight::Amethyst, .238f);
 	}
 }
@@ -211,13 +220,14 @@ AMobaSlashArc* AMobaSlashArc::Pulse(AActor& Shot)
 	const FVector Muzzle = Focus ? Focus->GetComponentLocation() :
 	                             Owner->GetActorLocation() + FVector(0, 0, 27);
 	auto* FX = Draw(Shot, "Pulse", "Ray", "Laser", ELight::Amethyst, Muzzle, FRotator::ZeroRotator,
-	                FVector(1.35), .48f);
+	                FVector(2.1), 2.5f, 1.f, 3.f);
 	if (FX)
 	{
 		FX->Motion = EMotion::Projectile;
 		FX->BeamAnchor = Muzzle;
-		FX->Align(Muzzle, Shot.GetActorLocation());
-		Illuminate(*Shot.GetOwner(), Muzzle, Shot.GetActorForwardVector(), ELight::Tempest, .68f);
+		FX->BeamOrigin = Shot.GetActorLocation();
+		FX->Align(Muzzle, Muzzle);
+		Illuminate(*Shot.GetOwner(), Muzzle, Shot.GetActorForwardVector(), ELight::Tempest, 1.12f);
 	}
 	return FX;
 }
@@ -225,5 +235,5 @@ AMobaSlashArc* AMobaSlashArc::Pulse(AActor& Shot)
 void AMobaSlashArc::Discharge(AActor& Source, FVector Point, float Reach, ELight Light, float Duration)
 {
 	Draw(Source, "Discharge", "Array", "Sundial", Light, Point, FRotator::ZeroRotator,
-	     FVector(Reach), Duration, .94f, 1.f);
+	     FVector(Reach), Duration, .83f, 1.f);
 }

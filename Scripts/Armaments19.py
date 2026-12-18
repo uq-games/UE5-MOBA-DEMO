@@ -36,9 +36,9 @@ float rim=pow(1.-saturate(dot(n,V)),2.35);
 float spec=pow(saturate(1.-abs(dot(r,normalize(float3(.58,.72,.35)))-.15)*1.6),5.);
 float3 warm=float3(1.,.55,.148);
 float3 azure={light};
-float3 gilded=lerp({color}*(.43+spec*2.)+rim*azure*.18,warm*(.14+.7*spec+.24*rim+.06*K.z),K.x);
+float3 gilded=lerp({color}*(.44+spec*2.1)+rim*azure*.28,warm*(.22+.79*spec+.32*rim+.08*K.z),K.x);
 float3 jewel=azure*(.55+K.z*.84+rim*.31)+float3(.76,.87,1.)*(spec*1.65+.23*rim);
-return lerp(gilded,jewel,K.y)+K.w*float3(.14,1.,1.6)*1.3;
+return lerp(gilded,jewel,K.y)+K.w*float3(.18,1.1,2.)*1.47;
 """,3,K=zones,N=graph.node('PixelNormalWS',-1050,165),V=graph.node('CameraVectorWS',-1050,345))
     return graph.finish()
 
@@ -48,15 +48,15 @@ float z=UV.x;
 float v=UV.y;
 float l=abs(v-.34-.13*z);
 float inner=1.-smoothstep(.004,.044,l);
-float edge=1.-smoothstep(.031,.15,min(v,1.-v));
+float edge=1.-smoothstep(.021,.123,min(v,1.-v));
 float phase=Clock*6.1-z*17.+v*4.;
 float w=sin(phase+sin(phase*.81)*.36);
 float bevel=smoothstep(.36,.39,v-.12*z);
 float glint=pow(saturate(w),6.);
-float3 cold=lerp(float3(.018,.26,.66),float3(.03,.87,1.44),bevel);
-float3 color=lerp(cold,float3(1.7,3.8,4.),edge)+.53*glint*float3(.43,1.,1.);
+float3 cold=lerp(float3(.002,.091,.47),float3(.008,1.25,2.85),bevel);
+float3 color=lerp(cold,float3(2.8,4.6,5.),edge)+.53*glint*float3(.43,1.,1.);
 color=lerp(color,float3(2.3,1.41,.42),inner);
-float opacity=smoothstep(.0,.35,z)*(.72+.25*max(inner,edge));
+float opacity=smoothstep(.0,.22,z)*(.83+.17*max(inner,edge));
 return float4(color,opacity);
 """)
 
@@ -72,10 +72,17 @@ float d=abs(v+.17*noise);
 float cloud=1.-smoothstep(.04,.91*stretch+.082,d);
 float tip=smoothstep(.0,.42,x)*(1.-smoothstep(.60,.99,x));
 float spine=(1.-smoothstep(.01,.11,abs(v-.38*noise)))*tip;
-float3 color=lerp(float3(.36,.003,.012),float3(1.8,.14,.005),cloud);
-color=lerp(color,float3(3.,1.04,.088),cloud*cloud*tip);
-color+=float3(3.,.4,.05)*spine;
-return float4(color, saturate((.25+.22*Power)*(cloud*tip+spine)*1.35));
+float path=sin(23.*x+stratum+Clock*9.)+.26*sin(x*61.-Clock*12.);
+float wire=(1.-smoothstep(.012,.071,abs(v-.44*path)))*tip;
+float h=saturate(Power-1.);
+float full=saturate(Power-2.);
+float3 color=lerp(float3(.164,.001,.014),float3(1.45,.046,.003),cloud);
+color=lerp(color,float3(2.+1.8*h,.21+.67*h,.013+.13*h),cloud*cloud*tip);
+color+=float3(2.4,.37+.61*h,.045)*spine;
+color+=wire*lerp(float3(.67,0.,.024),float3(3.4,2.12,.463),full);
+float thin=step(2.,stratum);
+float alpha=cloud*tip*(.54+.34*h)+.82*spine+wire*.88;
+return float4(color,saturate(alpha*lerp(1.,.34+.66*h,thin)));
 """)
 
 
@@ -111,24 +118,36 @@ def art19(hero,name,crown):
         m.wire(lambda t:polar19(a-.46+t*1.24,3.15+span*.57*sin(t*2.46),neck+3+t*length*.65),
                lambda t:.048+.62*sin(pi*t),2 if i%2 else 1,20,5)
     jewel=Mesh19()
-    w=4.9 if queen else 6.35
+    w=5.55 if queen else 7.24
     jewel.lathe([(-w*1.56,.015),(-w*.12,w*.99),(0,w),(w*.48,w*.87),
                  (1.69*w,.015)],2,6 if queen else 5,True)
     jewel.lathe([(-.53,w*.91),(0,w*1.03),(.63,w*.91)],1,6 if queen else 5,True)
     halo=Mesh19()
     for i,(r,tilt) in enumerate([(w*2.74,0),(w*2.45,.69)]):
-        halo.wire(lambda t:(r*cos(t*tau),r*sin(t*tau)*cos(tilt),r*sin(t*tau)*sin(tilt)),
-                  .235 if i else .298,1 if i else 2,64)
+        if queen:
+            # Pointed, stepped coronet instead of a second celestial clock.
+            def coronet(t):
+                a=t*tau
+                wave=(.5+.5*cos(6*a))**2
+                return polar19(a,r*(.88+.09*wave),4.4*wave-4+i*6.1)
+            halo.wire(coronet,.24 if i else .49,2 if i else 1,96)
+        else:
+            halo.wire(lambda t:(r*cos(t*tau),r*sin(t*tau)*cos(tilt),r*sin(t*tau)*sin(tilt)),
+                      .249 if i else .32,1 if i else 2,64)
     for i in range(12):
         a=tau*i/12
-        halo.wire(lambda t:polar19(a,w*2.74+(.62 if i%3 else 2.7)*t,0),lambda t:.36*(1.-t)+.04,1,2)
+        if queen and not i%2:
+            halo.wire(lambda t:polar19(a,w*2.57-.62*sin(t*pi),.3+t*10),
+                      lambda t:.12+1.15*sin(pi*t)**1.4,1,12,6)
+        elif not queen:
+            halo.wire(lambda t:polar19(a,w*2.74+(.62 if i%3 else 2.7)*t,0),lambda t:.36*(1.-t)+.04,1,2)
     for part,mesh in [('',m),('Jewel',jewel),('Orbit',halo)]:
         mesh.bake(weapons19+'SM_'+name+part,load(weapons19+'M_'+name))
 
 def magic19():
     # Four swept bezier-like prism flanges with a shared spine and two short barbs.
     edge=Mesh19()
-    for i,z0,z1,span,offset in [(0,49,135,15,13),(1,51,119,12,8),(2,64,109,9,14),(3,66,108,9,14)]:
+    for i,z0,z1,span,offset in [(0,41,135,21,16),(1,48,119,13,9),(2,64,109,9,14),(3,66,108,9,14)]:
         a=i*pi*.5 if i in (0,3) else (3-i)*pi*.5
         def body(t,v):
             bend=offset*t**3

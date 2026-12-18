@@ -58,33 +58,38 @@ float u=Clock*2.1-7.*a;
 float warp=.49*sin(u*3.+v*5.)+.19*sin(a*51.-Clock*10.+v*14.)+.15*sin(137.*a+9.*v);
 float phase=a*52.-Clock*12.-9.*v+2.32*warp;
 float fine=sin(phase*3.2+3.*warp)*.28+sin(phase-4.*warp)*.5+.22*sin(phase*5.71);
-float lineY=.736+warp*.039;
+float ice=step(1.5,Rune);
+float minute=step(.5,Rune)*(1.-ice);
+float flame=1.-minute-ice;
+float lineY=.758+warp*(.009+.016*flame);
 float tail=saturate((t-.93*p*p+.20)/(.31+.75*p));
-float pointMask=smoothstep(-.014,.20,h-t);
-float width=saturate(pointMask*.96+.06)*(.56+.44*smoothstep(.02,.42,t));
-float y=(v-lineY)/max(.03,width);
+float pointMask=smoothstep(-.014,.187,h-t);
+float swell=smoothstep(.02,.67,t);
+float width=(.35+.69*swell)*saturate(pointMask*.97+.06)*(1.-.42*minute);
+float y=(v-lineY)/max(.04,width);
 float dist=abs(y);
-float aa=clamp(.45*fwidth(v),.004,.035);
-float hot=1.-smoothstep(.011,.044+aa,dist);
-float edge=1.-smoothstep(.078,.25+aa,dist);
-float mass=1.-smoothstep(.065,.58,.79*dist+.045*warp);
-float runnel=abs(y+.20-.033*sin(8.*a-.6*Clock)-.046*warp);
-float vein=1.-smoothstep(.002,.018+aa,runnel);
-float echo=1.-smoothstep(.003,.013+aa,abs(y-.131-.034*warp));
-float scorch=smoothstep(.02,.36,dist);
-float life=1.-smoothstep(.44,1.,p);
-float ash=.55*warp+.45*fine;
-float alive=smoothstep(.12,.31,tail+mass*.29+ash*(scorch*.5+p*.16)-p*.39);
-float sparks=smoothstep(.52,.86,fine)*scorch*(1.-smoothstep(.25,.67,dist));
-float glyph=(1.-smoothstep(.14,.26,abs(frac(36.*t)-.5)))*(1.-smoothstep(.035,.10,abs(y+.35)));
-float mist=saturate(mass*(.77+.51*ash)+.30*edge);
-float3 body=lerp(EdgeColor.rgb,MainColor.rgb,saturate(.28*mist+.72*edge+.18*ash));
-float filament=saturate(vein*.85+echo*.69+glyph*Rune+.45*sparks);
-float3 hue=lerp(body,lerp(MainColor.rgb,CoreColor.rgb,.65),filament);
-hue=lerp(hue,CoreColor.rgb,hot);
-float fade=smoothstep(0.,.063,t)*smoothstep(.0,.026,h-t)*smoothstep(0.,.105,v)*(1.-smoothstep(.89,1.,v));
-float pigment=max(max(.98*hot,filament),max(edge*.79,mist*.95));
-return float4(hue,Opacity*fade*alive*life*pigment);
+float aa=clamp(.46*fwidth(v),.004,.047);
+float hot=1.-smoothstep(.012,.04+aa,dist);
+float edge=1.-smoothstep(.057,.24+aa,dist);
+float ash=.61*warp+.39*fine;
+float life=1.-smoothstep(.38,1.,p);
+float lick=abs(y+.298-.12*sin(a*21.-Clock*12.+warp)-warp*.123);
+float flare=(1.-smoothstep(.004,.017+aa,lick))*smoothstep(-.24,.53,fine);
+float strand=abs(y-.123-.034*cos(8.*a-.6*Clock)+.03*warp);
+float glint=(1.-smoothstep(.004,.015+aa,strand))*smoothstep(-.36,.37,ash);
+float scorch=smoothstep(.054,.29,dist);
+float sparks=smoothstep(.51,.79,fine)*scorch*(1.-smoothstep(.3,.71,dist));
+float glyph=(1.-smoothstep(.081,.163,abs(frac(36.*t)-.5)))*(1.-smoothstep(.062,.14,abs(y+.44)));
+float3 base=lerp(EdgeColor.rgb,MainColor.rgb,saturate(.08+.81*edge+.17*ash));
+float filaments=saturate(glyph*minute+glint*.74+flare*.76+sparks*.85);
+float3 color=lerp(base,lerp(MainColor.rgb,CoreColor.rgb,.59),filaments);
+color=lerp(color,CoreColor.rgb,hot);
+float recess=saturate(-y*.92);
+float ink=1.-smoothstep(.015,.53+flame*.16,dist-ash*(.12+.16*recess));
+float fade=smoothstep(.0,.06,t)*smoothstep(.001,.027,h-t)*smoothstep(.0,.084,v)*(1.-smoothstep(.87,1.,v));
+float pigment=max(hot,max(filaments,max(edge*.78,ink*(.58+.23*ash+.12*flame))));
+float dissolve=smoothstep(.12,.33,tail+ink*.24+ash*(scorch*.61+p*.19)-p*.41);
+return float4(color,Opacity*fade*dissolve*life*pigment);
 """)
 
 def ray_mat19():
@@ -107,10 +112,18 @@ if(Mode>.5){
     softness*=width;
     taper*=saturate(k*2.4);
 }
-float3 rgb=lerp(EdgeColor.rgb,MainColor.rgb,saturate(edge*.81+a*.23));
+float3 rgb=lerp(EdgeColor.rgb,MainColor.rgb,saturate(edge*.77+a*.18));
 rgb=lerp(rgb,CoreColor.rgb*(.91+.21*a),stroke);
 float fade=1.-smoothstep(.48,1.,Progress);
-return float4(rgb,max(softness*.84,stroke)*fade*Opacity*taper);
+if(Mode>2.5){
+    float core=saturate(.4*edge+.77*stroke);
+    float cap=exp(-25.*abs(x-.93))*(1.-smoothstep(.14,.84,v));
+    rgb=lerp(EdgeColor.rgb,MainColor.rgb,.23+.61*softness);
+    rgb=lerp(rgb,CoreColor.rgb,saturate(core+cap));
+    taper=smoothstep(0.,.01,x)*(1.-smoothstep(.973,1.,x));
+    softness=saturate(softness+.23*edge+cap);
+}
+return float4(rgb,max(softness*.97,stroke)*fade*Opacity*taper);
 """)
 
 def glyph_mat19():
@@ -145,21 +158,33 @@ if(Mode<.5){
     body=saturate(track+.82*inner*split+.46*exp(-41.*abs(r-.851)));
     shadow=.35*smoothstep(.58,.72,r)*(1.-smoothstep(.84,.95,r));
 } else if(Mode<1.5){
-    float swell=.24+.67*(1.-(1.-p)*(1.-p));
+    float swell=.28+.64*(1.-(1.-p)*(1.-p));
     float d=r-swell;
     float swirl=.02*sin(a*14.+r*20.-t*7.)+.026*sin(a*27.-r*13.);
-    filigree=1.-smoothstep(.006,.024+aa,abs(d));
-    body=1.-smoothstep(.01,.091,abs(d+.039+swirl));
-    shadow=.69*exp(-12.*abs(d+.08));
+    filigree=1.-smoothstep(.003,.013+aa,abs(d));
+    body=(1.-smoothstep(.003,.073,abs(d+.03+swirl)))*(.43+.21*sin(a*23.+t*9.));
+    shadow=.51*exp(-11.*abs(d+.05));
 } else if(Mode<2.5){
     float wave=.3*sin(a*4.+r*8.)+.055*sin(r*58.+a*8.)+.031*sin(r*136.-a*16.);
     float lineDist=abs(frac(a*1.909859+wave+.5)-.5)*r;
     float glyphDist=min(abs(r-.54-.024*cos(a*24.)),abs(r-.58));
-    float cut=min(lineDist,glyphDist*.94);
+    float branch=abs(frac((a+.2*sin(11.*a+r*5.))*3.81972+.15*wave+.5)-.5)*r;
+    float cut=min(lineDist,glyphDist*.93);
+    float forks=(1.-smoothstep(.001,.012+aa,branch))*smoothstep(.38,.6,r)*(1.-smoothstep(.74,.92,r));
     float fade=1.-smoothstep(.45+.34*abs(sin(a*5.)),.96,r);
     filigree=(1.-smoothstep(.0008,.006+aa,cut))*fade;
-    body=(1.-smoothstep(.006,.031+aa,cut))*fade;
+    body=max(.74*forks,(1.-smoothstep(.006,.03+aa,cut))*fade);
     shadow=(1.-smoothstep(.019,.081,cut))*fade;
+} else if(Mode>3.5){
+    // Swirling cinders draw inwards at the foot of the pole.
+    float turn=a+1.31*Clock+3.34*r;
+    float lead=.5+.5*cos(turn*3.+.24*sin(6.*turn));
+    float stroke=pow(saturate(lead),13.)*smoothstep(.07,.23,r)*(1.-smoothstep(.54,.87,r));
+    float scallop=abs(frac(turn*.63662)-.5);
+    float jewel=1.-smoothstep(.015,.051,scallop*.88+abs(r-.904));
+    filigree=max(max(jewel,thin*.76),stroke);
+    body=max(.78*track,stroke+.56*pow(saturate(lead),5.)*smoothstep(.05,.3,r)*(1.-smoothstep(.78,.92,r)));
+    shadow=.7*(1.-smoothstep(.73,.97,r))*(1.-stroke);
 } else {
     // Electromagnetic locks. Rotate three staggered groups at different speeds.
     float teeth=abs(frac((a-t)*1.909859)-.5);
@@ -170,7 +195,8 @@ if(Mode<.5){
     filigree=max(thin,1.-smoothstep(.009,.022+aa,chevron))*gate;
     body=max(track,1.-smoothstep(.043,.069,abs(r-.782)))*gate;
     body=max(body,(1.-smoothstep(.008,.021+aa,crossAxis))*smoothstep(.18,.64,r));
-    shadow=1.-smoothstep(.0,.76,r);
+    shadow=1.-smoothstep(.42,.87,r);
+    filigree=max(filigree,(1.-smoothstep(.008,.023+aa,abs(r-.34)))*gate);
 }
 float alpha=max(max(filigree,body),.78*shadow)*bounds;
 float3 hue=lerp(EdgeColor.rgb,MainColor.rgb,body);
@@ -197,7 +223,7 @@ float dust=pow(saturate(cos(a*32.+h*9.-Clock)*sin(h*105.+a*4.+Clock)),18.);
 float stripe=exp(-114.*abs(h-.34-.06*cos(8.*a+Clock)));
 float3 rgb=lerp(float3(.006,.23,.45),float3(.15,1.29,2.32),rim);
 rgb+=float3(.84,1.6,1.67)*(ring+stripe*.7+2.*dust);
-return float4(rgb,.018+.38*rim+.17*ring+.13*stripe+.47*dust);
+return float4(rgb,.018+.38*rim+.17*ring+.13*stripe+.29*dust);
 """)
 
 def instance19(label,parent,mode,main,core,edge,amount):
@@ -220,24 +246,26 @@ def volumes19():
 float arc=sin(UV.x*37.699+Clock*8.+UV.y*4.);
 float cloud=sin(UV.x*138.23-Clock*4.7+UV.y*7.);
 float bolt=smoothstep(.71,.98,.67*arc+.31*cloud);
-float fade=pow(1.-UV.y,1.91);
-return float4(lerp(float3(1.3,.22,.015),float3(3.,1.89,.19),bolt),fade*(.19+.71*bolt));
+float fade=pow(saturate(1.-UV.y),1.21);
+return float4(lerp(float3(1.3,.22,.015),float3(3.,1.89,.19),bolt),fade*(.26+.77*bolt));
 """)
     layer_mat19('Crimson',"""
 float a=abs(dot(normalize(N),normalize(V)));
-return float4(lerp(float3(2.3,.002,.021),float3(6.6,.085,.014),smoothstep(.58,.96,a)),.97);
+float3 crimson=lerp(float3(.29,.001,.009),float3(3.9,.021,.004),smoothstep(.28,.66,a));
+return float4(lerp(crimson,float3(5.,1.12,.25),smoothstep(.77,.98,a)),.97);
 """)
     layer_mat19('Ion',"""
 float r=1.-saturate(abs(dot(normalize(N),normalize(V))));
 float plasma=saturate(.34+.26*sin(40.*UV.x+Clock*9.+10.*UV.y));
-float3 tone=lerp(float3(.29,.006,.8),float3(1.9,.68,2.8),r*r);
-return float4(tone,.115+.36*r*r+.08*plasma);
+float filaments=pow(saturate(.5+.49*sin(UV.y*39.+cos(6.283185*10.*UV.x+Clock*4.)*1.78-Clock*9.)),10.);
+float3 tone=lerp(float3(.12,.001,.38),float3(1.48,.39,2.83),r*r);
+return float4(tone+float3(.38,.081,.68)*filaments,.057+.53*r*r+.076*plasma+.11*filaments);
 """)
     layer_mat19('Void',"""
 float r=1.-saturate(abs(dot(normalize(N),normalize(V))));
 float stripe=sin(50.*UV.y-Clock*8.+UV.x*17.);
 float3 tone=lerp(float3(.014,.002,.045),float3(.61,.008,1.63),r*r);
-return float4(tone+.04*stripe*float3(.65,.01,1.),.63-.32*r);
+return float4(tone+.04*stripe*float3(.65,.01,1.),.8-.24*r);
 """)
 
 def slash_assets19(read_only):
@@ -251,13 +279,15 @@ def slash_assets19(read_only):
     violet=(.52,.035,1.84)
     shade=(.085,.002,.29)
     instances={
-        'HelixFrost':('Laser',1,blue,pale,(.008,.13,.57),.97),
-        'HelixGilt':('Laser',1,(1.52,.52,.023),gold,(.39,.067,.005),.95),
-        'Corona':('Sundial',0,blue,(1.99,1.16,.27),(.006,.054,.27),.73),
+        'HelixFrost':('Laser',1,(.0,.51,2.13),(.32,2.05,2.66),(.001,.038,.24),.99),
+        'HelixGilt':('Laser',1,(1.52,.28,.006),gold,(.23,.013,.005),.86),
+        'Corona':('Sundial',0,blue,(1.99,1.16,.27),(.006,.054,.27),.63),
         'Reticle':('Sundial',3,violet,gold,shade,1.),
         'Tail':('Laser',1,(1.2,.008,.39),(2.5,.1,.64),(.21,.004,.42),.88),
         'Ruby':('Laser',1,(2.6,.002,.013),(3.5,.07,.013),(.19,.0,.002),1.),
-        'Vortex':('Sundial',0,(1.72,.21,.006),gold,(.21,.019,.002),.84)}
+        'Magnet':('Laser',0,(.32,.008,1.94),(.96,.68,2.43),(.031,.002,.105),.97),
+        'Surge':('Laser',1,(1.09,.031,1.9),gold,(.14,.006,.61),.98),
+        'Vortex':('Sundial',4,(1.37,.17,.004),gold,(.16,.009,.004),.92)}
     if not read_only:
         volumes19()
         parent={'Slash':slash_mat19(),'Laser':ray_mat19(),'Sundial':glyph_mat19(),'Dome':glass19()}

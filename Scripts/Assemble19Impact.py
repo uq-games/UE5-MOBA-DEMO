@@ -25,12 +25,12 @@ return float4(tint,fade*(.106+.39*rim*rim));
     after.scalar(FadeTime=.34).colors(Tint=(.016,.79,1.83)).luminous('Travel echo / mote edge',"""
 float age=saturate((Clock-Birth)/max(.02,FadeTime));
 float rim=1.-saturate(abs(dot(V,N)));
-float dust=sin(UV.y*155.-age*23.)*cos(UV.x*146.+age*6.);
-float stripe=.5+.5*sin(UV.y*80.-age*36.);
+float dust=sin(UV.y*72.-age*12.)*cos(UV.x*74.+age*6.);
+float stripe=.5+.5*sin(UV.y*42.-age*23.);
 float stars=pow(saturate(dust),7.);
-float3 tone=Tint.rgb*(.44+.98*pow(rim,2.1)+stripe*.27)+float3(1.78,1.39,.55)*stars;
+float3 tone=Tint.rgb*(.19+1.21*pow(rim,2.1)+stripe*.17)+float3(1.48,1.17,.51)*stars;
 float mask=smoothstep(.0,.49,1.15-age+stripe*.17+dust*.04);
-return float4(tone,(.116+.53*pow(rim,1.8)+stars*.61)*(1.-age*.96)*mask);
+return float4(tone,(.17+.51*pow(rim,1.8)+stars*.46)*(1.-age*.96)*mask);
 """)
     cross=Shader19(fx19+'M_HitCross','TRANSLUCENT')
     cross.pin('Clock','Time').scalar(Mode=0.,Opacity=1.,Progress=0.)
@@ -46,15 +46,15 @@ float aa=clamp(fwidth(q.y),.002,.027);
 float tip=1.-smoothstep(.38,.95,abs(cut.x-.07));
 float tip2=1.-smoothstep(.15,.69,abs(cut.y+.12));
 float d=min(abs(cut.y)+abs(cut.x-.08)*.063,abs(cut.x)+abs(cut.y)*.106);
-float flash=exp(-11.*r);
+float flash=exp(-15.*r);
 float core=(1.-smoothstep(.012,.056+aa,d))*max(tip,tip2);
 float paint=(1.-smoothstep(.036,.093+aa,abs(cut.y)+abs(cut.x)*.084))*tip;
 paint=max(paint,(1.-smoothstep(.029,.092+aa,abs(cut.x)+abs(cut.y)*.124))*tip2);
 float amber=Mode*(1.-smoothstep(.009,.021+aa,abs(r-.71*p)-.024*sin(8.*atan2(q.y,q.x))));
 float3 body=lerp(EdgeColor.rgb,MainColor.rgb,saturate(paint*1.26+flash));
 body=lerp(body,float3(2.2,.87,.056),amber);
-float3 rgb=lerp(body,CoreColor.rgb,saturate(core+flash*1.9));
-float alpha=saturate(max(1.6*paint,amber*.97)+1.18*exp(-4.6*r)+core);
+float3 rgb=lerp(body,CoreColor.rgb,saturate(core+flash*1.32));
+float alpha=saturate(max(1.31*paint,amber*.77)+.86*exp(-6.2*r)+core);
 return float4(rgb,alpha*(1.-smoothstep(.64,1.,r))*Opacity*(1.-smoothstep(.26,1.,p)));
 """)
 
