@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/MobaCharacterBase.h"
+#include "Character/MobaStagePlayback.h"
 #include "MobaHeroCharacter.generated.h"
 
 class AController;
@@ -28,15 +29,20 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	void RestoreAnimationRate();
 	FGameplayTag GetWeaponCue() const { return WeaponCue; }
 	virtual bool UseSkinnedCapeForActions() const { return false; }
+	virtual bool SupportsRecallFlight() const { return false; }
+	// Read-only bot policy. The controller applies the chosen inputs through the same GAS entry points.
+	virtual void RankBotActions(struct FMobaBotPlan& Plan) const {}
+	// A valid input identifies the move and guarantees that Point is available.
+	virtual FGameplayTag GetRetreatAction(FVector& Point, float* Remaining = nullptr) const { return {}; }
+	bool GetRetreatPoint(FVector& Point, float* Remaining = nullptr) const
+	{
+		return GetRetreatAction(Point, Remaining).IsValid();
+	}
 	void SetRecoveryClip(UAnimMontage* Clip);
 	void CancelRecovery();
 	void EaseMeshHome(FVector Base);
 	void FinishMeshEase();
-	FTimerHandle EaseTimer;
-	FVector EaseBase = FVector::ZeroVector;
-	UPROPERTY(Replicated,Transient) TObjectPtr<UAnimMontage> RecoveryClip;
-	FTimerHandle HitStopTimer;
-	float SavedAnimRate = 1.f;
+	bool IsInRecovery() const { return RecoveryClip != nullptr; }
 	void StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds, TFunction<void()> OnComplete,
 	                      TFunction<void()> OnInterrupted);
 	void StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight,
@@ -48,8 +54,11 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	}
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") TObjectPtr<UAnimMontage> RecallMontage;
-	void Stage(UAnimMontage* Clip);
-	UPROPERTY(Replicated, Transient) int32 ComboIndex = 0;
+	void Stage(UAnimMontage* Clip, const FPredictionKey& Activation = FPredictionKey());
+	void PredictStage(UAnimMontage* Clip, const FPredictionKey& Activation);
+	void CancelPredictedStage(const FPredictionKey& Activation);
+	// Returns the current index, advances exactly once and copes with shorter form-specific lists.
+	int32 TakeComboIndex(int32 Count);
 
 	//~ Begin APawn / ACharacter Interface
 	virtual void PossessedBy(AController* NewController) override;
@@ -75,8 +84,15 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	UPROPERTY(ReplicatedUsing = OnRep_PendingHeal, BlueprintReadOnly, meta=(AllowPrivateAccess="true"))
 	float PendingHealAmount = 0.f;
 	UFUNCTION() void OnRep_PendingHeal();
-	UPROPERTY(ReplicatedUsing = OnRep_Stage) TObjectPtr<UAnimMontage> StageClip;
-	UFUNCTION() void OnRep_Stage(UAnimMontage* Previous);
+	FTimerHandle EaseTimer;
+	FVector EaseBase = FVector::ZeroVector;
+	UPROPERTY(Replicated,Transient) TObjectPtr<UAnimMontage> RecoveryClip;
+	FTimerHandle HitStopTimer;
+	float SavedAnimRate = 1.f;
+	UPROPERTY(Replicated, Transient) int32 ComboIndex = 0;
+	UPROPERTY(ReplicatedUsing = OnRep_Stage) FMobaMontageStage MotionStage;
+	UFUNCTION() void OnRep_Stage(const FMobaMontageStage& Previous);
+	FMobaStagePlayback Playback;
 	FVector MotionStart, MotionTarget;
 	float MotionDuration = 0, MotionTime = 0, MotionHeight = 0;
 	FTimerHandle MovementFrame;

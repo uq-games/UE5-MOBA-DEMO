@@ -1,4 +1,5 @@
 #include "Camera/MobaCameraRig.h"
+#include "Engine/World.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Pawn.h"

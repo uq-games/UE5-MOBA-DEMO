@@ -37,18 +37,17 @@ class MOBADEMO_API AMobaHeroAIController : public AAIController, public IMobaCom
 	TArray<FDefenseZone, TInlineAllocator<2>> Defenses;
 	bool InDanger(FVector Point) const;
 	FVector SafeApproach(FVector Point) const;
-	bool HasSafeAnchor() const;
-	void ReleasePole();
-	void SplitFlight();
+	FGameplayTag SafeRetreatInput() const;
+	void ReleaseCharge(FGameplayTag Input);
+	void Recast(FGameplayTag Input);
 	void Walk(FVector Goal);
 	bool Use(FGameplayTag Input);
-	bool CastCombatSkill(class AMobaHeroCharacter& Self, class UMobaAbilitySystemComponent& ASC,
-	                     AActor& TargetActor, float Reach);
+	bool TryPlan(const struct FMobaBotPlan& Plan);
 	TWeakObjectPtr<AActor> Aim;
 	TArray<TWeakObjectPtr<AActor>, TInlineAllocator<12>> SeenEnemies;
 	FVector Home = FVector::ZeroVector;
 	FVector Destination = FVector::ZeroVector;
-	FTimerHandle Release, Split;
+	FTimerHandle Release, Repeat;
 	double NextStepTime = 0.;
-	bool bHasMechs = false;
+	bool bHasSupport = false;
 };

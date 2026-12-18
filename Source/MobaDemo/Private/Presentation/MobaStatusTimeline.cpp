@@ -48,12 +48,11 @@ bool UMobaStatusTimeline::Visible(const AActor* Actor)
 bool UMobaStatusTimeline::Inspectable(FGameplayTag Tag)
 {
 	static const FGameplayTagContainer Tags = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
-	    State_CrowdControl_Stun, State_CrowdControl_Airborne, State_CrowdControl_Root, State_CrowdControl_Unstoppable,
+	    State_CrowdControl_Unstoppable,
 	    State_Combat_Untargetable, State_Ability_Recalling, State_Ability_CloudRecall, State_Debuff_LiuErSunk,
-	    State_Debuff_MiladySlow, State_Debuff_MiladyUltSlow, State_Debuff_HainuoSlow, State_Debuff_Slow,
 	    State_Mark_Hainuo, State_Mark_MiladyUlt, State_Summon_Activating, State_Ability_HainuoDomain,
 	    State_Buff_MechFrenzy, State_Buff_LiuErEnhancedAttack, State_Form_Melee});
-	return Tags.HasTagExact(Tag);
+	return Tags.HasTagExact(Tag) || MovementImpairments().HasTagExact(Tag);
 }
 void UMobaStatusTimeline::Bind(UAbilitySystemComponent* ASC)
 {

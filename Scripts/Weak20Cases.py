@@ -292,6 +292,27 @@ def expire20(server,clients,pcs):
     yield from until20('explicit stop cancels queued strike',lambda:not combat20(b)['buffered'],.17)
     yield 1.2
     values('stop keeps committed landing but cancels follow-up',events(z),[260])
+    # Force the owner into a non-playing state *before* the server's stage confirmation.
+    # This reproduces the stale confirmation branch without modifying any authoritative action.
+    owner=b.get_controlled_pawn()
+    anim=prop(owner,'mesh').get_anim_instance()
+    u.MobaMetricTools.action_starts(owner,True)
+    events(z,True)
+    assert tagged(owner,'State.Buff.LiuErEnhancedAttack') and aim(b,around(z,125,0))
+    key11(b,'F',True)
+    yield from until20('predicted heavy attack starts locally',lambda:'AM12_LiuEr_Leap' in combat20(b),.3)
+    key11(b,'F',False)
+    clip=anim.get_current_active_montage()
+    check('probe interrupts only local playback before server hit',
+          clip and clip.get_name()=='AM12_LiuEr_Leap' and not events(z))
+    anim.montage_stop(0.,clip)
+    yield 0
+    check('owner stopped the predicted instance','AM12_LiuEr_Leap' not in combat20(b))
+    yield 1.1
+    started=dict(u.MobaMetricTools.action_starts(owner,False).items())
+    log20('lateAck',dict(starts=started,hits=events(z)))
+    check('late ACK does not restart a superseded montage',started.get('AM12_LiuEr_Leap')==1,started)
+    values('owner interruption cannot undo authoritative hit',events(z),[135])
 
 def stock20(server,clients,pcs):
     x,z,b,r=prepare(server,pcs,535,490)

@@ -152,8 +152,9 @@ void UMobaAbilitySystemComponent::RefundCooldownFraction(FGameplayTag Tag, float
 UMobaGameplayAbility* UMobaAbilitySystemComponent::ActiveCombatInput() const
 {
 	using namespace MobaTags;
-	for (const auto& Tag : {Ability_Attack_Basic.GetTag(), Ability_Skill_Q.GetTag(),
-	                        Ability_Skill_W.GetTag(), Ability_Skill_E.GetTag()})
+	if (auto* Basic = ActiveInput(Ability_Attack_Basic))
+		return Basic;
+	for (const auto& Tag : SkillInputs())
 		if (auto* Active = ActiveInput(Tag))
 			return Active;
 	return nullptr;

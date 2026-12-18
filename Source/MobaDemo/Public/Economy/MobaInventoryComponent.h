@@ -39,13 +39,7 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	UFUNCTION() void OnRep_Wallet();
 	UFUNCTION() void OnRep_Inventory();
 	bool CanTrade() const;
-	struct FQuote
-	{
-		const UMobaItemDefinition* Item = nullptr;
-		TArray<int32, TInlineAllocator<6>> Slots;
-		int32 Cost = 0;
-		bool bFits = false;
-	};
+	struct FQuote;
 	FQuote Quote(FName Id) const;
 	bool bTrading = false;
 	TArray<FActiveGameplayEffectHandle> Handles;

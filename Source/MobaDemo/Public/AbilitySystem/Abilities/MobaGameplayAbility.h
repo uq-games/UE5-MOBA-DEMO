@@ -98,6 +98,8 @@ class MOBADEMO_API UMobaGameplayAbility : public UGameplayAbility
 	{
 		return GetPreviewInfo(Out);
 	}
+	virtual bool IsRecastAvailable(const UAbilitySystemComponent& ASC) const { return false; }
+
 	virtual bool StopsClickMove() const
 	{
 		return false;

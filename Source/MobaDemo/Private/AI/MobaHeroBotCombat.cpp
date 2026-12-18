@@ -1,117 +1,76 @@
 #include "AI/MobaHeroAIController.h"
 #include "AI/MobaHeroBotNodes.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "BehaviorTree/BlackboardComponent.h"
 #include "Hero/Common/MobaHeroSkill.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "Hero/LiuEr/MobaLiuErCharacter.h"
-#include "Hero/Milady/MobaMiladyCharacter.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Hero/Common/MobaBotPlan.h"
 #include "MobaGameplayTags.h"
-#include "Navigation/PathFollowingComponent.h"
 #include "Structure/MobaTurretActor.h"
 #include "Vision/MobaVision.h"
 
 using namespace MobaTags;
 
-bool AMobaHeroAIController::HasSafeAnchor() const
+FGameplayTag AMobaHeroAIController::SafeRetreatInput() const
 {
-	const auto* Hero = Cast<AMobaHainuo>(GetPawn());
-	if (!Hero || !Hero->CanRecall())
-		return false;
-	const FVector Point = Hero->Anchor->RecordedLocation;
+	const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	FVector Point;
+	const FGameplayTag Input = Hero ? Hero->GetRetreatAction(Point) : FGameplayTag();
+	if (!Input.IsValid())
+		return {};
 	for (const auto& Zone : Defenses)
 		if (FVector::Dist2D(Point, Zone.Center) < Zone.Radius + 120.f)
-			return false;
+			return {};
 	for (const auto& Weak : SeenEnemies)
 		if (const auto* Enemy = Weak.Get(); Enemy && UMobaVisionSubsystem::CanSee(Hero, Enemy) &&
 		    FVector::Dist2D(Point, Enemy->GetActorLocation()) < 440.)
-			return false;
-	return true;
+			return {};
+	return Input;
 }
 
-void AMobaHeroAIController::ReleasePole()
+void AMobaHeroAIController::ReleaseCharge(FGameplayTag Input)
 {
 	const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
 	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-	auto* W = ASC ? Cast<UMobaHeroSkill>(ASC->ActiveInput(Ability_Skill_W)) : nullptr;
-	if (!HasAuthority() || !W || !ASC->HasMatchingGameplayTag(State_Ability_LiuErWCharging))
+	auto* Skill = ASC ? Cast<UMobaHeroSkill>(ASC->ActiveInput(Input)) : nullptr;
+	if (!HasAuthority() || !Skill || ASC->GetAvatarActor() != Hero || !Skill->IsCharging(*ASC))
 		return;
 	auto* Target = GetCombatAimTarget();
 	if (!Target || InDanger(Target->GetActorLocation()))
 	{
-		W->K2_CancelAbility();
+		Skill->K2_CancelAbility();
 		return;
 	}
-	// The W rectangle starts at the landing point. Aim short of the target
-	// so a stationary enemy is inside the strike, never on its zero-length boundary.
-	const FVector Delta = Target->GetActorLocation() - Hero->GetActorLocation();
-	const FVector Landing = Target->GetActorLocation() - Delta.GetSafeNormal2D() * FMath::Min(110., Delta.Size2D() * .4);
-	if (!W->TryHandleActiveInputRelease(Ability_Skill_W, Landing))
-		W->K2_CancelAbility();
+	const FVector Point = Skill->BotReleasePoint(Hero->GetActorLocation(), Target->GetActorLocation());
+	if (!Skill->TryHandleActiveInputRelease(Input, Point))
+		Skill->K2_CancelAbility();
 }
 
-void AMobaHeroAIController::SplitFlight()
+void AMobaHeroAIController::Recast(FGameplayTag Input)
 {
-	if (auto* Hero = Cast<AMobaMilady>(GetPawn()); HasAuthority() && Hero && !Hero->IsDead())
-		Hero->SplitOnAuthority();
+	const auto* Hero = Cast<AMobaHeroCharacter>(GetPawn());
+	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
+	if (!HasAuthority() || !ASC || ASC->GetAvatarActor() != Hero || Hero->IsDead())
+		return;
+	if (const auto* Skill = Cast<UMobaHeroSkill>(ASC->GetAbilityByInputTag(Input)))
+		Skill->TryHandlePressedRecast(*ASC, Input, Hero->GetActorLocation());
 }
 
-bool AMobaHeroAIController::CastCombatSkill(AMobaHeroCharacter& Self, UMobaAbilitySystemComponent& ASC,
-                                             AActor& TargetActor, float Reach)
+bool AMobaHeroAIController::TryPlan(const FMobaBotPlan& Plan)
 {
-	const FVector Here = Self.GetActorLocation();
-	const FVector Point = TargetActor.GetActorLocation();
-	const float D = FVector::Dist2D(Here, Point);
-	const auto* Stats = Self.GetAttributeSet();
-	const auto* Rival = Cast<AMobaHeroCharacter>(&TargetActor);
-	const auto* Opponent = Rival ? Rival->GetAttributeSet() : nullptr;
-	const bool bWeak = Opponent && Opponent->GetHealth() < .4f * Opponent->GetMaxHealth();
-	const bool bBuilding = TargetActor.IsA<AMobaDefensiveStructure>();
-	auto Range = [&](FGameplayTag Tag) {
-		const auto* GA = ASC.GetAbilityByInputTag(Tag);
-		return GA ? GA->GetCastRangeFor(ASC) : 0.f;
-	};
-	if (Self.IsA<AMobaLiuErCharacter>())
+	for (const auto& Option : Plan.Options)
 	{
-		if (!bBuilding && D < Range(Ability_Skill_Q) && Use(Ability_Skill_Q))
-			return true;
-		if (IMobaCombatUnitInterface::EdgeDistance(Self, TargetActor) <= Reach &&
-		    ASC.HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack) && !InDanger(Point) && Use(Ability_Attack_Basic))
-			return true;
-		if (Rival && Stats->GetEnergy() >= 30 && D < 400 && Use(Ability_Skill_E))
-			return true;
-		if (!bBuilding && (bWeak || D > 340) && D < Range(Ability_Skill_W) + 150 &&
-		    !InDanger(Point) && Use(Ability_Skill_W))
+		if (!Use(Option.Input))
+			continue;
+		if (Option.FollowUp != FMobaBotPlan::EFollowUp::None)
 		{
-			GetWorldTimerManager().SetTimer(Release, this, &AMobaHeroAIController::ReleasePole, .4f, false);
-			return true;
+			const bool bRelease = Option.FollowUp == FMobaBotPlan::EFollowUp::Release;
+			const auto Action = bRelease ? &AMobaHeroAIController::ReleaseCharge : &AMobaHeroAIController::Recast;
+			GetWorldTimerManager().SetTimer(bRelease ? Release : Repeat,
+				FTimerDelegate::CreateUObject(this, Action, Option.Input), Option.Delay, false);
 		}
-	}
-	else if (Self.IsA<AMobaHainuo>())
-	{
-		const bool bMelee = ASC.HasMatchingGameplayTag(State_Form_Melee);
-		if (!bBuilding && D < (bMelee ? 300.f : Range(Ability_Skill_Q)) && Use(Ability_Skill_Q))
-			return true;
-		if (!bMelee && Stats->GetHealth() > Stats->GetMaxHealth() * .6f && Rival &&
-		    (D < 360 || (bWeak && D < 790)) && !InDanger(Here + 450 * (Point - Here).GetSafeNormal2D()))
-			return Use(Ability_Skill_W);
-	}
-	else if (auto* Hero = Cast<AMobaMilady>(&Self))
-	{
-		if (bHasMechs && (Rival || bBuilding) && D <= Range(Ability_Skill_E) && Use(Ability_Skill_E))
-			return true;
-		const bool bDeploy = D <= Range(Ability_Skill_W) && Hero->Charges && Hero->Charges->State.Current > 0;
-		if (bDeploy && !bHasMechs && Use(Ability_Skill_W))
-			return true;
-		if (!bBuilding && D < Range(Ability_Skill_Q) && Use(Ability_Skill_Q))
-		{
-			GetWorldTimerManager().SetTimer(Split, this, &AMobaHeroAIController::SplitFlight, .45f, false);
-			return true;
-		}
-		return bDeploy && Use(Ability_Skill_W);
+		return true;
 	}
 	return false;
 }
@@ -127,7 +86,7 @@ void AMobaHeroAIController::CombatAndPush()
 	auto* Target = GetCombatAimTarget();
 	const auto* Attack = ASC->GetAbilityByInputTag(Ability_Attack_Basic);
 	if (Target && Attack && Target == Board->GetValueAsObject(MobaBB::Target) &&
-	    Target->IsA<AMobaHeroCharacter>() && Self->RecoveryClip && ASC->ActiveInput(Ability_Attack_Basic))
+	    Target->IsA<AMobaHeroCharacter>() && Self->IsInRecovery() && ASC->ActiveInput(Ability_Attack_Basic))
 	{
 		// The montage can outlive the attack cooldown. Only the post-contact recovery
 		// is cancellable, so this cannot skip the shot, its cost, or its cooldown.
@@ -145,14 +104,22 @@ void AMobaHeroAIController::CombatAndPush()
 	}
 	const float Reach = Attack->GetCastRangeFor(*ASC);
 	const float Edge = IMobaCombatUnitInterface::EdgeDistance(*Self, *Target);
-	if (CastCombatSkill(*Self, *ASC, *Target, Reach))
+	const FVector Here = Self->GetActorLocation();
+	const FVector Point = Target->GetActorLocation();
+	const auto* Rival = Cast<AMobaHeroCharacter>(Target);
+	const auto* Opponent = Rival ? Rival->GetAttributeSet() : nullptr;
+	const bool bWeak = Opponent && Opponent->GetHealth() < .4f * Opponent->GetMaxHealth();
+	const auto Danger = [this](FVector Position) { return InDanger(Position); };
+	FMobaBotPlan Plan{*ASC, *Self->GetAttributeSet(), Danger, Here, Point, float(FVector::Dist2D(Here, Point)),
+	                  Edge, Reach, Rival != nullptr, bWeak, Target->IsA<AMobaDefensiveStructure>(), bHasSupport};
+	Self->RankBotActions(Plan);
+	if (TryPlan(Plan))
 		return;
 	if (Edge > Reach)
 	{
 		Walk(Board->GetValueAsVector(MobaBB::Destination));
 		return;
 	}
-	const FVector Here = Self->GetActorLocation();
 	const bool bCanStrike = ASC->CanActivateAbilityByInputTag(Ability_Attack_Basic);
 	if (Reach > 400.f && Target->IsA<AMobaHeroCharacter>() && Edge < .77f * Reach &&
 	    GetWorld()->GetTimeSeconds() >= NextStepTime && (!bCanStrike || Edge < .52f * Reach))
@@ -165,8 +132,7 @@ void AMobaHeroAIController::CombatAndPush()
 		Walk(SafeApproach(Here + Step));
 		return;
 	}
-	if (bCanStrike && (!ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack) ||
-	                   !InDanger(Target->GetActorLocation())))
+	if (bCanStrike && Plan.bSafeToAttack)
 		Use(Ability_Attack_Basic);
 	else
 		StopMovement();

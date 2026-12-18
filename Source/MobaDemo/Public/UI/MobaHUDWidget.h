@@ -2,51 +2,20 @@
 
 #include "Blueprint/UserWidget.h"
 #include "UI/MobaDamageLag.h"
+#include "UI/MobaSkillSlotViewState.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
 #include "TimerManager.h"
-#include "Styling/SlateColor.h"
 #include "MobaHUDWidget.generated.h"
 
 class AGameStateBase;
+class APlayerController;
+class UWorld;
 class AMobaPlayerState;
 class UMobaAbilitySystemComponent;
 class UProgressBar;
 class UTextBlock;
 struct FOnAttributeChangeData;
-
-USTRUCT(BlueprintType)
-struct MOBADEMO_API FMobaSkillSlotViewState
-{
-	GENERATED_BODY()
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	FGameplayTag InputTag;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bGranted = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bIsReady = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bIsOnCooldown = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	float CooldownRemaining = 0.0f;
-	UPROPERTY(BlueprintReadOnly) int32 CurrentCharges = 0;
-	UPROPERTY(BlueprintReadOnly) int32 MaxCharges = 0;
-	UPROPERTY(BlueprintReadOnly) float RechargeRemaining = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	float CooldownDuration = 0.0f;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bCanAffordCost = false;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Skill")
-	bool bBlockedByOwnerState = false;
-};
 
 UCLASS(Abstract, Blueprintable)
 class MOBADEMO_API UMobaHUDWidget : public UUserWidget
@@ -56,9 +25,14 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
   public:
 	UFUNCTION() void ToggleShop();
 	UFUNCTION() void BuyRecommended();
+	void ShowScoreboard(bool Show);
+	UFUNCTION(BlueprintCallable) void RequestRematch();
+	void Announce(FGameplayTag EventType, FGameplayTag TeamTag);
+	void BindToPlayerState(AMobaPlayerState* PlayerState);
+
+  private:
 	UFUNCTION() void Solo();
 	void RefreshDock();
-	void ShowScoreboard(bool Show);
 	void UpdateScoreboard();
 	FName TooltipHero;
 	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
@@ -68,9 +42,8 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	TArray<FGameplayTag> Feed;
 	TArray<double> FeedExpiry;
 
-	UFUNCTION(BlueprintCallable) void RequestRematch();
+  protected:
 	UFUNCTION(BlueprintImplementableEvent) void OnMatchAnnouncement(FGameplayTag EventType, FGameplayTag TeamTag);
-	void Announce(FGameplayTag EventType, FGameplayTag TeamTag);
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<class UButton> RematchButton;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> BattleNews;
 	double NewsDeadline = 0;
@@ -91,9 +64,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> WalletText;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> ExperienceBar;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> ShopPanel;
-	void BindToPlayerState(AMobaPlayerState* PlayerState);
 
-  protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "UI")
 	void OnMatchEnded(bool bLocalPlayerWon, FGameplayTag WinningTeamTag);
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UWidget> ResultBackdrop;
@@ -104,9 +75,6 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RedScore;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RespawnCountdown;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> SkillCooldown;
-	UPROPERTY(EditDefaultsOnly, Category = "UI|Skills") FGameplayTag FeaturedInputTag;
-	UPROPERTY(EditDefaultsOnly, Category = "UI|Skills") FText ReadySkillLabel;
-	UPROPERTY(EditDefaultsOnly, Category = "UI|Skills") FText BlockedSkillLabel;
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> DamageLagBar;
@@ -149,6 +117,8 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	double ResultStartTime = 0.0;
 	FTimerHandle ResultAnimationTimer;
 	void BindGameState(AGameStateBase* GameState);
+	void UnbindGameState();
+	void UnbindWorld();
 	void BindRoster();
 	void UnbindRoster();
 	void UnbindPlayerState();
@@ -160,6 +130,8 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 
 	TWeakObjectPtr<AMobaPlayerState> OwnState;
 	TWeakObjectPtr<UMobaAbilitySystemComponent> OwnASC;
+	TWeakObjectPtr<APlayerController> BoundController;
+	TWeakObjectPtr<UWorld> BoundWorld;
 	TWeakObjectPtr<AGameStateBase> BoundGameState;
 	TArray<TWeakObjectPtr<AMobaPlayerState>> ScorePlayers;
 	TArray<TPair<FGameplayAttribute, FDelegateHandle>> AttributeBindings;

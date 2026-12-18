@@ -1,9 +1,20 @@
 #pragma once
 
+#include "Containers/ArrayView.h"
 #include "NativeGameplayTags.h"
 
 namespace MobaTags
 {
+// Stable order for the selection preview, combat input and move cancellation.
+MOBADEMO_API TConstArrayView<FGameplayTag> SkillInputs();
+
+// The same state can block movement and casting. Do not treat roots as silences,
+// or a combo lock as a root. Individual GAs may override the inherited defaults.
+enum class EBlockedAction : uint8 { Movement, Ability, Recall };
+MOBADEMO_API FGameplayTagContainer DefaultBlockers(EBlockedAction Action);
+
+// Timed movement impairments removed on neutral reset and shown on the overhead timeline.
+const FGameplayTagContainer& MovementImpairments();
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_CrowdControl_Unstoppable);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_CrowdControl_Root);
 UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_CrowdControl_Airborne);

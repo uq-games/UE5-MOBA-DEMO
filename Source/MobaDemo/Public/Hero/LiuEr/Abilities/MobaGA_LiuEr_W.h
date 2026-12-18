@@ -32,5 +32,6 @@ class MOBADEMO_API UMobaGA_LiuEr_W : public UMobaGA_LiuErBase
 	virtual float ChargeDuration() const override { return 1.5f; }
 	virtual bool TryHandleActiveInputRelease(const FGameplayTag& Input, const FVector& Point) override;
 	virtual bool TryHandleCursorRedirect(const FVector& Point) override;
+	virtual FVector BotReleasePoint(const FVector& Origin, const FVector& Target) const override;
 	virtual bool IsCharging(const UAbilitySystemComponent& ASC) const override;
 };

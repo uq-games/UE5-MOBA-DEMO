@@ -1,4 +1,5 @@
-#include "Hero/MobaHeroDefinition.h"
+#include "Hero/MobaHeroAnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "AbilitySystemComponent.h"
 #include "Character/MobaHeroCharacter.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -38,7 +39,10 @@ void UMobaHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	if (!Hero)
 		return;
 	const auto* ASC = Hero->GetAbilitySystemComponent();
-	auto Has = [ASC](FGameplayTag Tag) { return ASC && ASC->HasMatchingGameplayTag(Tag); };
+	auto Has = [ASC](FGameplayTag Tag)
+	{
+		return ASC && ASC->HasMatchingGameplayTag(Tag);
+	};
 	const bool bWasDisabled = bDead || bAirborne || bStunned;
 	bDead = Hero->IsDead() || Has(MobaTags::State_Dead);
 	bAirborne = !bDead && (Has(MobaTags::State_CrowdControl_Airborne) || Hero->GetCharacterMovement()->IsFalling());

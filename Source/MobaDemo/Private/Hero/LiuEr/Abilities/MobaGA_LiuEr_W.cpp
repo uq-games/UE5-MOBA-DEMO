@@ -1,15 +1,11 @@
 #include "Hero/LiuEr/Abilities/MobaGA_LiuEr_W.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Components/CapsuleComponent.h"
-#include "Economy/MobaRecovery.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "MobaGameplayTags.h"
 #include "Presentation/MobaSkillIndicator.h"
 #include "Combat/MobaCombatAimInterface.h"
-#include "Vision/MobaVision.h"
 
 using namespace MobaTags;
 
@@ -23,6 +19,13 @@ bool UMobaGA_LiuEr_W::BeginSequence(AActor *Source) {
                                         &UMobaGA_LiuEr_W::Advance, .05f, true);
   return true;
 }
+FVector UMobaGA_LiuEr_W::BotReleasePoint(const FVector& Origin, const FVector& Target) const
+{
+	// Strike starts at the landing point. Aim short to keep the victim inside the rectangle.
+	const FVector Delta = Target - Origin;
+	return Target - Delta.GetSafeNormal2D() * FMath::Min(110., Delta.Size2D() * .4);
+}
+
 bool UMobaGA_LiuEr_W::IsCharging(const UAbilitySystemComponent &ASC) const {
   return ASC.HasMatchingGameplayTag(State_Ability_LiuErWCharging);
 }

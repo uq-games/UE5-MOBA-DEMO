@@ -2,7 +2,7 @@
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/MobaHeroCharacter.h"
-#include "Economy/MobaRecovery.h"
+#include "AbilitySystem/Effects/MobaRecoveryEffect.h"
 #include "Framework/MobaGameState.h"
 #include "MobaGameplayTags.h"
 #include "TimerManager.h"

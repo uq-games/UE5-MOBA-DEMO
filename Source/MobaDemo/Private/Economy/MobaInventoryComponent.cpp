@@ -98,6 +98,15 @@ bool UMobaInventoryComponent::CanTrade() const
 	return false;
 }
 
+struct UMobaInventoryComponent::FQuote
+{
+	// Borrowed from the active catalog for one synchronous call; never stored in the component.
+	const UMobaItemDefinition* Item = nullptr;
+	TArray<int32, TInlineAllocator<6>> Slots;
+	int32 Cost = 0;
+	bool bFits = false;
+};
+
 UMobaInventoryComponent::FQuote UMobaInventoryComponent::Quote(FName Id) const
 {
 	const auto* Rules = Config();

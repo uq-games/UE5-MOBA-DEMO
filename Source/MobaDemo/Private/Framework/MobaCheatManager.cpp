@@ -1,4 +1,5 @@
 #include "Framework/MobaCheatManager.h"
+#include "Misc/CommandLine.h"
 #include "Framework/MobaPlayerController.h"
 #include "Framework/MobaPlayerState.h"
 #include "Framework/MobaGameState.h"

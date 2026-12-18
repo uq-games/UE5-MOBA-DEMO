@@ -20,7 +20,7 @@ AMobaMinionAIController::AMobaMinionAIController()
 {
 	AttackInputTag = MobaTags::Ability_Attack_Basic;
 }
-void AMobaMinionAIController::OnPossess(APawn *NewPawn)
+void AMobaMinionAIController::OnPossess(APawn* NewPawn)
 {
 	Super::OnPossess(NewPawn);
 	if (!HasAuthority())
@@ -28,7 +28,7 @@ void AMobaMinionAIController::OnPossess(APawn *NewPawn)
 	WaypointIndex = AttackCount = 0;
 	NextAttack = AssistUntil = SidestepUntil = EngageNearbyUntil = 0.;
 	SampleStart = -1.;
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.AddUObject(this, &AMobaMinionAIController::OnDamage);
 	auto* Unit = Cast<AMobaMinionCharacter>(NewPawn);
 	UBehaviorTree* Tree = Unit ? Unit->BehaviorTreeAsset.Get() : nullptr;
@@ -46,26 +46,34 @@ void AMobaMinionAIController::OnUnPossess()
 	StopMovement();
 	LeashedHero.Reset();
 	IgnoreHeroUntil = 0;
-	if (auto *GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
+	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
 		GM->OnUnitDamaged.RemoveAll(this);
 	Target.Reset();
 	Aggressor.Reset();
 	MoveGoal.Reset();
 	Super::OnUnPossess();
 }
-FVector AMobaMinionAIController::GetCombatAimDirection(const APawn &Avatar) const
+AActor* AMobaMinionAIController::GetCombatAimTarget() const
 {
-	return Target.IsValid() ? (Target->GetActorLocation() - Avatar.GetActorLocation()).GetSafeNormal2D()
-							: Avatar.GetActorForwardVector();
+	auto* Enemy = Target.Get();
+	return IMobaCombatUnitInterface::CanAcquire(GetPawn(), Enemy) ? Enemy : nullptr;
 }
-void AMobaMinionAIController::OnDamage(AActor &Victim, AActor *Attacker, float)
+
+FVector AMobaMinionAIController::GetCombatAimDirection(const APawn& Avatar) const
 {
-	auto *Minion = Cast<AMobaMinionCharacter>(GetPawn());
-	const auto *Unit = Cast<IMobaCombatUnitInterface>(&Victim);
+	if (const auto* Enemy = GetCombatAimTarget())
+		return (Enemy->GetActorLocation() - Avatar.GetActorLocation()).GetSafeNormal2D();
+	return Avatar.GetActorForwardVector();
+}
+
+void AMobaMinionAIController::OnDamage(AActor& Victim, AActor* Attacker, float)
+{
+	auto* Minion = Cast<AMobaMinionCharacter>(GetPawn());
+	const auto* Unit = Cast<IMobaCombatUnitInterface>(&Victim);
 	if (!Minion || !Unit || !Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
-		!IMobaCombatUnitInterface::CanAttack(Minion, Attacker) || !UMobaVisionSubsystem::CanSee(Minion,Attacker) ||
-		!CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) || Minion->IsHostileTo(&Victim) ||
-		IMobaCombatUnitInterface::EdgeDistance(*Minion, Victim) > AggroRadius)
+	    !IMobaCombatUnitInterface::CanAcquire(Minion, Attacker) ||
+	    !CastChecked<IMobaCombatUnitInterface>(Attacker)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) ||
+	    Minion->IsHostileTo(&Victim) || IMobaCombatUnitInterface::EdgeDistance(*Minion, Victim) > AggroRadius)
 		return;
 	if (IMobaCombatUnitInterface::EdgeDistance(*Minion, *Attacker) <= AggroRadius)
 	{
@@ -134,8 +142,9 @@ void AMobaMinionAIController::EvaluateLane()
 	Range = Ability->GetCastRange();
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FVector Here = Minion->GetActorLocation();
-	auto Available = [&](AActor* A) {
-		return IMobaCombatUnitInterface::CanAttack(Minion, A) && UMobaVisionSubsystem::CanSee(Minion, A) &&
+	auto Available = [&](AActor* A)
+	{
+		return IMobaCombatUnitInterface::CanAcquire(Minion, A) &&
 		       IMobaCombatUnitInterface::EdgeDistance(*Minion, *A) <= AggroRadius &&
 		       !(LeashedHero.Get() == A && Now < IgnoreHeroUntil);
 	};
@@ -146,8 +155,9 @@ void AMobaMinionAIController::EvaluateLane()
 	}
 	AActor* Enemy = SelectPriorityTarget();
 	if (!Available(Enemy))
-		Enemy = Now < AssistUntil && Available(Aggressor.Get()) ? Aggressor.Get() :
-		        IMobaCombatUnitInterface::FindTarget(*Minion, AggroRadius, false);
+		Enemy = Now < AssistUntil && Available(Aggressor.Get())
+		            ? Aggressor.Get()
+		            : IMobaCombatUnitInterface::FindTarget(*Minion, AggroRadius, false);
 	if (!Available(Enemy))
 		Enemy = nullptr;
 	// A distant priority target can be screened by the tower or a packed wave.
@@ -158,7 +168,8 @@ void AMobaMinionAIController::EvaluateLane()
 	if (Target.Get() != Enemy)
 		EngagementOrigin = Here;
 	if (Enemy && CastChecked<IMobaCombatUnitInterface>(Enemy)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Hero) &&
-	    FVector::Dist2D(Here, EngagementOrigin) > LeashDistance && IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > Range)
+	    FVector::Dist2D(Here, EngagementOrigin) > LeashDistance &&
+	    IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > Range)
 	{
 		LeashedHero = Enemy;
 		IgnoreHeroUntil = Now + 2.;
@@ -175,9 +186,9 @@ void AMobaMinionAIController::AttackTarget()
 {
 	auto* Minion = Cast<AMobaMinionCharacter>(GetPawn());
 	auto* Board = GetBlackboardComponent();
-	auto* Enemy = Cast<AActor>(Board->GetValueAsObject(MobaBB::Target));
-	if (!Minion || !IMobaCombatUnitInterface::CanAttack(Minion, Enemy) || Minion->IsMoveCommandBlocked() ||
-	    !UMobaVisionSubsystem::CanSee(Minion, Enemy) || IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > Range)
+	auto* Enemy = GetCombatAimTarget();
+	if (!HasAuthority() || !Board || !Minion || !Enemy || Board->GetValueAsObject(MobaBB::Target) != Enemy ||
+	    Minion->IsMoveCommandBlocked() || IMobaCombatUnitInterface::EdgeDistance(*Minion, *Enemy) > Range)
 		return;
 	SampleStart = -1.;
 	SidestepUntil = 0.;
@@ -192,18 +203,21 @@ void AMobaMinionAIController::AttackTarget()
 		++AttackCount;
 		Minion->PlayAttack();
 		NextAttack = Now + FMath::Max(AttackInterval, .1f) *
-		                  (ASC->HasMatchingGameplayTag(MobaTags::State_Buff_MechFrenzy) ? .5f : 1.f);
+		                       (ASC->HasMatchingGameplayTag(MobaTags::State_Buff_MechFrenzy) ? .5f : 1.f);
 	}
 }
 
 void AMobaMinionAIController::PushLane()
 {
 	auto* Unit = Cast<AMobaMinionCharacter>(GetPawn());
-	if (!Unit || Unit->IsMoveCommandBlocked())
-		return;
 	auto* Board = GetBlackboardComponent();
-	auto* Enemy = Cast<AActor>(Board->GetValueAsObject(MobaBB::Target));
-	auto* Goal = IMobaCombatUnitInterface::CanAttack(Unit, Enemy) ? Enemy : Cast<AActor>(Board->GetValueAsObject(MobaBB::Goal));
+	if (!HasAuthority() || !Board || !Unit || Unit->IsMoveCommandBlocked())
+		return;
+	// The service may have evaluated an enemy one tick before they entered brush.
+	auto* Enemy = GetCombatAimTarget();
+	auto* Goal = Enemy && Enemy == Board->GetValueAsObject(MobaBB::Target)
+	                 ? Enemy
+	                 : Cast<AActor>(Board->GetValueAsObject(MobaBB::Goal));
 	if (IsValid(Goal))
 		Advance(*Unit, *Goal, Goal == Enemy ? FMath::Max(5.f, Range - 40.f) : 60.f, GetWorld()->GetTimeSeconds());
 }
@@ -218,9 +232,11 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 	const FVector Toward = (Center - Here).GetSafeNormal2D();
 	const float Side = (Unit.GetUniqueID() & 1) ? 1.f : -1.f;
 	FNavLocation Point;
-	auto Move = [&](float Radius) {
+	auto Move = [&](float Radius)
+	{
 		GetBlackboardComponent()->SetValueAsVector(MobaBB::Destination, Point.Location);
-		return MoveToLocation(Point.Location, Radius, false, true, false, false, nullptr, true) != EPathFollowingRequestResult::Failed;
+		return MoveToLocation(Point.Location, Radius, false, true, false, false, nullptr, true) !=
+		       EPathFollowingRequestResult::Failed;
 	};
 	const bool Progress = SampleStart < 0. || FVector::Dist2D(Here, SampleLocation) >= 20.;
 	if (Progress || Now - SampleStart >= .85)
@@ -231,17 +247,19 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 		{
 			MoveGoal.Reset();
 			EngageNearbyUntil = Now + AttackInterval;
-			UE_LOG(LogTemp, Verbose, TEXT("Lane recovery %s goal=%s edge=%.1f range=%.1f"),
-			       *Unit.GetName(), *Goal.GetName(), IMobaCombatUnitInterface::EdgeDistance(Unit, Goal), Range);
+			UE_LOG(LogTemp, Verbose, TEXT("Lane recovery %s goal=%s edge=%.1f range=%.1f"), *Unit.GetName(),
+			       *Goal.GetName(), IMobaCombatUnitInterface::EdgeDistance(Unit, Goal), Range);
 			const FCollisionQueryParams Query(SCENE_QUERY_STAT(LaneSidestep), false, &Unit);
 			const auto Space = FCollisionShape::MakeSphere(Unit.GetSimpleCollisionRadius() - 3.f);
 			for (const float Turn : {35.f, -35.f, 60.f, -60.f})
 			{
 				const FVector Step = Toward.RotateAngleAxis(Turn * Side, FVector::UpVector) * 180.;
-				if (Nav->ProjectPointToNavigation(Here + Step, Point, FVector(50,50,250)) &&
+				if (Nav->ProjectPointToNavigation(Here + Step, Point, FVector(50, 50, 250)) &&
 				    FVector::DotProduct(Point.Location - Here, Toward) > 55. &&
-				    !GetWorld()->SweepTestByObjectType(Here, FVector(Point.Location.X,Point.Location.Y,Here.Z),
-				        FQuat::Identity, FCollisionObjectQueryParams(ECC_MobaCreep), Space, Query) && Move(12))
+				    !GetWorld()->SweepTestByObjectType(Here, FVector(Point.Location.X, Point.Location.Y, Here.Z),
+				                                       FQuat::Identity, FCollisionObjectQueryParams(ECC_MobaCreep),
+				                                       Space, Query) &&
+				    Move(12))
 				{
 					SidestepUntil = Now + .38;
 					return;
@@ -262,19 +280,21 @@ void AMobaMinionAIController::Advance(APawn& Unit, AActor& Goal, float Acceptanc
 			for (float Fan : {Angle, -Angle, 0.f, 55.f, -55.f})
 			{
 				const FVector Spot = Center - Toward.RotateAngleAxis(Fan, FVector::UpVector) * (Edge + Extra);
-				if (!Nav->ProjectPointToNavigation(Spot, Point, FVector(85,85,340)))
+				if (!Nav->ProjectPointToNavigation(Spot, Point, FVector(85, 85, 340)))
 					continue;
 				const double D = FVector::Dist2D(Point.Location, Center);
 				if (D > Edge && D < Structure->GetCombatRadius() + Range - 12 &&
-				    !GetWorld()->OverlapAnyTestByObjectType(Point.Location + FVector(0,0,Unit.GetSimpleCollisionHalfHeight()),
-				        FQuat::Identity, FCollisionObjectQueryParams(ECC_MobaCreep), Space, Query) && Move(10))
+				    !GetWorld()->OverlapAnyTestByObjectType(
+				        Point.Location + FVector(0, 0, Unit.GetSimpleCollisionHalfHeight()), FQuat::Identity,
+				        FCollisionObjectQueryParams(ECC_MobaCreep), Space, Query) &&
+				    Move(10))
 					return;
 			}
-		if (Nav->ProjectPointToNavigation(Center - Toward * (Edge + 95), Point, FVector(180,180,350)))
+		if (Nav->ProjectPointToNavigation(Center - Toward * (Edge + 95), Point, FVector(180, 180, 350)))
 			Move(10);
 		return;
 	}
-	if (Nav->ProjectPointToNavigation(Center, Point, FVector(100,100,300)))
+	if (Nav->ProjectPointToNavigation(Center, Point, FVector(100, 100, 300)))
 	{
 		GetBlackboardComponent()->SetValueAsVector(MobaBB::Destination, Point.Location);
 		if (&Goal == Target.Get())

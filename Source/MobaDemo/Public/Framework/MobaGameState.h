@@ -42,6 +42,7 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly) double HeroSelectEndTime = 0;
 	UPROPERTY(Replicated) double BattleStart = 0;
 	const UMobaHeroDefinition* Hero(FName Id) const;
+	FName FirstPlayableHero(FName Excluding = NAME_None) const;
 	void StartBattle();
 	UPROPERTY(EditDefaultsOnly, Category = "Vision") TSubclassOf<class UGameplayEffect> RevealEffect;
 	UPROPERTY(EditDefaultsOnly, Category = "Vision") TObjectPtr<class UMaterialInterface> BushMaterial;

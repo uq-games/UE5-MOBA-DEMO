@@ -1,13 +1,8 @@
 #include "Hero/LiuEr/Abilities/MobaGA_LiuEr_Attack.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Components/CapsuleComponent.h"
-#include "Economy/MobaRecovery.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "MobaGameplayTags.h"
-#include "Vision/MobaVision.h"
 
 using namespace MobaTags;
 
@@ -47,8 +42,7 @@ bool UMobaGA_LiuEr_Attack::BeginSequence(AActor *Source) {
             Hero->GetActorLocation() + Hero->GetActorForwardVector() * 96.f;
         Impact(GameplayCue_LiuEr_Finisher, Point, 210);
         auto *Victim = Lock.Get();
-        if (CanHit(Hero, Victim) &&
-            UMobaVisionSubsystem::CanSee(Hero, Victim) &&
+        if (CanSelect(Hero, Victim) &&
             IMobaCombatUnitInterface::EdgeDistance(*Hero, *Victim) <= 185 &&
             ApplyBasicAttackDamage(Victim, 2.25f * CalculateSkillDamage(),
                                    true))

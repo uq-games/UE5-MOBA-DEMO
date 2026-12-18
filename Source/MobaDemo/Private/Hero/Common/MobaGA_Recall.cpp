@@ -1,20 +1,15 @@
 #include "Hero/Common/MobaGA_Recall.h"
-#include "Hero/LiuEr/MobaLiuErCharacter.h"
+#include "TimerManager.h"
+#include "Character/MobaHeroCharacter.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "AbilitySystem/MobaAttributeSet.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "Economy/MobaRecovery.h"
 #include "NavigationPath.h"
 #include "GameFramework/PlayerStart.h"
 #include "EngineUtils.h"
-#include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "GameplayPrediction.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NavigationSystem.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 
 using namespace MobaTags;
@@ -26,8 +21,7 @@ UMobaGA_Recall::UMobaGA_Recall()
 	FGameplayTagContainer Tags(Ability_Combat_Interruptible);
 	Tags.AddTag(Ability_Utility_Recall);
 	SetAssetTags(Tags);
-	ActivationBlockedTags.AddTag(State_Combat_Casting);
-	ActivationBlockedTags.AddTag(State_Ability_LiuErUltChanneling);
+	ActivationBlockedTags.AppendTags(MobaTags::DefaultBlockers(MobaTags::EBlockedAction::Recall));
 }
 bool UMobaGA_Recall::SetState(TSubclassOf<UGameplayEffect> Effect)
 {
@@ -64,10 +58,11 @@ void UMobaGA_Recall::ActivateAbility(FGameplayAbilitySpecHandle H, const FGamepl
 }
 void UMobaGA_Recall::RideCloud()
 {
-	auto* Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
-	if (!Hero || !Hero->HasAuthority() || !IsActive() ||
-	    !Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_Ability_Recalling) ||
-	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
+	auto* Hero = Cast<AMobaHeroCharacter>(GetAvatarActorFromActorInfo());
+	const auto* ASC = Hero ? Hero->GetAbilitySystemComponent() : nullptr;
+	if (!Hero || !Hero->HasAuthority() || !Hero->SupportsRecallFlight() || !IsActive() || !ASC ||
+	    ASC->GetAvatarActor() != Hero || !ASC->HasMatchingGameplayTag(State_Ability_Recalling) ||
+	    ASC->HasMatchingGameplayTag(State_CrowdControl_Root))
 		return;
 	auto* Path = UNavigationSystemV1::FindPathToLocationSynchronously(Hero, Hero->GetActorLocation(), Home, Hero);
 	if (!Path || !Path->IsValid() || Path->IsPartial() || !SetState(CloudEffect))
@@ -81,9 +76,10 @@ void UMobaGA_Recall::RideCloud()
 }
 void UMobaGA_Recall::Fly()
 {
-	auto* Hero = Cast<AMobaLiuErCharacter>(GetAvatarActorFromActorInfo());
-	if (!IsValid(Hero) || Hero->IsDead() ||
-	    Hero->GetAbilitySystemComponent()->HasMatchingGameplayTag(State_CrowdControl_Root))
+	auto* Hero = Cast<AMobaHeroCharacter>(GetAvatarActorFromActorInfo());
+	const auto* ASC = IsValid(Hero) ? Hero->GetAbilitySystemComponent() : nullptr;
+	if (!ASC || ASC->GetAvatarActor() != Hero || Hero->IsDead() ||
+	    ASC->HasMatchingGameplayTag(State_CrowdControl_Root))
 	{
 		K2_CancelAbility();
 		return;
@@ -98,9 +94,9 @@ void UMobaGA_Recall::Fly()
 	const FVector Goal = Route[Node] + FVector(0, 0, Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 120);
 	const FVector Next = FMath::VInterpConstantTo(Hero->GetActorLocation(), Goal, 1.f / 30, 1200);
 	Hero->SetActorLocation(Next, false, nullptr, ETeleportType::TeleportPhysics);
+	// Character movement sends the intermediate steps. Stage changes already expedite takeoff and landing.
 	if (FVector::Dist2D(Goal, Next) < 2)
 		++Node;
-	Hero->ForceNetUpdate();
 }
 void UMobaGA_Recall::ReturnHome()
 {

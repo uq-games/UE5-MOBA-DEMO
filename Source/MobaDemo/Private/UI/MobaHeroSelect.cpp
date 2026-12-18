@@ -7,8 +7,7 @@
 #include "Framework/MobaPlayerState.h"
 #include "Framework/MobaGameState.h"
 #include "Hero/MobaHeroDefinition.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
+#include "Character/MobaHeroCharacter.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "MobaGameplayTags.h"
@@ -104,13 +103,10 @@ void UMobaHUDWidget::RefreshSelection()
 	const auto* Preview = Def ? Def : (N ? GS->HeroCatalog[0].Get() : nullptr);
 	if (!Preview)
 		return;
-	const FString Passive = Preview->HeroId == "LiuEr"    ? TEXT("积攒心能扩大攻击范围，技能强化下一次普攻")
-	                        : Preview->HeroId == "Hainuo" ? TEXT("以命运印记联动追击与回复，远程移形留下回溯锚点")
-	                                                      : TEXT("击败单位召唤机械仆从，场上最多五台");
+	const FString Passive = Preview->PassiveDescription.ToString();
 	Label("PassiveDetails", Preview->DisplayName.ToString() + TEXT("    /    被动    ") + Passive);
 	FString Details;
-	for (const FGameplayTag& Key :
-	     TArray<FGameplayTag>{MobaTags::Ability_Skill_Q, MobaTags::Ability_Skill_W, MobaTags::Ability_Skill_E})
+	for (const FGameplayTag& Key : MobaTags::SkillInputs())
 		if (const auto* Info = Preview->AbilityDisplayMap.Find(Key))
 		{
 			if (!Details.IsEmpty())
@@ -126,9 +122,9 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const
 	FGameplayTag State;
 	int32 Count = 0;
 	auto* Avatar = ASC.GetAvatarActor();
-	const auto* Sea = Cast<AMobaHainuo>(Avatar);
+	const bool bForm = Definition.Gauge == EMobaHeroGauge::Form;
 	const auto* Stock = Avatar ? Avatar->FindComponentByClass<UMobaAbilityCharges>() : nullptr;
-	const bool Energy = Definition.HeroId == "LiuEr";
+	const bool Energy = Definition.Gauge == EMobaHeroGauge::Energy;
 	auto Layer = [this](FName Id, bool Show) -> UMaterialInstanceDynamic* {
 		auto* Art = Cast<UImage>(GetWidgetFromName(Id));
 		if (!Art)
@@ -145,7 +141,7 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const
 		Bar->SetScalarParameterValue("Power", Count / 60.f);
 		Bar->SetScalarParameterValue("Ready", Ready ? 1 : 0);
 	}
-	if (auto* Logo = Layer("FormLogo", Sea != nullptr))
+	if (auto* Logo = Layer("FormLogo", bForm))
 	{
 		const bool Melee = ASC.HasMatchingGameplayTag(MobaTags::State_Form_Melee);
 		if (bLastMelee != Melee)
@@ -155,9 +151,15 @@ void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const
 		State = Melee ? MobaTags::State_Form_Melee : MobaTags::State_Form_Ranged;
 		Count = Melee ? 1 : 0;
 	}
-	if (auto* Ring = Layer("AnchorDial", Sea != nullptr))
-		Ring->SetScalarParameterValue("Fraction", IsValid(Sea->Anchor) ? Sea->Anchor->RemainingFraction() : 0.f);
-	if (auto* Lamps = Layer("ChargeLamps", Stock != nullptr))
+	if (auto* Ring = Layer("AnchorDial", bForm))
+	{
+		FVector Point;
+		float Remaining = 0.f;
+		if (const auto* Hero = Cast<AMobaHeroCharacter>(Avatar))
+			Hero->GetRetreatPoint(Point, &Remaining);
+		Ring->SetScalarParameterValue("Fraction", Remaining);
+	}
+	if (auto* Lamps = Layer("ChargeLamps", Stock && Definition.Gauge == EMobaHeroGauge::Charges))
 	{
 		const auto* GS = GetWorld()->GetGameState();
 		const float Left = GS ? Stock->State.NextCharge - GS->GetServerWorldTimeSeconds() : 0;

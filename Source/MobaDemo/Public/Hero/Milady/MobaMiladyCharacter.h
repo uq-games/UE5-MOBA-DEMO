@@ -7,6 +7,7 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 {
 	GENERATED_BODY()
   public:
+	virtual void RankBotActions(FMobaBotPlan& Plan) const override;
 	AMobaMilady();
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UAnimMontage> SplitGesture;
 	virtual void HandleDeath(AActor* Killer) override;
@@ -33,6 +34,7 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
   private:
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UAnimMontage> OverloadMotion;
 	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> ArmLight;
+	TWeakObjectPtr<class UAnimInstance> PulseSource;
 	FTimerHandle ArmTimer;
 	UFUNCTION() void BeginArmPulse(UAnimMontage* Montage);
 	void UpdateArmPulse();

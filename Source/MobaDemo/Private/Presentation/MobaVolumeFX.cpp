@@ -3,10 +3,8 @@
 #include "Presentation/MobaSlashArc.h"
 #include "Presentation/MobaGCN_Armament.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "Components/InstancedStaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
-#include "Materials/MaterialInterface.h"
 
 namespace
 {
@@ -79,34 +77,7 @@ void AMobaVolumeFX::SetCharge(float Value, float Angle, FVector Core)
 
 void AMobaVolumeFX::Add(FName Layer, FName Shape, FName Shade, FVector Point, FVector Dimensions, FRotator Rotation)
 {
-	auto &Batch = Batches.FindOrAdd(Layer);
-	if (!Batch)
-	{
-		UStaticMesh *Mesh = Palette->VolumeMeshes.FindRef(Shape);
-		if (!Mesh)
-			return;
-		Batch = NewObject<UInstancedStaticMeshComponent>(this);
-		Batch->ComponentTags.Add(Layer);
-		Batch->SetStaticMesh(Mesh);
-		Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Batch->SetGenerateOverlapEvents(false);
-		Batch->SetCanEverAffectNavigation(false);
-		Batch->SetCastShadow(false);
-		Batch->SetReceivesDecals(false);
-		if (UMaterialInterface *Material = Palette->VolumeMaterials.FindRef(Shade))
-		{
-			if (Shade != "Basalt" && Shade != "Granite")
-				Batch->bDisallowNanite = true;
-			Batch->SetMaterial(0, Material);
-		}
-		Batch->SetupAttachment(RootComponent);
-		Batch->RegisterComponent();
-	}
-	// Rock pivots and imported sizes differ. Work in world centimetres about the bounds center.
-	const auto Bounds = Batch->GetStaticMesh()->GetBounds();
-	const FVector Scale = Dimensions.ComponentMax(FVector(.001)) / (Bounds.BoxExtent * 2.).ComponentMax(FVector(.001));
-	Frames.FindOrAdd(Layer).Emplace(Rotation.Quaternion(), Point - Rotation.RotateVector(Bounds.Origin * Scale),
-	                                Scale);
+	Batches.FindOrAdd(Layer).Add(*this, *Palette, Layer, Shape, Shade, Point, Dimensions, Rotation);
 }
 
 void AMobaVolumeFX::Line(FName Shade, FVector A, FVector B, float Width)
@@ -134,7 +105,7 @@ void AMobaVolumeFX::Tick(float DeltaSeconds)
 
 void AMobaVolumeFX::Draw(float Age)
 {
-	for (auto &Pair : Frames)
+	for (auto& Pair : Batches)
 		Pair.Value.Reset();
 	if (Kind == "Upheaval" || Kind == "Ridge" || Kind == "Vortex")
 		Earth(Age);
@@ -143,19 +114,8 @@ void AMobaVolumeFX::Draw(float Age)
 		TimeMagic(Age);
 	else
 		Machine(Age);
-	for (auto &Pair : Frames)
-	{
-		auto *Batch = Batches.FindChecked(Pair.Key).Get();
-		auto &Poses = Pair.Value;
-		if (Batch->GetInstanceCount() != Poses.Num())
-		{
-			Batch->ClearInstances();
-			if (Poses.Num())
-				Batch->AddInstances(Poses, false, false, false);
-		}
-		else if (Poses.Num())
-			Batch->BatchUpdateInstancesTransforms(0, Poses, false, true, true);
-	}
+	for (auto& Pair : Batches)
+		Pair.Value.Flush();
 }
 
 void AMobaVolumeFX::Earth(float Age)

@@ -49,8 +49,15 @@ if ($Action -eq 'Build'){
  if ($Phase -in @('14','15','16','16Staff','17','Hit','18','19','20')) {
   $log="$out\$Action.log"
   $expected=@{
+   'Test20MovementRecovery.py'='PHASE20 MOVEMENT RECOVERY PASS 1/1'
+   'Test20CueLife.py'='PHASE20 GUIDE PASS 3/3'
+   'Test20ChainStress.py'='PHASE20 STRESS PASS 6/6'
+   'Test20DelayedAck.py'='PHASE20 DELAY PASS 3/3'
+   'Test20LaneHandoff.py'='PHASE20 LANE PASS 6/6'
    'Test20WeakNet.py'='PHASE20 WEAK PASS'
    'Check20CookRoots.py'='PHASE20 COOK ROOTS PASS'
+   'Check20Architecture.py'='PHASE20 ARCHITECTURE BINDINGS PASS'
+   'Bind20HeroUI.py'=$(if ($Action -eq 'BindHeroUI') {'PHASE20 HERO UI BIND PASS 3'} else {'PHASE20 HERO UI READBACK PASS 3'})
    'Test20Metrics.py'='PHASE20 METRICS PASS'
    'Test19WeaponLife.py'='PHASE19 WEAPON LIFETIME PASS'
    'Test19VisualOverhaul.py'='PHASE19 VISUAL PASS 24/24'
@@ -85,6 +92,22 @@ if ($Action -eq 'Build'){
  if ($scriptPath.EndsWith('/Test20Metrics.py')) {
   python "$PSScriptRoot/MetricGate20.py" "$out/$Action.log"
   if ($LASTEXITCODE) {throw "Metrics did not match raw frame, channel or population data"}
+ }
+ if ($scriptPath.EndsWith('/Test20ChainStress.py')) {
+  python "$PSScriptRoot/StressGate20.py" "$out/$Action.log"
+  if ($LASTEXITCODE) {throw "Combo stress did not match the players and server"}
+ }
+ if ($scriptPath.EndsWith('/Test20MovementRecovery.py')) {
+  python "$PSScriptRoot/WeakGate20.py" "$out/$Action.log" --saturation
+  if ($LASTEXITCODE) {throw "Movement recovery did not match the lag step and correction history"}
+ }
+ if ($scriptPath.EndsWith('/Test20DelayedAck.py')) {
+  python "$PSScriptRoot/WeakGate20.py" "$out/$Action.log" --delay
+  if ($LASTEXITCODE) {throw "Delayed input did not match native dispatch and expiry events"}
+ }
+ if ($scriptPath.EndsWith('/Test20LaneHandoff.py')) {
+  python "$PSScriptRoot/LaneGate20.py" "$out/$Action.log"
+  if ($LASTEXITCODE) {throw "Lane activation or target history did not match the PIE worlds"}
  }
  if ($scriptPath.EndsWith('/Test20WeakNet.py')) {
   python "$PSScriptRoot/WeakGate20.py" "$out/$Action.log"

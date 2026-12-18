@@ -52,13 +52,28 @@ def lane17(server,clients,pcs):
     next_move=start
     cleared=None
     stalled=set()
+    handoff={a.get_name():[] for a in bots}
+    decisions={a.get_name():[] for a in bots}
     while now(server)-start<23:
         t=now(server)
         for a in cohort:
             if not valid17(a): continue
             history=samples[a.get_name()]
             px=pos(a).x
-            if px<pos(target).x-720 and not tagged(a,'State.Summon.Activating'):
+            locked=tagged(a,'State.Summon.Activating')
+            if a in bots:
+                bb=a.get_controller().get_component_by_class(u.BlackboardComponent)
+                enemy=bb.get_value_as_object('CombatTarget')
+                name=enemy.get_name() if enemy else '-'
+                changes=decisions[a.get_name()]
+                if not changes or changes[-1][-1]!=name:
+                    changes.append((round(t-start,3),round(px),round(pos(a).y),name))
+            if a in bots and t-start<1.6:
+                dest=bb.get_value_as_vector('MoveDestination')
+                handoff[a.get_name()].append((round(t-start,3),round(px),round(pos(a).y),round(a.get_velocity().x),
+                                              int(locked),int(bb.get_value_as_bool('bBlocked')),
+                                              round(dest.x) if abs(dest.x)<10000 else None))
+            if px<pos(target).x-720 and not locked:
                 if px<history[-1][1]-5:stalled.add((a.get_name(),'reversed',round(px)))
                 if len(history)>=10 and px-history[-10][1]<20:stalled.add((a.get_name(),'stalled',round(px)))
             history.append((t,px))
@@ -102,6 +117,10 @@ def lane17(server,clients,pcs):
             hp0=hp(core)
         approaching=[(a,a.get_name(),round(dist(a,core))) for a in bots if valid17(a) and dist(a,core)<730]
         yield .10
+    for name,h in decisions.items():
+        u.log(f'P17 TARGET {name} '+str(h))
+    for name,h in handoff.items():
+        u.log(f'P17 HANDOFF {name} t,x,y,vx,activating,blocked,goalX '+str(h))
     for name,h in samples.items():
         u.log(f'P17 LANE {name} '+str([round(p) for _,p in h]))
     check('no stalls or retreats after wave clear',len(cohort)>=4 and not stalled and all(max(p for _,p in h)-h[0][1]>700 for h in samples.values()),sorted(stalled))

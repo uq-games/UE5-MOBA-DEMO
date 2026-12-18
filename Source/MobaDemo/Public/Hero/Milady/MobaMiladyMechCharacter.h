@@ -24,10 +24,13 @@ class MOBADEMO_API AMobaMiladyMechCharacter : public AMobaSummonCharacter
 
   private:
 	void TriggerMechSelfDestruct();
+	void OnActivationChanged(FGameplayTag Tag, int32 Count);
+	FDelegateHandle ActivationChanged;
 	bool bKilledByEnemy = false, bMatchEndingCleanup = false, bExploded = false;
 
   protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 };
 
 UCLASS()

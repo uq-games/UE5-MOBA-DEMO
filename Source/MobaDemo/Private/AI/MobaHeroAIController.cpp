@@ -48,7 +48,7 @@ void AMobaHeroAIController::OnUnPossess()
 	StopMovement();
 	Defenses.Reset();
 	SeenEnemies.Reset();
-	GetWorldTimerManager().ClearTimer(Split);
+	GetWorldTimerManager().ClearTimer(Repeat);
 	GetWorldTimerManager().ClearTimer(Release);
 	Aim.Reset();
 	Super::OnUnPossess();
@@ -137,7 +137,7 @@ void AMobaHeroAIController::EvaluateHero()
 	Board->SetValueAsBool(MobaBB::Blocked, bBlocked);
 	if (bBlocked)
 	{
-		// Keep the latched aim through a charged W. ReleasePole rechecks vision.
+		// Keep the latched aim through the charge. ReleaseCharge rechecks vision.
 		if (!bReady || !GetCombatAimTarget())
 		{
 			Aim.Reset();
@@ -160,7 +160,7 @@ void AMobaHeroAIController::EvaluateHero()
 	Board->SetValueAsFloat(MobaBB::Health, Ratio);
 	Defenses.Reset();
 	SeenEnemies.Reset();
-	bHasMechs = false;
+	bHasSupport = false;
 	AMobaDefensiveStructure* Objective = nullptr;
 	TArray<AMobaDefensiveStructure*, TInlineAllocator<2>> Buildings;
 	for (TActorIterator<AMobaDefensiveStructure> It(GetWorld()); It; ++It)
@@ -192,7 +192,7 @@ void AMobaHeroAIController::EvaluateHero()
 		if (Candidate->GetTeamTag() == Team)
 		{
 			if (auto* Summon = Cast<AMobaSummonCharacter>(Candidate); Summon && Summon->SummonerActor.Get() == Self)
-				bHasMechs |= Type.MatchesTag(Unit_Summon_Mech);
+				bHasSupport |= Type.MatchesTag(Unit_Summon);
 			for (int32 I = 0; I < Buildings.Num(); ++I)
 			{
 				const auto* Guard = Buildings[I];
@@ -238,7 +238,8 @@ void AMobaHeroAIController::EvaluateHero()
 	                      ASC->CanActivateAbilityByInputTag(Ability_Utility_Recovery);
 	const bool bRecall = !bDanger && !bNearHome && !bRecover && !bHealing && !Pack &&
 	                     Ratio < .32f && RivalDistance > 1200.f;
-	const bool bRewind = Ratio < .35f && HasSafeAnchor() && ASC->CanActivateAbilityByInputTag(Ability_Skill_E);
+	const FGameplayTag Escape = Ratio < .35f ? SafeRetreatInput() : FGameplayTag();
+	const bool bRewind = Escape.IsValid() && ASC->CanActivateAbilityByInputTag(Escape);
 	const bool bRetreat = bDanger || (!bRewind && !bRecover && !bHealing && !bRecall && !Pack &&
 	                                  Ratio < .32f && !bNearHome);
 	const bool bSustain = bRecover || bHealing || bRecall || bRewind || Pack || (bNearHome && Ratio < .65f);
@@ -289,8 +290,12 @@ void AMobaHeroAIController::RecoverOrRecall()
 	const auto* Board = GetBlackboardComponent();
 	if (!Board)
 		return;
-	if (Board->GetValueAsInt(MobaBB::Mode) == int32(EMobaBotAction::Rewind) && HasSafeAnchor() && Use(Ability_Skill_E))
-		return;
+	if (Board->GetValueAsInt(MobaBB::Mode) == int32(EMobaBotAction::Rewind))
+	{
+		const FGameplayTag Escape = SafeRetreatInput();
+		if (Escape.IsValid() && Use(Escape))
+			return;
+	}
 	if (Board->GetValueAsBool(MobaBB::Recovery))
 		Use(Ability_Utility_Recovery);
 	if (Board->GetValueAsBool(MobaBB::Recall) && Use(Ability_Utility_Recall))

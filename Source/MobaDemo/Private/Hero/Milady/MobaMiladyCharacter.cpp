@@ -1,4 +1,8 @@
 #include "Hero/Milady/MobaMiladyCharacter.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimInstance.h"
+#include "TimerManager.h"
+#include "Hero/Common/MobaBotPlan.h"
 #include "Combat/MobaCollision.h"
 #include "Hero/Milady/MobaMiladyMechCharacter.h"
 #include "Hero/Milady/MobaMiladyDroneActor.h"
@@ -11,14 +15,11 @@
 #include "Animation/AnimMontage.h"
 #include "Components/PointLightComponent.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "Engine/OverlapResult.h"
-#include "GameFramework/CharacterMovementComponent.h"
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
 #include "NavigationSystem.h"
 #include "NavigationPath.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 
 using namespace MobaTags;
@@ -58,7 +59,10 @@ void AMobaMilady::BeginPlay()
 	Super::BeginPlay();
 	if (GetNetMode() != NM_DedicatedServer && OverloadMotion)
 		if (auto* Anim = GetMesh()->GetAnimInstance())
+		{
+			PulseSource = Anim;
 			Anim->OnMontageStarted.AddUniqueDynamic(this, &AMobaMilady::BeginArmPulse);
+		}
 	if (!HasAuthority())
 		return;
 	if (auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>())
@@ -119,8 +123,9 @@ void AMobaMilady::Cleanup()
 void AMobaMilady::EndPlay(const EEndPlayReason::Type Reason)
 {
 	GetWorldTimerManager().ClearTimer(ArmTimer);
-	if (auto* Anim = GetMesh()->GetAnimInstance())
+	if (auto* Anim = PulseSource.Get())
 		Anim->OnMontageStarted.RemoveDynamic(this, &AMobaMilady::BeginArmPulse);
+	PulseSource.Reset();
 	Cleanup();
 	Super::EndPlay(Reason);
 }
@@ -351,4 +356,17 @@ void AMobaMilady::BurstAt(FVector Where)
 	Params.Location = Where;
 	Params.RawMagnitude = 415;
 	ASC->ExecuteGameplayCue(GameplayCue_Milady_UltDetonate, Params);
+}
+
+void AMobaMilady::RankBotActions(FMobaBotPlan& Plan) const
+{
+	if (Plan.bHasSupport && (Plan.bVersusHero || Plan.bBuilding) && Plan.Distance <= Plan.Range(Ability_Skill_E))
+		Plan.Prefer(Ability_Skill_E);
+	const bool bDeploy = Plan.Distance <= Plan.Range(Ability_Skill_W) && Charges && Charges->State.Current > 0;
+	if (bDeploy && !Plan.bHasSupport)
+		Plan.Prefer(Ability_Skill_W);
+	if (!Plan.bBuilding && Plan.Distance < Plan.Range(Ability_Skill_Q))
+		Plan.Prefer(Ability_Skill_Q, FMobaBotPlan::EFollowUp::PressAgain, .45f);
+	if (bDeploy && Plan.bHasSupport)
+		Plan.Prefer(Ability_Skill_W);
 }

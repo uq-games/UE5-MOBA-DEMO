@@ -2,7 +2,7 @@
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAttributeSet.h"
+#include "Framework/MobaLocalTargeting.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
@@ -100,7 +100,7 @@ void UMobaClickMoveComponent::OnMoveStarted()
 	if (Hero && GetController().TraceCombatCursor(*Hero, Hit))
 	{
 		AActor* Enemy = Hit.GetActor();
-		if (IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
+		if (MobaLocalTargeting::CanSelect(*Hero, Enemy))
 		{
 			if (!CanIssueMoveCommand())
 			{
@@ -171,7 +171,7 @@ bool UMobaClickMoveComponent::IsChaseTargetValid() const
 	const AMobaCharacterBase* Hero = Cast<AMobaCharacterBase>(ChasePawn.Get());
 	const AActor* Enemy = ChaseTarget.Get();
 	return Hero && Hero == GetController().GetPawn() && !Hero->IsDead() &&
-	       IMobaCombatUnitInterface::CanAttack(Hero, Enemy);
+	       MobaLocalTargeting::CanSelect(*Hero, Enemy);
 }
 
 void UMobaClickMoveComponent::CancelChase()
@@ -484,7 +484,7 @@ bool UMobaClickMoveComponent::YieldToManualInput()
 	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
 	if (!ASC || Hero->MovingBySkill())
 		return false;
-	if (Hero->RecoveryClip)
+	if (Hero->IsInRecovery())
 	{
 		Hero->CancelRecovery();
 		// The server must release its montage too before it validates the next cast.
@@ -552,39 +552,7 @@ void UMobaClickMoveComponent::ConsiderIdleAttack()
 		return;
 	}
 	const float Range = Attack->GetCastRangeFor(*ASC);
-	AActor* Best = nullptr;
-	int32 Priority = MAX_int32;
-	float BestDistance = MAX_flt;
-	for (const auto& Weak : Vision->Units)
-	{
-		auto* Enemy = Weak.IsValid() ? Weak->GetOwner() : nullptr;
-		if (!IsValid(Enemy) || Enemy == Hero || Enemy->IsHidden() || !UMobaVisionSubsystem::CanSee(Hero, Enemy) ||
-		    !IMobaCombatUnitInterface::CanAttack(Hero, Enemy))
-			continue;
-		const float Distance = IMobaCombatUnitInterface::EdgeDistance(*Hero, *Enemy);
-		if (Distance > Range)
-			continue;
-		const auto Type = CastChecked<IMobaCombatUnitInterface>(Enemy)->GetUnitTypeTag();
-		int32 Rank = 4;
-		if (Type.MatchesTag(Unit_Hero))
-			Rank = 0;
-		else if (Type.MatchesTag(Unit_Minion) || Type.MatchesTag(Unit_Summon))
-		{
-			const auto* Unit = Cast<AMobaCharacterBase>(Enemy);
-			const auto* Stats = Unit ? Unit->GetAttributeSet() : nullptr;
-			Rank = Stats && Stats->GetHealth() <= Stats->GetMaxHealth() * .3f ? 1 : 2;
-		}
-		else if (Type.MatchesTag(Unit_Neutral))
-			Rank = 3;
-		else if (!Type.MatchesTag(Unit_Structure))
-			continue;
-		if (Rank < Priority || (Rank == Priority && Distance < BestDistance))
-		{
-			Best = Enemy;
-			BestDistance = Distance;
-			Priority = Rank;
-		}
-	}
+	AActor* Best = MobaLocalTargeting::Prioritize(*Hero, *Vision, Range);
 	if (!Best)
 	{
 		Resume();

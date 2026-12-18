@@ -1,5 +1,6 @@
 #pragma once
 #include "GameplayCueNotify_Actor.h"
+#include "Presentation/MobaSigilLayers.h"
 #include "MobaGCN_Sigil.generated.h"
 
 UCLASS()
@@ -10,6 +11,11 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	AMobaGCN_Sigil(const FObjectInitializer& Init);
 	virtual bool WhileActive_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
 	virtual bool OnRemove_Implementation(AActor* Target, const FGameplayCueParameters& Params) override;
+	virtual bool Recycle() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	void AddCharge(float Amount) { Magnetic.AddCharge(Amount); }
+
+  private:
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> RingMaterial;
 	UPROPERTY(EditDefaultsOnly) FLinearColor Color = FLinearColor(.05f, .68f, 1.f);
 	UPROPERTY(EditDefaultsOnly) float Radius = 110;
@@ -26,7 +32,6 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	FVector OriginalLocation = FVector::ZeroVector;
 	void RestoreMesh();
 	void ClearSigil();
-	virtual bool Recycle() override;
 	UPROPERTY(Transient) TObjectPtr<class UStaticMeshComponent> Accent;
 	UPROPERTY(Transient) TArray<TObjectPtr<class UParticleSystemComponent>> Particles;
 	TWeakObjectPtr<AActor> Carrier;
@@ -36,35 +41,19 @@ class MOBADEMO_API AMobaGCN_Sigil : public AGameplayCueNotify_Actor
 	FGameplayTag ActiveStyle;
 	FTimerHandle VisualTimer;
 	float NextPulse = 0;
-	int32 PulseIndex = 0;
 	void UpdateVisuals();
 	void StopLayers();
-	void ClearAnchorGuide();
-	void AlignAnchorGuide();
-	TWeakObjectPtr<USceneComponent> GuideRoot;
-	FDelegateHandle GuideTransformHandle;
-	void UpdateAnchor(AActor* Target, const class UMobaCuePalette* Palette, bool bVisible);
-	UPROPERTY(Transient) TObjectPtr<class UMaterialBillboardComponent> AnchorCore;
+	TWeakObjectPtr<class UMobaStatusTimeline> BoundTimeline;
+	UPROPERTY(Transient) FMobaAnchorGuide Anchor;
+	UPROPERTY(Transient) FMobaMagneticBeacon Magnetic;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<class AMobaSkillIndicator> GuideClass;
-	UPROPERTY(Transient) TObjectPtr<AMobaSkillIndicator> AnchorGuide;
 	UPROPERTY(Transient) TObjectPtr<AMobaSkillIndicator> EnhancedGuide;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class USkeletalMesh> BeaconMesh;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> BeaconGlow;
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UMaterialInterface> PulseMaterial;
-	UPROPERTY(Transient) TObjectPtr<USkeletalMeshComponent> Beacon;
-	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> BeaconMID;
 	UPROPERTY(Transient) TObjectPtr<class AMobaVolumeFX> Volume;
-	float ChargeDamage = 0;
-	float BeaconPhase = 0.f;
-	double LastVisualTime = 0;
 	TWeakObjectPtr<USkeletalMeshComponent> ScaledBody;
 	FVector InitialScale = FVector::OneVector;
-	void AddCharge(float Amount)
-	{
-		if (ActiveStyle.IsValid() && FMath::IsFinite(Amount) && Amount > 0)
-			ChargeDamage += Amount;
-	}
-	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void ShrinkRing();
 	double RingStart = 0;
 	FTimerHandle RingTimer;

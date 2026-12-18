@@ -1,12 +1,7 @@
 #include "Hero/Milady/Abilities/MobaGA_Milady_Q.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
-#include "Hero/Milady/MobaSignalDevice.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
-#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "Animation/AnimMontage.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 
 using namespace MobaTags;
@@ -23,10 +18,14 @@ bool UMobaGA_Milady_Q::PreviewFor(const UAbilitySystemComponent& ASC, FMobaAbili
 	Out.SecondaryAngleDeg = 18;
 	return true;
 }
+bool UMobaGA_Milady_Q::IsRecastAvailable(const UAbilitySystemComponent& ASC) const
+{
+	return ASC.HasMatchingGameplayTag(State_Ability_MiladyQActive);
+}
 bool UMobaGA_Milady_Q::ShouldBypassPreviewOnPress(const UAbilitySystemComponent& ASC) const
 {
 	const auto* Skills = Cast<UMobaAbilitySystemComponent>(&ASC);
-	return ASC.HasMatchingGameplayTag(State_Ability_MiladyQActive) || (Skills && Skills->ActiveInput(StartupInputTag));
+	return IsRecastAvailable(ASC) || (Skills && Skills->ActiveInput(StartupInputTag));
 }
 bool UMobaGA_Milady_Q::TryHandlePressedRecast(UAbilitySystemComponent& ASC, const FGameplayTag& Input,
                                               const FVector&) const
@@ -34,6 +33,9 @@ bool UMobaGA_Milady_Q::TryHandlePressedRecast(UAbilitySystemComponent& ASC, cons
 	auto* Hero = Cast<AMobaMilady>(ASC.GetAvatarActor());
 	if (!Hero || Input != StartupInputTag || !ShouldBypassPreviewOnPress(ASC))
 		return false;
-	Hero->Server_SplitDrone();
+	if (Hero->HasAuthority())
+		Hero->SplitOnAuthority();
+	else
+		Hero->Server_SplitDrone();
 	return true;
 }

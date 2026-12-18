@@ -108,6 +108,7 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
     x,z,b,r=prepare(server,pcs,430,425)
     yield .83
     isolate_duel(server)
+    u.MobaMetricTools.action_starts(b.get_controlled_pawn(),True)
     yield from hold(b,'SkillW',around(x,285,0),.52)
     origin=pos(x)
     anchor,heading=edge14(b)
@@ -152,8 +153,12 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
             if step['key']=='F' and t-step['press']>=.025 and 'release' not in step:
                 key11(b,'F',False)
                 step['release']=t
-            if local['buffered']:step['queued']=True
-            elif (step['queued'] or t-step['press']>.06) and (step['key']!='F' or 'release' in step):
+            # 'local' was sampled before sending key-up. Allow Enhanced Input to process it in
+            # a later frame even when a slow frame straddles the entire key-down interval.
+            if local['buffered']:
+                if not step['queued']:step['bufferSeen']=t
+                step['queued']=True
+            elif (step['queued'] or t-step['press']>.06) and (step['key']!='F' or t>step.get('release',t)):
                 step['dispatchOrExpiry']=t
                 next_key=t+(.207,.144,.212,.205,.212)[pending]
                 pending=None
@@ -171,8 +176,12 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
     hits=events(z)
     gaps=[round(j-i,4) for i,j in zip(stamps,stamps[1:])]
     counts={k:len(v) for k,v in instances.items()}
+    starts={k[11:]:v for k,v in u.MobaMetricTools.action_starts(b.get_controlled_pawn(),False).items()
+            if k.startswith('AM12_LiuEr_')}
     log20('combo'+(str(trial) if trial else ''),dict(inputs=inputs,trace=trace,hits=hits,
-          contactSeconds=stamps,gaps=gaps,animationInstances=counts))
+          contactSeconds=stamps,gaps=gaps,animationInstances=counts,montageStarts=starts))
+    check('native montage delegates confirm one real start per action',
+          starts==dict(Charge=1,Advance=1,Leap=3,Cleave=1,Pillar=1),starts)
     check('one owner montage per swing, no prediction replay',
           counts.get('Charge',0)<=1 and {k:v for k,v in counts.items() if k!='Charge'}==
           dict(Advance=1,Leap=3,Cleave=1,Pillar=1),counts)

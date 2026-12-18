@@ -1,8 +1,6 @@
 #include "UI/MobaHUDWidget.h"
-#include "AI/MobaNeutralCamp.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
 #include "Framework/MobaPlayerController.h"
@@ -11,11 +9,9 @@
 #include "Hero/MobaHeroDefinition.h"
 #include "Components/Image.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
 #include "Components/TextBlock.h"
 #include "Components/ProgressBar.h"
 #include "Components/Border.h"
-#include "EngineUtils.h"
 #include "Engine/Texture2D.h"
 #include "MobaGameplayTags.h"
 
@@ -57,23 +53,17 @@ FString HotkeyForSlot(const FGameplayTag& Input)
 
 void UMobaHUDWidget::DrawSkill(const FMobaSkillSlotViewState& View, const UMobaHeroDefinition& Def)
 {
-	auto* ASC = OwnASC.Get();
-	auto* Info = Def.AbilityDisplayMap.Find(View.InputTag);
-	if (!Info || !ASC)
+	const auto* Info = Def.AbilityDisplayMap.Find(View.InputTag);
+	if (!Info)
 		return;
 	FString Key = HotkeyForSlot(View.InputTag);
 	auto Id = [&](const TCHAR* Field) { return FName(*(FString(Field) + Key)); };
 	Picture(Id(TEXT("Icon")), Info->Icon);
-	bool Split = View.InputTag == MobaTags::Ability_Skill_Q &&
-	             ASC->HasMatchingGameplayTag(MobaTags::State_Ability_MiladyQActive);
+	const bool Split = View.bRecast;
 	const bool Empty = View.MaxCharges > 0 && View.CurrentCharges == 0;
 	const bool CoolingNow = !Split && (View.bIsOnCooldown || Empty);
 	const float Seconds = View.bIsOnCooldown ? View.CooldownRemaining : View.RechargeRemaining;
-	const auto* Avatar = ASC->GetAvatarActor();
-	const auto* Charges = Avatar ? Avatar->FindComponentByClass<UMobaAbilityCharges>() : nullptr;
-	const float Span = View.bIsOnCooldown ? View.CooldownDuration : (Charges ? Charges->Period : 1.f);
-	const bool Locked = ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun) ||
-	                    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne);
+	const float Span = View.bIsOnCooldown ? View.CooldownDuration : View.RechargePeriod;
 	const FName Face = Id(TEXT("Sweep"));
 	if (auto* Art = Cast<UImage>(GetWidgetFromName(Face)))
 		if (auto* MID = Art->GetDynamicMaterial())
@@ -81,7 +71,7 @@ void UMobaHUDWidget::DrawSkill(const FMobaSkillSlotViewState& View, const UMobaH
 			MID->SetScalarParameterValue("Remaining",
 			                             CoolingNow ? FMath::Clamp(Seconds / FMath::Max(.01f, Span), 0.f, 1.f) : 0.f);
 			MID->SetScalarParameterValue("Blue", !Split && !View.bCanAffordCost ? 1.f : 0.f);
-			MID->SetScalarParameterValue("Locked", Locked ? 1.f : 0.f);
+			MID->SetScalarParameterValue("Locked", View.bControlled ? 1.f : 0.f);
 			MID->SetScalarParameterValue("Inactive", !Split && !View.bIsReady && !CoolingNow ? 1.f : 0.f);
 			if (CoolingNow)
 				Cooling.Add(Face);

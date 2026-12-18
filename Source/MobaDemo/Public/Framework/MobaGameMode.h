@@ -14,7 +14,7 @@ class AMobaPlayerState;
 class APlayerStart;
 
 /**
- * 1v1 MOBA 权威游戏模式（仅存在于 Dedicated Server）
+ * 1v1 MOBA 权威游戏模式（专服、监听主机与单机）
  */
 UCLASS()
 class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathListener
@@ -24,7 +24,6 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
   public:
 	AMobaGameMode();
 	virtual void BeginPlay() override;
-	void PayIncome();
 	void RequestRematch();
 	UPROPERTY(EditDefaultsOnly, Category = "Match", meta = (ClampMin = "0.1")) float RematchDelay = 1.5f;
 	virtual void HandleStartingNewPlayer_Implementation(APlayerController* Player) override;
@@ -32,15 +31,9 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override;
 	void TryStartBattle();
 	void StartSolo(APlayerController* Player, FName Enemy);
-	void AutoSolo();
 	UPROPERTY(EditDefaultsOnly, Category = "Match|AI") TObjectPtr<class UBehaviorTree> HeroBotTree;
-	TWeakObjectPtr<class AMobaHeroAIController> Opponent;
-	void SelectionTimeout();
 	UPROPERTY(EditDefaultsOnly, Category = "Selection") bool bAutoStartInPIE = false;
 	UPROPERTY(EditDefaultsOnly, Category = "Selection") float SelectionSeconds = 30;
-	FTimerHandle SelectionTimer;
-	bool bSelectionExpired = false;
-	FTimerHandle IncomeTimer;
 
 	virtual void PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId,
 	                      FString& ErrorMessage) override;
@@ -50,7 +43,6 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 	FOnCombatEvent OnUnitDamaged;
 	DECLARE_MULTICAST_DELEGATE_ThreeParams(FOnCombatReward, AActor&, AActor*, FGameplayTag);
 	FOnCombatReward OnCombatReward;
-	virtual void HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType);
 	virtual void NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Damage) override;
 	virtual void HandleUnitDied(AActor& Victim, AActor* KillerActor) override;
 	virtual void Logout(AController* Exiting) override;
@@ -65,6 +57,14 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 	float RespawnDelay = 5.0f;
 
   private:
+	void PayIncome();
+	void AutoSolo();
+	TWeakObjectPtr<class AMobaHeroAIController> Opponent;
+	void SelectionTimeout();
+	FTimerHandle SelectionTimer;
+	bool bSelectionExpired = false;
+	FTimerHandle IncomeTimer;
+	void HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType, AMobaPlayerState* Recipient);
 	void RestartArena();
 	FTimerHandle RematchTimer;
 	bool bFirstBlood = false;

@@ -31,9 +31,7 @@ void AMobaMiladyDroneActor::OnRep_Scan()
 	AMobaSlashArc::DroneBeam(*this, Scan.Point, FadeAlpha);
 }
 
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "Vision/MobaVision.h"
 
 AMobaMiladyDroneActor::AMobaMiladyDroneActor()
 {
@@ -175,8 +173,7 @@ void AMobaMiladyDroneActor::Pulse()
 	for (const auto& Hit : Hits)
 	{
 		auto* Enemy = Hit.GetActor();
-		if (!IMobaCombatUnitInterface::CanAttack(Hero, Enemy) || Targets.Contains(Enemy) ||
-		    !UMobaVisionSubsystem::CanSee(Hero, Enemy))
+		if (!IMobaCombatUnitInterface::CanAcquire(Hero, Enemy) || Targets.Contains(Enemy))
 			continue;
 		Targets.Add(Enemy);
 		if (!Best || Enemy->IsA<AMobaHeroCharacter>() ||

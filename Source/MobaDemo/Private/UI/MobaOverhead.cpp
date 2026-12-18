@@ -2,11 +2,8 @@
 #include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "Hero/LiuEr/MobaLiuErCharacter.h"
-#include "Hero/Milady/MobaMiladyCharacter.h"
-#include "Hero/Milady/MobaMiladyMechCharacter.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Combat/MobaCombatUnitInterface.h"
 #include "Structure/MobaStructureBase.h"
 #include "Components/CanvasPanel.h"
 #include "Components/Image.h"
@@ -86,27 +83,28 @@ void UMobaHealthBarWidget::RefreshStatus()
 	                   !ASC->HasMatchingGameplayTag(State_Dead);
 	const bool Visible = Alive && UMobaStatusTimeline::Visible(Unit);
 	// Screen-space components suppress their entire tree in fog, including static badges.
-	const bool Monkey = Alive && Unit->IsA<AMobaLiuErCharacter>();
-	const bool Sea = Alive && Unit->IsA<AMobaHainuo>();
-	const bool Mech = Alive && Unit->IsA<AMobaMiladyMechCharacter>();
-	const FLinearColor Ice(.15f, .95f, 1);
-	ShowPart(EnergyContainer, Visible && Monkey);
-	ShowPart(LevelBadgeContainer, Visible && LevelInventory.IsValid() && Unit->IsA<AMobaHeroCharacter>());
-	const bool Enhanced = Visible && Monkey && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
 	const auto* Hero = Cast<AMobaHeroCharacter>(Unit);
 	const auto* PS = Hero ? Hero->GetPlayerState<AMobaPlayerState>() : nullptr;
 	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
 	const auto* Def = PS && GS ? GS->Hero(PS->SelectedHeroId) : nullptr;
+	const bool bEnergy = Alive && Def && Def->Gauge == EMobaHeroGauge::Energy;
+	const bool bForm = Alive && Def && Def->Gauge == EMobaHeroGauge::Form;
+	const auto* CombatUnit = Cast<IMobaCombatUnitInterface>(Unit);
+	const bool Mech = Alive && CombatUnit && CombatUnit->GetUnitTypeTag().MatchesTag(Unit_Summon_Mech);
+	const FLinearColor Ice(.15f, .95f, 1);
+	ShowPart(EnergyContainer, Visible && bEnergy);
+	ShowPart(LevelBadgeContainer, Visible && LevelInventory.IsValid() && Hero);
+	const bool Enhanced = Visible && bEnergy && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
 	if (auto* NameLabel = Cast<UTextBlock>(GetWidgetFromName("HeroName")))
 	{
 		ShowPart(NameLabel, Visible && Def);
 		if (Def && !NameLabel->GetText().EqualTo(Def->DisplayName))
 			NameLabel->SetText(Def->DisplayName);
 	}
-	ShowPart(FormBadgeContainer, Visible && Sea);
+	ShowPart(FormBadgeContainer, Visible && bForm);
 	ShowPart(EnhancedBadgeContainer, Enhanced);
 	ShowPart(EnhancedBadge, Enhanced);
-	if (Monkey)
+	if (bEnergy)
 	{
 		const float Energy = BoundAttributeSet->GetEnergy();
 		if (auto* Strip = Cast<UImage>(GetWidgetFromName("HeartGauge")))
@@ -116,7 +114,7 @@ void UMobaHealthBarWidget::RefreshStatus()
 				Mat->SetScalarParameterValue("Ready", Enhanced ? 1 : 0);
 			}
 	}
-	if (Sea)
+	if (bForm)
 	{
 		const bool Close = ASC->HasMatchingGameplayTag(State_Form_Melee);
 		if (Close != bLastMelee)

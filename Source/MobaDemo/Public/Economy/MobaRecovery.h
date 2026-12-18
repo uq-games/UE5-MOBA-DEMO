@@ -1,19 +1,11 @@
 #pragma once
 #include "GameFramework/Actor.h"
-#include "GameplayEffect.h"
+#include "GameplayTagContainer.h"
 #include "MobaRecovery.generated.h"
 
+class UGameplayEffect;
 class AMobaPlayerState;
 class UBoxComponent;
-
-UCLASS()
-class MOBADEMO_API UMobaRecoveryEffect : public UGameplayEffect
-{
-	GENERATED_BODY()
-  public:
-	UMobaRecoveryEffect();
-	static bool Restore(UAbilitySystemComponent *ASC, TSubclassOf<UGameplayEffect> Effect, float Health, float Mana);
-};
 
 UCLASS()
 class MOBADEMO_API AMobaFountainRegenVolume : public AActor

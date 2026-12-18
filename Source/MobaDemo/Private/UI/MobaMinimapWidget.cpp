@@ -11,8 +11,7 @@
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerController.h"
 #include "Framework/MobaPlayerState.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
+#include "Character/MobaHeroCharacter.h"
 #include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
 #include "Presentation/MobaStatusTimeline.h"
@@ -127,11 +126,12 @@ void UMobaMinimapWidget::UpdateMarkers()
 	}
 	SetVisibility(ESlateVisibility::Visible);
 	LocalTeam = PS->GetTeamTag();
-	if (const auto* Sea = Cast<AMobaHainuo>(PC->GetPawn());
-	    Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
+	FVector ReturnPoint;
+	if (const auto* Hero = Cast<AMobaHeroCharacter>(PC->GetPawn());
+	    Hero && Hero->IsLocallyControlled() && !Hero->IsDead() && Hero->GetRetreatPoint(ReturnPoint))
 	{
 		bHasLocalAnchor = true;
-		AnchorUV = WorldToMinimapUV(Sea->Anchor->GetActorLocation(), LocalTeam);
+		AnchorUV = WorldToMinimapUV(ReturnPoint, LocalTeam);
 	}
 	if (auto* Rig = PC->GetViewTarget())
 		CameraUV = WorldToMinimapUV(Rig->GetActorLocation(), LocalTeam);
@@ -323,12 +323,14 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	if (bHasLocalAnchor)
 	{
 		const auto* PC = GetOwningPlayer();
-		const auto* Sea = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
-		if (Sea && Sea->IsLocallyControlled() && IsValid(Sea->Anchor) && !Sea->IsDead())
+		const auto* Hero = PC ? Cast<AMobaHeroCharacter>(PC->GetPawn()) : nullptr;
+		FVector Point;
+		float Remaining = 0.f;
+		if (Hero && Hero->IsLocallyControlled() && !Hero->IsDead() && Hero->GetRetreatPoint(Point, &Remaining))
 		{
 			const auto Badge = Place(AnchorUV * Size);
 			Sprite(AnchorIcon, Badge, {22, 22});
-			Arc(Badge, 10, Sea->Anchor->RemainingFraction(), Gold);
+			Arc(Badge, 10, Remaining, Gold);
 		}
 	}
 	return Z;

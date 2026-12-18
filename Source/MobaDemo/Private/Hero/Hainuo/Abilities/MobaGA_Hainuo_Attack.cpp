@@ -1,14 +1,10 @@
 #include "Hero/Hainuo/Abilities/MobaGA_Hainuo_Attack.h"
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
 #include "Hero/Hainuo/MobaHainuoBolt.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Components/CapsuleComponent.h"
-#include "Economy/MobaRecovery.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
 
@@ -17,8 +13,7 @@ UAnimMontage* UMobaGA_Hainuo_Attack::PrepareAttack(AActor* Source)
 	if (Sweep && !Stages.IsEmpty() && GetAbilitySystemComponentFromActorInfo()->HasMatchingGameplayTag(State_Form_Melee))
 	{
 		auto* Hero = CastChecked<AMobaHainuo>(Source);
-		Hero->ComboIndex = (Hero->ComboIndex + 1) % 2;
-		return Hero->ComboIndex ? Sweep.Get() : Stages[0].Get();
+		return Hero->TakeComboIndex(2) == 0 ? Sweep.Get() : Stages[0].Get();
 	}
 	return Super::PrepareAttack(Source);
 }
@@ -39,9 +34,7 @@ void UMobaGA_Hainuo_Attack::ResolveHit_Implementation(AActor* Source)
 		Impact(GameplayCue_Hainuo_Sweep, Hero->GetActorLocation(), 260.f);
 		for (auto* Enemy : FindActorsInAimSphere(0, 260))
 		{
-			if (!CanHit(Hero, Enemy))
-				continue;
-			if (UMobaVisionSubsystem::CanSee(Hero, Enemy) && ApplyBasicAttackDamage(Enemy, Stats->GetAttackDamage()) &&
+			if (CanSelect(Hero, Enemy) && ApplyBasicAttackDamage(Enemy, Stats->GetAttackDamage()) &&
 			    CanHit(Hero, Enemy))
 				ApplyTaggedDamage(Enemy, 28 + .45f * AP, false, false, true);
 		}

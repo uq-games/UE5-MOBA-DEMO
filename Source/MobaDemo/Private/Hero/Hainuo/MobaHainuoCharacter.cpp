@@ -1,22 +1,14 @@
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
+#include "Hero/Common/MobaBotPlan.h"
 #include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "Structure/MobaTurretActor.h"
-#include "EngineUtils.h"
 #include "AbilitySystem/MobaAttributeSet.h"
-#include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Economy/MobaRecovery.h"
-#include "Engine/OverlapResult.h"
-#include "Framework/MobaPlayerState.h"
+#include "AbilitySystem/Effects/MobaRecoveryEffect.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerController.h"
 #include "NavigationSystem.h"
 #include "Net/UnrealNetwork.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
 void AMobaHainuo::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -137,4 +129,26 @@ bool AMobaHainuo::Rewind()
 	ClearAnchor();
 	ForceNetUpdate();
 	return true;
+}
+
+void AMobaHainuo::RankBotActions(FMobaBotPlan& Plan) const
+{
+	const bool bMelee = Plan.ASC.HasMatchingGameplayTag(State_Form_Melee);
+	if (!Plan.bBuilding && Plan.Distance < (bMelee ? 300.f : Plan.Range(Ability_Skill_Q)))
+		Plan.Prefer(Ability_Skill_Q);
+	if (!bMelee && Plan.Stats.GetHealth() > Plan.Stats.GetMaxHealth() * .6f && Plan.bVersusHero &&
+	    (Plan.Distance < 360 || (Plan.bWeakRival && Plan.Distance < 790)) &&
+	    !Plan.InDanger(Plan.Origin + 450 * (Plan.Point - Plan.Origin).GetSafeNormal2D()))
+		Plan.Prefer(Ability_Skill_W);
+}
+
+FGameplayTag AMobaHainuo::GetRetreatAction(FVector& Point, float* Remaining) const
+{
+	if (!CanRecall())
+		return {};
+	// The server owns the record. Only the owning client receives the marker reference and clock.
+	Point = HasAuthority() ? Anchor->RecordedLocation : Anchor->GetActorLocation();
+	if (Remaining)
+		*Remaining = Anchor->RemainingFraction();
+	return Ability_Skill_E;
 }

@@ -138,4 +138,35 @@ UE_DEFINE_GAMEPLAY_TAG(Unit_Structure_Nexus, "Unit.Structure.Nexus");
 UE_DEFINE_GAMEPLAY_TAG(State_Structure_Protected, "State.Structure.Protected");
 UE_DEFINE_GAMEPLAY_TAG(State_Match_Ended, "State.Match.Ended");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Structure_Destroyed, "GameplayCue.Structure.Destroyed");
+
+TConstArrayView<FGameplayTag> SkillInputs()
+{
+	static const FGameplayTag Inputs[] = {Ability_Skill_Q, Ability_Skill_W, Ability_Skill_E};
+	return Inputs;
+}
+
+FGameplayTagContainer DefaultBlockers(EBlockedAction Action)
+{
+	FGameplayTagContainer Tags = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+	    State_Match_Ended, State_Dead, State_Ability_Recalling, State_Ability_CloudRecall,
+	    State_CrowdControl_Stun, State_CrowdControl_Airborne,
+	    State_Ability_LiuErWCharging, State_Ability_LiuErUltStrikes});
+	if (Action == EBlockedAction::Movement)
+		Tags.AddTag(State_CrowdControl_Root);
+	else
+		Tags.AddTag(State_Ability_LiuErCombo);
+	if (Action != EBlockedAction::Ability)
+		Tags.AddTag(State_Ability_LiuErUltChanneling);
+	if (Action == EBlockedAction::Recall)
+		Tags.AddTag(State_Combat_Casting);
+	return Tags;
+}
+
+const FGameplayTagContainer& MovementImpairments()
+{
+	static const FGameplayTagContainer Effects = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{
+	    State_CrowdControl_Stun, State_CrowdControl_Airborne, State_CrowdControl_Root, State_Debuff_Slow,
+	    State_Debuff_HainuoSlow, State_Debuff_MiladySlow, State_Debuff_MiladyUltSlow});
+	return Effects;
+}
 }

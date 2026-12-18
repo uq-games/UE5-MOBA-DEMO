@@ -4,12 +4,11 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Combat/MobaCombatUnitInterface.h"
 #include "Economy/MobaInventoryComponent.h"
-#include "Economy/MobaRecovery.h"
+#include "AbilitySystem/Effects/MobaRecoveryEffect.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "MobaGameplayTags.h"
-#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
 void UMobaGameplayAbility::CommitExecute(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
@@ -34,15 +33,7 @@ UMobaGameplayAbility::UMobaGameplayAbility()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 	bServerRespectsRemoteAbilityCancellation = false;
-	ActivationBlockedTags.AddTag(MobaTags::State_Match_Ended);
-	ActivationBlockedTags.AddTag(MobaTags::State_Ability_Recalling);
-	ActivationBlockedTags.AddTag(MobaTags::State_Ability_CloudRecall);
-	ActivationBlockedTags.AddTag(MobaTags::State_Dead);
-	ActivationBlockedTags.AddTag(MobaTags::State_CrowdControl_Stun);
-	ActivationBlockedTags.AddTag(MobaTags::State_CrowdControl_Airborne);
-	ActivationBlockedTags.AddTag(MobaTags::State_Ability_LiuErWCharging);
-	ActivationBlockedTags.AddTag(MobaTags::State_Ability_LiuErCombo);
-	ActivationBlockedTags.AddTag(MobaTags::State_Ability_LiuErUltStrikes);
+	ActivationBlockedTags.AppendTags(MobaTags::DefaultBlockers(MobaTags::EBlockedAction::Ability));
 }
 
 bool UMobaGameplayAbility::GetPreviewInfo_Implementation(FMobaAbilityPreviewInfo& OutInfo) const

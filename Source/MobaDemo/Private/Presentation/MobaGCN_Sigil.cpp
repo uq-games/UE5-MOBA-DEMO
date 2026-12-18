@@ -1,45 +1,29 @@
 #include "Presentation/MobaGCN_Sigil.h"
-#include "Presentation/MobaGCN_Armament.h"
-#include "Presentation/MobaBattleAudio.h"
+
+#include "Combat/MobaTeamAgentInterface.h"
 #include "Components/AudioComponent.h"
-#include "Presentation/MobaVolumeFX.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Hero/LiuEr/MobaGoldenStaffActor.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
 #include "Hero/Milady/MobaMiladyDroneActor.h"
-#include "Engine/SkeletalMesh.h"
-#include "Engine/StaticMesh.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "Structure/MobaTurretActor.h"
-#include "EngineUtils.h"
-#include "AbilitySystem/MobaAttributeSet.h"
-#include "AbilitySystemBlueprintLibrary.h"
-#include "AbilitySystemComponent.h"
-#include "Animation/AnimMontage.h"
-#include "Components/CapsuleComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Economy/MobaRecovery.h"
-#include "Engine/OverlapResult.h"
-#include "Framework/MobaPlayerState.h"
-#include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerController.h"
-#include "NavigationSystem.h"
-#include "Net/UnrealNetwork.h"
-#include "Vision/MobaVision.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "MobaGameplayTags.h"
-
-#include "Components/DecalComponent.h"
-#include "Presentation/MobaSkillIndicator.h"
-#include "Components/WidgetComponent.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaCuePalette.h"
-#include "Components/MaterialBillboardComponent.h"
+#include "Presentation/MobaGCN_Armament.h"
+#include "Presentation/MobaSkillIndicator.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "Combat/MobaTeamAgentInterface.h"
-#include "Engine/GameInstance.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Presentation/MobaVolumeFX.h"
+#include "TimerManager.h"
 
 using namespace MobaTags;
 
@@ -121,7 +105,8 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 				Support->FinishSpawning(Pose);
 			}
 		}
-		if (auto* Track = Target->FindComponentByClass<UMobaStatusTimeline>())
+		BoundTimeline = Target->FindComponentByClass<UMobaStatusTimeline>();
+		if (auto* Track = BoundTimeline.Get())
 			Track->VisibilityChanged.AddUObject(this, &AMobaGCN_Sigil::UpdateVisuals);
 		FName Shape;
 		if (ActiveStyle == GameplayCue_LiuEr_PoleVault) Shape = "Vortex";
@@ -138,7 +123,6 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		}
 		RingStart = GetWorld()->GetTimeSeconds();
 		NextPulse = Style->RepeatInterval;
-		PulseIndex = 0;
 		Accent = Palette->AddAccent(*this, *Style, Radius, Z);
 		if (Accent)
 		{
@@ -172,22 +156,8 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 			OuterRing->SetRelativeLocation(FVector::ZeroVector);
 			OuterRing->SetRelativeScale3D(FVector::OneVector);
 		}
-		if (ActiveStyle == GameplayCue_Milady_UltMark && BeaconMesh && BeaconGlow)
-		{
-			Beacon = NewObject<USkeletalMeshComponent>(this);
-			Beacon->SetupAttachment(RootComponent);
-			Beacon->SetReceivesDecals(false);
-			Beacon->SetCanEverAffectNavigation(false);
-			Beacon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Beacon->SetSkeletalMeshAsset(BeaconMesh);
-			Beacon->RegisterComponent();
-			BeaconMID = UMaterialInstanceDynamic::Create(BeaconGlow, this);
-			for (int32 I = 0; I < Beacon->GetNumMaterials(); ++I)
-				Beacon->SetMaterial(I, BeaconMID);
-			ChargeDamage = 0;
-			BeaconPhase = 0;
-			LastVisualTime = RingStart;
-		}
+		if (ActiveStyle == GameplayCue_Milady_UltMark)
+			Magnetic.Spawn(*this, BeaconMesh, BeaconGlow, RingStart);
 		if (ActiveStyle == GameplayCue_Milady_Frenzy && Pawn)
 		{
 			ScaledBody = Pawn->GetMesh();
@@ -241,10 +211,7 @@ void AMobaGCN_Sigil::StopLayers()
 	if (IsValid(Support))
 		Support->Destroy();
 	Support = nullptr;
-	if (IsValid(Beacon))
-		Beacon->DestroyComponent();
-	Beacon = nullptr;
-	BeaconMID = nullptr;
+	Magnetic.Reset();
 	if (ScaledBody.IsValid())
 		ScaledBody->SetRelativeScale3D(InitialScale);
 	ScaledBody.Reset();
@@ -255,99 +222,18 @@ void AMobaGCN_Sigil::StopLayers()
 			FX->DestroyComponent();
 		}
 	Particles.Reset();
-	ClearAnchorGuide();
+	Anchor.Reset();
 	if (IsValid(EnhancedGuide)) EnhancedGuide->Destroy();
 	EnhancedGuide = nullptr;
-	if (IsValid(AnchorCore))
-		AnchorCore->DestroyComponent();
-	AnchorCore = nullptr;
 	if (IsValid(Accent))
 		Accent->DestroyComponent();
 	Accent = nullptr;
 	Star = nullptr;
-	if (Carrier.IsValid())
-		if (auto* Track = Carrier->FindComponentByClass<UMobaStatusTimeline>())
-			Track->VisibilityChanged.RemoveAll(this);
+	if (auto* Track = BoundTimeline.Get())
+		Track->VisibilityChanged.RemoveAll(this);
+	BoundTimeline.Reset();
 	Carrier.Reset();
 	ActiveStyle = {};
-}
-
-void AMobaGCN_Sigil::UpdateAnchor(AActor* Target, const UMobaCuePalette* Palette, bool bVisible)
-{
-	if (!AnchorCore && bVisible)
-	{
-		AnchorCore = Palette->AddGlyph(*this, "AnchorCore", 4, {60, 134});
-		if (AnchorCore)
-			AnchorCore->SetRelativeLocation(FVector(0, 0, 78));
-	}
-	if (AnchorCore)
-		AnchorCore->SetVisibility(bVisible);
-
-	const auto* PC = GetWorld()->GetFirstPlayerController();
-	const auto* Hero = PC ? Cast<AMobaHainuo>(PC->GetPawn()) : nullptr;
-	// The replicated pointer is owner-only. Seeing another player's beacon grants no guide.
-	auto* Root = IsValid(Hero) ? Hero->GetRootComponent() : nullptr;
-	if (!Root || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target || !GuideClass)
-	{
-		ClearAnchorGuide();
-		return;
-	}
-	if (GuideRoot.Get() != Root || !IsValid(AnchorGuide))
-		ClearAnchorGuide();
-	if (!bVisible || !UMobaStatusTimeline::Visible(Hero) ||
-	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
-	{
-		if (AnchorGuide)
-			AnchorGuide->HidePreview();
-		return;
-	}
-	if (!AnchorGuide)
-	{
-		AnchorGuide = GetWorld()->SpawnActor<AMobaSkillIndicator>(GuideClass);
-		if (!AnchorGuide) return;
-		AnchorGuide->Tags.Add(TEXT("AnchorGuide"));
-		GuideRoot = Root;
-		GuideTransformHandle =
-		    Root->TransformUpdated.AddWeakLambda(this, [this](USceneComponent*, EUpdateTransformFlags, ETeleportType) {
-			    if (IsValid(AnchorGuide) && !AnchorGuide->IsActorBeingDestroyed())
-				    AlignAnchorGuide();
-		    });
-	}
-	AlignAnchorGuide();
-}
-
-void AMobaGCN_Sigil::ClearAnchorGuide()
-{
-	if (auto* Root = GuideRoot.Get())
-		Root->TransformUpdated.Remove(GuideTransformHandle);
-	GuideTransformHandle.Reset();
-	GuideRoot.Reset();
-	if (IsValid(AnchorGuide))
-		AnchorGuide->Destroy();
-	AnchorGuide = nullptr;
-}
-
-void AMobaGCN_Sigil::AlignAnchorGuide()
-{
-	const auto* Root = GuideRoot.Get();
-	const auto* Hero = Root ? Cast<AMobaHainuo>(Root->GetOwner()) : nullptr;
-	const auto* Target = Carrier.Get();
-	if (!Target || !UMobaStatusTimeline::Visible(Target) || !IsValid(Hero) || !UMobaStatusTimeline::Visible(Hero) || !Hero->IsLocallyControlled() || Hero->Anchor.Get() != Target ||
-	    FVector::Dist2D(Target->GetActorLocation(), Hero->GetActorLocation()) <= 220)
-	{
-		AnchorGuide->HidePreview();
-		return;
-	}
-	const auto Direction = (Target->GetActorLocation() - Hero->GetActorLocation()).GetSafeNormal2D();
-	FMobaIndicatorState State;
-	State.bGuideOnly = State.bReady = true;
-	State.HeroLocation = Hero->GetActorLocation();
-	State.AimDirection = Direction;
-	State.AimCenter = State.HeroLocation + Direction * 141;
-	State.Preview.Shape = EMobaAbilityPreviewType::Line;
-	State.Preview.CastRange = 144;
-	State.Preview.Width = 65;
-	AnchorGuide->ShowPreviewState(State);
 }
 
 void AMobaGCN_Sigil::UpdateVisuals()
@@ -381,7 +267,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 			LoopVoice = UMobaBattleAudio::Play(Target, "Charge", .13f, true);
 	}
 	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
-		UpdateAnchor(Target, Palette, bVisible);
+		Anchor.Update(*this, *Target, *Palette, bVisible, GuideClass);
 	if (Volume)
 	{
 		Volume->SetActorHiddenInGame(!bVisible);
@@ -400,7 +286,8 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (const auto* Drone = Cast<AMobaMiladyDroneActor>(Target))
 	{
 		const float Fade = Drone->FadeAlpha;
-		if (Volume) Volume->Intensity = Fade;
+		if (Volume)
+			Volume->SetIntensity(Fade);
 		Inner->SetRelativeScale3D(FVector(1, Fade, Fade));
 		for (auto& FX : Particles)
 			if (IsValid(FX))
@@ -432,10 +319,10 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		const float Lift = (LiftHeight + 6 * Breath) * FMath::SmoothStep(0.f, .26f, Age)
 		                   * (1 - FMath::SmoothStep(1.24f, 1.5f, Age));
 		Lifted->SetRelativeLocation(OriginalLocation + FVector(0, 0, Lift));
-		if (const auto* Mage = Cast<AMobaHainuo>(Target); Mage && Volume)
+		if (Volume)
 		{
 			// Track the ornament on the authored +Z end even if the hand rotates.
-			const auto* Staff = AMobaGCN_Armament::FindPart(*Mage, "HandGrip");
+			const auto* Staff = AMobaGCN_Armament::FindPart(*Target, "HandGrip");
 			if (Staff && Staff->GetStaticMesh())
 			{
 				const auto Bounds = Staff->GetStaticMesh()->GetBounds();
@@ -469,41 +356,8 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		}
 		else if (EnhancedGuide) EnhancedGuide->HidePreview();
 	}
-	if (Beacon && BeaconMID)
-	{
-		const float Heat = FMath::Min(1.65f, ChargeDamage / 580.f);
-		if (IsValid(LoopVoice))
-		{
-			const float Energy = FMath::Clamp(Age / 6.f + .31f * Heat, 0.f, 1.f);
-			LoopVoice->SetPitchMultiplier(.82f + .69f * Energy);
-			LoopVoice->SetVolumeMultiplier(.13f + .23f * Energy);
-		}
-		const double Now = GetWorld()->GetTimeSeconds();
-		BeaconPhase += (Now - LastVisualTime) * (3.6f + Heat * 6);
-		LastVisualTime = Now;
-		const float Pulse = .5f + .5f * FMath::Sin(BeaconPhase * 2);
-		const float Z = Target->IsA<ACharacter>() ? 79.f : 385.f;
-		// Keep the core beside the nameplate on either team, independent of victim facing.
-		FVector Eye;
-		FRotator View = FRotator::ZeroRotator;
-		if (const auto* Viewer = GetWorld()->GetFirstPlayerController())
-			Viewer->GetPlayerViewPoint(Eye, View);
-		const FVector Side = FRotationMatrix(View).GetUnitAxis(EAxis::Y);
-		// Damage numbers leave above and right. Keep the generator below that lane.
-		const FVector Toward = -View.Vector().GetSafeNormal2D();
-		const FVector Offset = GetActorQuat().UnrotateVector(
-		    Side * (165. + 8. * FMath::Cos(BeaconPhase)) + Toward * 46.);
-		Beacon->SetVisibility(bVisible);
-		Beacon->SetRelativeLocationAndRotation(
-		    Offset + FVector(0, 0, Z + 15 * Pulse),
-		    FRotator(-12, FMath::RadiansToDegrees(BeaconPhase), 13));
-		Beacon->SetRelativeScale3D(FVector(1.87f + Heat * .33f));
-		if (Volume) Volume->SetCharge(Heat, BeaconPhase, Beacon->GetRelativeLocation());
-		BeaconMID->SetScalarParameterValue(TEXT("Heat"), Heat + Pulse * .3f);
-		OuterRing->SetVisibility(false);
-		OuterRing->DecalSize = FVector(320, 120 + 75 * Pulse, 120 + 75 * Pulse);
-		OuterRing->MarkRenderStateDirty();
-	}
+	if (ActiveStyle == GameplayCue_Milady_UltMark)
+		Magnetic.Update(*this, *Target, LoopVoice, Volume, Age, bVisible);
 	if (ActiveStyle == GameplayCue_Milady_Activating && Lifted.IsValid())
 	{
 		float Fall = FMath::Min(Age / .25f, 1.f);
@@ -532,7 +386,6 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (!bVisible || Style->RepeatInterval <= 0 || Age < NextPulse || Particles.IsEmpty())
 		return;
 	NextPulse = Age + Style->RepeatInterval;
-	++PulseIndex;
 	if (IsValid(Particles[0]))
 		Particles[0]->ActivateSystem(true);
 }

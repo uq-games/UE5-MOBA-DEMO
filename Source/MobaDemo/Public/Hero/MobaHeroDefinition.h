@@ -1,8 +1,18 @@
 #pragma once
-#include "Animation/AnimInstance.h"
 #include "Engine/DataAsset.h"
 #include "GameplayTagContainer.h"
 #include "MobaHeroDefinition.generated.h"
+
+class UTexture2D;
+
+UENUM(BlueprintType)
+enum class EMobaHeroGauge : uint8
+{
+	None,
+	Energy,
+	Form,
+	Charges
+};
 
 USTRUCT(BlueprintType)
 struct FMobaAbilityDisplayInfo
@@ -43,44 +53,12 @@ class MOBADEMO_API UMobaHeroDefinition : public UPrimaryDataAsset
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UMobaHeroLevelConfig> LevelGrowthConfig;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText DisplayName;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) FText RoleTitle;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI") FText PassiveDescription;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI") EMobaHeroGauge Gauge = EMobaHeroGauge::None;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Economy") FName RecommendedBoots;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<class AMobaHeroCharacter> HeroPawnClass;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<class UGameplayEffect> DefaultAttributesEffect;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TArray<TSubclassOf<class UGameplayAbility>> StartupAbilities;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UTexture2D> HeroPortrait;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TMap<FGameplayTag, FMobaAbilityDisplayInfo> AbilityDisplayMap;
-};
-
-UCLASS(Transient, Blueprintable)
-class MOBADEMO_API UMobaHeroAnimInstance : public UAnimInstance
-{
-	GENERATED_BODY()
-  public:
-	UPROPERTY(BlueprintReadOnly, Transient) bool bMoving = false;
-	UPROPERTY(BlueprintReadOnly, Transient) float Speed = 0;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bStarting = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bStopping = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bStunned = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bAirborne = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bDead = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bRangedForm = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bIdlePose = true;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bRunPose = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bStunEntry = false;
-	UPROPERTY(BlueprintReadOnly, Transient) bool bStunLoop = false;
-	UPROPERTY(BlueprintReadOnly, Transient) FRotator ArmMotion = FRotator::ZeroRotator;
-	UPROPERTY(BlueprintReadOnly, Transient) FRotator TailMotion = FRotator::ZeroRotator;
-	UPROPERTY(BlueprintReadOnly, Transient) FRotator ShoulderMotion = FRotator::ZeroRotator;
-	virtual void NativeUninitializeAnimation() override;
-	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
-  private:
-	float GroundTime = 0;
-	float StunTime = 0;
-	float Phase = 0;
-	float Extension = 0;
-	FVector PreviousLocation = FVector::ZeroVector;
-	bool bTracked = false;
-	bool bWasDashing = false;
-	bool bPausedForAction = false;
-	void UpdateActionCloth(bool bInAction);
 };

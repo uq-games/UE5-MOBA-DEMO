@@ -14,10 +14,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	UFUNCTION(BlueprintPure, Category="AI") int32 GetAttackCount() const { return AttackCount; }
 	UFUNCTION(BlueprintPure, Category="AI") bool IsBetweenAttacks() const;
 	virtual FVector GetCombatAimDirection(const APawn &Avatar) const override;
-	virtual AActor *GetCombatAimTarget() const override
-	{
-		return Target.Get();
-	}
+	virtual AActor* GetCombatAimTarget() const override;
 
 	float PushDirection() const;
 	void EvaluateLane();
@@ -37,7 +34,7 @@ class MOBADEMO_API AMobaMinionAIController : public AAIController, public IMobaC
 	UPROPERTY(EditDefaultsOnly, Category = "AI")
 	FGameplayTag AttackInputTag;
 
- virtual AActor* SelectPriorityTarget() const {return nullptr;}
+	virtual AActor* SelectPriorityTarget() const { return nullptr; }
 
   private:
 	void OnDamage(AActor &Victim, AActor *Attacker, float Amount);

@@ -1,6 +1,5 @@
 #include "Hero/Hainuo/Abilities/MobaGA_Hainuo_Q.h"
 #include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
 #include "Hero/Hainuo/MobaHainuoBolt.h"
 #include "Presentation/MobaSkillIndicator.h"
 #include "Presentation/MobaStatusTimeline.h"
@@ -8,9 +7,7 @@
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
-#include "Animation/AnimMontage.h"
-#include "Components/CapsuleComponent.h"
-#include "Economy/MobaRecovery.h"
+#include "AbilitySystem/Effects/MobaRecoveryEffect.h"
 #include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
@@ -74,7 +71,7 @@ void UMobaGA_Hainuo_Q::ResolveHit_Implementation(AActor* Source)
 	Fire(Shot, nullptr, Origin);
 	for (auto* Target : FindActorsInAimSphere(0, GetCastRange()))
 	{
-		if (!CanHit(Hero, Target) || !UMobaVisionSubsystem::CanSee(Hero, Target) ||
+		if (!CanSelect(Hero, Target) ||
 		    FVector::DotProduct(Target->GetActorLocation() - Origin, GetAttackDirection()) <= 0)
 			continue;
 		auto* To = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(Target);

@@ -1,5 +1,5 @@
 #include "UI/MobaHUDWidget.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
+#include "UI/MobaSkillBarView.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Hero/MobaHeroDefinition.h"
@@ -9,7 +9,6 @@
 #include "UI/MobaShopSlot.h"
 #include "Components/Image.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Components/ProgressBar.h"
@@ -32,6 +31,7 @@ void UMobaHUDWidget::Solo()
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	UnbindWorld();
 	Lag = {};
 	if (auto* B = Cast<UButton>(GetWidgetFromName("SoloButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::Solo);
@@ -51,6 +51,7 @@ void UMobaHUDWidget::NativeConstruct()
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::LockHero);
 	if (APlayerController* Controller = GetOwningPlayer())
 	{
+		BoundController = Controller;
 		// OnRep_Pawn can call SetPawn with the already replicated value. Only this delegate compares OldPawn.
 		Controller->OnPossessedPawnChanged.AddUniqueDynamic(this, &UMobaHUDWidget::BindHealSource);
 		BindHealSource(nullptr, Controller->GetPawn());
@@ -58,6 +59,7 @@ void UMobaHUDWidget::NativeConstruct()
 	}
 	if (UWorld* World = GetWorld())
 	{
+		BoundWorld = World;
 		World->GameStateSetEvent.AddUObject(this, &UMobaHUDWidget::BindGameState);
 		BindGameState(World->GetGameState());
 		World->GetTimerManager().SetTimer(RefreshTimer, this, &UMobaHUDWidget::RefreshTimers, 0.10f, true);
@@ -75,28 +77,31 @@ void UMobaHUDWidget::BindHealSource(APawn*, APawn* Pawn)
 		RefreshAttributes();
 }
 
-void UMobaHUDWidget::NativeDestruct()
+void UMobaHUDWidget::UnbindWorld()
 {
-	if (auto* Controller = GetOwningPlayer())
+	// A widget can leave the viewport while still referenced, including during travel.
+	// Release timers and delegates on their original emitters even if GetWorld has changed.
+	if (auto* Controller = BoundController.Get())
 		Controller->OnPossessedPawnChanged.RemoveDynamic(this, &UMobaHUDWidget::BindHealSource);
+	BoundController.Reset();
 	if (HealSource.IsValid())
 		HealSource->OnPendingHealChanged.RemoveAll(this);
 	HealSource.Reset();
-	if (UWorld* World = GetWorld())
+	if (auto* World = BoundWorld.Get())
 	{
 		World->GameStateSetEvent.RemoveAll(this);
 		World->GetTimerManager().ClearTimer(RefreshTimer);
 	}
-	if (AMobaGameState* GameState = Cast<AMobaGameState>(BoundGameState.Get()))
-	{
-		GameState->OnRosterChanged.RemoveAll(this);
-		GameState->OnMatchResultChanged.RemoveAll(this);
-	}
+	UnbindGameState();
+	BoundWorld.Reset();
+	UnbindPlayerState();
+}
+
+void UMobaHUDWidget::NativeDestruct()
+{
+	UnbindWorld();
 	if (RematchButton)
 		RematchButton->OnClicked.RemoveAll(this);
-	BoundGameState.Reset();
-	UnbindRoster();
-	UnbindPlayerState();
 	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("SoloButton"), FName("QuickBuyButton"),
 	                 FName("ShopButton"), FName("LockHeroButton")})
 		if (auto* B = Cast<UButton>(GetWidgetFromName(Id)))
@@ -161,18 +166,25 @@ void UMobaHUDWidget::UnbindPlayerState()
 	OwnState.Reset();
 }
 
-void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
+void UMobaHUDWidget::UnbindGameState()
 {
 	if (AMobaGameState* Previous = Cast<AMobaGameState>(BoundGameState.Get()))
 	{
 		Previous->OnRosterChanged.RemoveAll(this);
 		Previous->OnMatchResultChanged.RemoveAll(this);
 	}
-	BoundGameState = GameState;
-	if (UWorld* World = GetWorld())
+	BoundGameState.Reset();
+	UnbindRoster();
+	if (auto* World = BoundWorld.Get())
 		World->GetTimerManager().ClearTimer(ResultAnimationTimer);
 	ActiveResultPanel.Reset();
 	bDisplayedResult = false;
+}
+
+void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
+{
+	UnbindGameState();
+	BoundGameState = GameState;
 	if (RematchButton)
 		RematchButton->SetVisibility(ESlateVisibility::Collapsed);
 	if (BattleNews)
@@ -330,36 +342,8 @@ void UMobaHUDWidget::RefreshTimers()
 	const auto* Def = Match && Player ? Match->Hero(Player->SelectedHeroId) : nullptr;
 	if (Def && ASC)
 		RefreshPassive(*Def, *ASC);
-	for (const FGameplayTag& InputTag : TrackedSkillInputTags)
+	for (const auto& SlotState : MobaSkillBarView::Read(ASC, GameState, bRespawning, TrackedSkillInputTags))
 	{
-		FMobaSkillSlotViewState SlotState;
-		SlotState.InputTag = InputTag;
-		if (const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr)
-		{
-			SlotState.bGranted = true;
-			SlotState.bCanAffordCost = ASC->CanAffordAbilityByInputTag(InputTag);
-			SlotState.bBlockedByOwnerState = !Ability->DoesAbilitySatisfyTagRequirements(*ASC);
-			SlotState.bIsOnCooldown =
-			    ASC->GetAbilityCooldown(InputTag, SlotState.CooldownRemaining, SlotState.CooldownDuration);
-			// A client's estimate of the server clock can briefly put an effect in the future.
-			// Cap only the UI snapshot. The authoritative GE and ability gates keep their own time.
-			if (SlotState.CooldownDuration > 0.f)
-				SlotState.CooldownRemaining =
-				    FMath::Clamp(SlotState.CooldownRemaining, 0.f, SlotState.CooldownDuration);
-			SlotState.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(InputTag);
-		}
-		if (ASC && ASC->GetAvatarActor() && GameState)
-		{
-			if (auto* Charges = ASC->GetAvatarActor()->FindComponentByClass<UMobaAbilityCharges>();
-			    Charges && Charges->Input == InputTag)
-			{
-				SlotState.CurrentCharges = Charges->State.Current;
-				SlotState.MaxCharges = Charges->Capacity;
-				SlotState.RechargeRemaining =
-				    FMath::Clamp(Charges->State.NextCharge - GameState->GetServerWorldTimeSeconds(), 0.,
-				                 static_cast<double>(Charges->Period));
-			}
-		}
 		if (Def && ASC)
 			DrawSkill(SlotState, *Def);
 		OnSkillSlotUpdated(SlotState);

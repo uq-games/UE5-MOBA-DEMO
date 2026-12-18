@@ -1,22 +1,16 @@
 #include "Hero/Common/MobaHeroSkill.h"
+#include "Character/MobaHeroCharacter.h"
 #include "Structure/MobaStructureBase.h"
 #include "Combat/MobaCollision.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
-#include "Economy/MobaRecovery.h"
 #include "EngineUtils.h"
-#include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerStart.h"
 #include "GameplayPrediction.h"
 #include "MobaGameplayTags.h"
-#include "NavigationPath.h"
 #include "NavigationSystem.h"
-#include "Presentation/MobaStatusTimeline.h"
-#include "Vision/MobaVision.h"
 
 using namespace MobaTags;
 
@@ -64,8 +58,7 @@ AActor *UMobaHeroSkill::PickTarget(AActor *Source, float Reach) const {
   for (auto *Candidate :
        FindActorsInAimSphere(Reach * .45f, Reach * .65f + 80.f)) {
     if ((RequestedTarget.IsValid() && Candidate != RequestedTarget.Get()) ||
-        !CanHit(Source, Candidate) ||
-        !UMobaVisionSubsystem::CanSee(Source, Candidate))
+        !CanSelect(Source, Candidate))
       continue;
     FVector Delta = Candidate->GetActorLocation() - Source->GetActorLocation();
     float Range = IMobaCombatUnitInterface::EdgeDistance(*Source, *Candidate);

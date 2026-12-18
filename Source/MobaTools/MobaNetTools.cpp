@@ -71,7 +71,7 @@ TMap<FString, double> UMobaNetTools::ReadCombat(AMobaPlayerController* Controlle
 		return Result;
 	Result.Add(TEXT("buffered"), Controller->HasBufferedInput());
 	Result.Add(TEXT("busy"), ASC->CombatBusy());
-	Result.Add(TEXT("recovery"), Hero->RecoveryClip != nullptr);
+	Result.Add(TEXT("recovery"), Hero->IsInRecovery());
 	Result.Add(TEXT("moving"), Hero->MovingBySkill());
 	const auto* Animation = Hero->GetMesh() ? Hero->GetMesh()->GetAnimInstance() : nullptr;
 	if (const auto* Clip = Animation ? Animation->GetCurrentActiveMontage() : nullptr)

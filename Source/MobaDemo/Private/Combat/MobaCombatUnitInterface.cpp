@@ -13,6 +13,11 @@ bool IMobaCombatUnitInterface::CanAttack(const AActor *Source, const AActor *Tar
 	return IsValid(Target) && Unit && Unit->IsTargetableForCombat() && IMobaTeamAgentInterface::AreHostile(Source, Target);
 }
 
+bool IMobaCombatUnitInterface::CanAcquire(const AActor* Source, const AActor* Target)
+{
+	return UMobaVisionSubsystem::CanSee(Source, Target) && CanAttack(Source, Target);
+}
+
 float IMobaCombatUnitInterface::EdgeDistance(const AActor &Source, const AActor &Target)
 {
 	const auto *Unit = Cast<IMobaCombatUnitInterface>(&Target);
@@ -33,7 +38,7 @@ AActor *IMobaCombatUnitInterface::FindTarget(AActor &Source, float Range, bool b
 	for (const FOverlapResult &Hit : Hits)
 	{
 		AActor *Candidate = Hit.GetActor();
-		if (!CanAttack(&Source, Candidate) || !UMobaVisionSubsystem::CanSee(&Source,Candidate))
+		if (!CanAcquire(&Source, Candidate))
 			continue;
 		const FGameplayTag Type = CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag();
 		const bool bBuilding = Type.MatchesTag(MobaTags::Unit_Structure);

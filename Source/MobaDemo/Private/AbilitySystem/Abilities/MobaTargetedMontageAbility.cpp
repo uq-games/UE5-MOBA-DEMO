@@ -1,16 +1,11 @@
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
-#include "Combat/MobaCollision.h"
-#include "Vision/MobaVision.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
-#include "Animation/AnimInstance.h"
 #include "Character/MobaCharacterBase.h"
-#include "CollisionQueryParams.h"
-#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Combat/MobaCombatAimInterface.h"
 #include "GameFramework/PlayerController.h"
@@ -107,15 +102,24 @@ void UMobaTargetedMontageAbility::EndAbility(const FGameplayAbilitySpecHandle Ha
                                              const FGameplayAbilityActivationInfo ActivationInfo,
                                              bool bReplicateEndAbility, bool bWasCancelled)
 {
+	// EndAbility can be entered from a task's multicast. Detach here, let GAS destroy the tasks.
+	UnbindContact();
+	if (auto* Task = Playback.Get())
+	{
+		Task->OnCompleted.RemoveDynamic(this, &UMobaTargetedMontageAbility::OnMontageCompleted);
+		Task->OnInterrupted.RemoveDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
+		Task->OnCancelled.RemoveDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
+	}
+	Playback.Reset();
 	if (auto* Hero = ActorInfo ? Cast<AMobaHeroCharacter>(ActorInfo->AvatarActor.Get()) : nullptr)
-		if (bHitResolved && Hero->HasAuthority()) Hero->SetRecoveryClip(nullptr);
+	{
+		if (bHitResolved && Hero->HasAuthority())
+			Hero->SetRecoveryClip(nullptr);
+		if (bWasCancelled)
+			Hero->CancelPredictedStage(ActivationInfo.GetActivationPredictionKey());
+	}
 	if (bWasCancelled)
 		PredictedContact = 0;
-	// A rejected prediction may never receive a non-null replicated stage.
-	if (bWasCancelled && PredictedStage.IsValid() && ActorInfo && ActorInfo->IsLocallyControlled())
-		if (auto* Anim = ActorInfo->GetAnimInstance(); Anim && Anim->Montage_IsPlaying(PredictedStage.Get()))
-			Anim->Montage_Stop(.08f, PredictedStage.Get());
-	PredictedStage.Reset();
 	ContactAction = nullptr;
 	ExpectedClip.Reset();
 	ClearAimWait(Handle, ActivationInfo);
@@ -151,8 +155,7 @@ void UMobaTargetedMontageAbility::OnAimDataReceived(const FGameplayAbilityTarget
 		if (Selection && Selection->GetScriptStruct() == FGameplayAbilityTargetData_ActorArray::StaticStruct())
 		{
 			const auto& Actors = static_cast<const FGameplayAbilityTargetData_ActorArray*>(Selection)->TargetActorArray;
-			if (Actors.Num() == 1 && UMobaVisionSubsystem::CanSee(GetAvatarActorFromActorInfo(), Actors[0].Get()) &&
-			    CanHit(GetAvatarActorFromActorInfo(), Actors[0].Get()))
+			if (Actors.Num() == 1 && CanSelect(GetAvatarActorFromActorInfo(), Actors[0].Get()))
 			{
 				RequestedTarget = Actors[0];
 			}
@@ -230,20 +233,15 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 	if (!bAuthority && UsesStagedMotion())
 	{
 		// Presentation only. No local movement, gameplay event task or hit resolution.
-		if (Montage && ChargeDuration() <= 0.f && CurrentActorInfo && CurrentActorInfo->IsLocallyControlled())
-		{
-			if (auto* Anim = CurrentActorInfo->GetAnimInstance(); Anim && Anim->Montage_Play(Montage) > 0.f)
-			{
-				PredictedStage = Montage;
-				UE_LOG(LogTemp, Verbose, TEXT("P16 predicted stage %s"), *Montage->GetName());
-			}
-		}
+		if (Montage && ChargeDuration() <= 0.f)
+			if (auto* Hero = Cast<AMobaHeroCharacter>(Source))
+				Hero->PredictStage(Montage, CurrentActivationInfo.GetActivationPredictionKey());
 		return;
 	}
 	if (bAuthority && BeginSequence(Source))
 	{
 		if (Montage && IsActive())
-			CastChecked<AMobaHeroCharacter>(Source)->Stage(Montage);
+			CastChecked<AMobaHeroCharacter>(Source)->Stage(Montage, CurrentActivationInfo.GetActivationPredictionKey());
 		return;
 	}
 	if (!Montage)
@@ -257,6 +255,7 @@ void UMobaTargetedMontageAbility::StartAttack(const FVector& Direction)
 
 	UAbilityTask_PlayMontageAndWait* MontageTask = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(
 	    this, NAME_None, Montage, 1.0f, NAME_None, !ReleaseAtContact(), 1.0f, 0.0f, true);
+	Playback = MontageTask;
 	MontageTask->OnCompleted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageCompleted);
 	MontageTask->OnInterrupted.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
 	MontageTask->OnCancelled.AddDynamic(this, &UMobaTargetedMontageAbility::OnMontageInterrupted);
@@ -274,15 +273,25 @@ void UMobaTargetedMontageAbility::NoteChargeRelease()
 		PredictedContact = FMath::Min(PredictedContact, GetWorld()->GetTimeSeconds() + ChainContactDelay());
 }
 
+void UMobaTargetedMontageAbility::UnbindContact()
+{
+	if (auto* Wait = HitListener.Get())
+		Wait->EventReceived.RemoveDynamic(this, &UMobaTargetedMontageAbility::OnHitEvent);
+	HitListener.Reset();
+}
+
 void UMobaTargetedMontageAbility::ArmContact(UAnimMontage* Clip, float ContactSeconds, TFunction<void()> OnContact)
 {
 	if (!HasAuthority(&CurrentActivationInfo) || !IsActive())
 		return;
+	UnbindContact();
+	GetWorld()->GetTimerManager().ClearTimer(StrikeTimer);
 	ExpectedClip = Clip;
 	ContactAction = MoveTemp(OnContact);
 	if (Clip && HitEventTag.IsValid())
 	{
 		auto* Wait = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, HitEventTag, nullptr, false, true);
+		HitListener = Wait;
 		Wait->EventReceived.AddDynamic(this, &UMobaTargetedMontageAbility::OnHitEvent);
 		Wait->ReadyForActivation();
 	}
@@ -373,60 +382,11 @@ void UMobaTargetedMontageAbility::ResolveHit_Implementation(AActor*)
 {
 }
 
-FVector UMobaTargetedMontageAbility::GetAttackCenter(const AActor& SourceCharacter, float ForwardOffset) const
-{
-	return SourceCharacter.GetActorLocation() + AimDirection * ForwardOffset;
-}
-
-void UMobaTargetedMontageAbility::FindPawnOverlaps(const AActor& SourceCharacter, float ForwardOffset, float Radius,
-                                                   TArray<FOverlapResult>& OutOverlaps) const
-{
-	const FVector Center = GetAttackCenter(SourceCharacter, ForwardOffset);
-	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MobaCombatOverlap), false, &SourceCharacter);
-	if (const UWorld* World = SourceCharacter.GetWorld(); World && Radius > 0.0f)
-	{
-		const auto Objects = MobaCollision::CombatUnitObjects();
-		World->OverlapMultiByObjectType(OutOverlaps, Center, FQuat::Identity, Objects,
-		                                FCollisionShape::MakeSphere(Radius), QueryParams);
-	}
-}
-
-TArray<AActor*> UMobaTargetedMontageAbility::FindActorsInAimSphere(float ForwardOffset, float Radius) const
-{
-	TArray<AActor*> Actors;
-	const AActor* Source = GetAvatarActorFromActorInfo();
-	if (!IsActive() || !HasAuthority(&CurrentActivationInfo) || !IsValid(Source) || !FMath::IsFinite(ForwardOffset) ||
-	    !FMath::IsFinite(Radius))
-	{
-		return Actors;
-	}
-
-	TArray<FOverlapResult> Overlaps;
-	FindPawnOverlaps(*Source, ForwardOffset, Radius, Overlaps);
-	for (const FOverlapResult& Overlap : Overlaps)
-	{
-		if (AActor* Actor = Overlap.GetActor(); IsValid(Actor))
-		{
-			Actors.AddUnique(Actor);
-		}
-	}
-	return Actors;
-}
-
-bool UMobaTargetedMontageAbility::CanHit(const AActor* Source, const AActor* Candidate) const
-{
-	return IMobaCombatUnitInterface::CanAttack(Source, Candidate) &&
-	       (bCanHitStructures ||
-	        !CastChecked<IMobaCombatUnitInterface>(Candidate)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure));
-}
-
 UAnimMontage* UMobaTargetedMontageAbility::NextAttack(AActor* Source)
 {
 	if (auto* Hero = Cast<AMobaHeroCharacter>(Source); Hero && !Attacks.IsEmpty())
 	{
-		auto* Clip = Attacks[Hero->ComboIndex % Attacks.Num()].Get();
-		Hero->ComboIndex = (Hero->ComboIndex + 1) % Attacks.Num();
-		return Clip;
+		return Attacks[Hero->TakeComboIndex(Attacks.Num())].Get();
 	}
 	return AttackMontage;
 }

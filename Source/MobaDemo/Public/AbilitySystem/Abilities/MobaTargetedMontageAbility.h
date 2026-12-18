@@ -7,7 +7,9 @@
 #include "MobaTargetedMontageAbility.generated.h"
 
 class AActor;
-class AMobaCharacterBase;
+class AMobaProjectileBase;
+class UAbilityTask_PlayMontageAndWait;
+class UAbilityTask_WaitGameplayEvent;
 class UAnimMontage;
 class UGameplayEffect;
 struct FOverlapResult;
@@ -38,7 +40,6 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Ability|Targeting")
 	bool bCanHitStructures = true;
 	TWeakObjectPtr<AActor> RequestedTarget;
-	TWeakObjectPtr<UAnimMontage> PredictedStage;
 	FVector CursorLocation = FVector::ZeroVector;
 	virtual bool UsesCursorData() const
 	{
@@ -70,7 +71,11 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	{
 		return AimDirection;
 	}
+	// Aimed selections require sight. Area contacts can resolve without disclosing a target.
 	bool CanHit(const AActor* Source, const AActor* Candidate) const;
+	bool CanSelect(const AActor* Source, const AActor* Candidate) const;
+	void LaunchBasicProjectile(AActor* Source, TSubclassOf<AMobaProjectileBase> Class, float Range,
+	                           const FVector& Offset) const;
 
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 	                             const FGameplayAbilityActivationInfo ActivationInfo,
@@ -124,6 +129,10 @@ class MOBADEMO_API UMobaTargetedMontageAbility : public UMobaGameplayAbility
 	UFUNCTION()
 	void OnMontageInterrupted();
 
+	// GAS owns task lifetime. These non-owning references identify the exact emitters for teardown.
+	void UnbindContact();
+	TWeakObjectPtr<UAbilityTask_PlayMontageAndWait> Playback;
+	TWeakObjectPtr<UAbilityTask_WaitGameplayEvent> HitListener;
 	FDelegateHandle AimDataDelegateHandle;
 	FTimerHandle AimDataTimeoutHandle;
 	FTimerHandle MontageTimeoutHandle;

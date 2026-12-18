@@ -1,7 +1,8 @@
 #pragma once
 #include "AbilitySystem/Abilities/MobaTargetedMontageAbility.h"
-#include "Character/MobaHeroCharacter.h"
 #include "MobaHeroSkill.generated.h"
+
+class AMobaHeroCharacter;
 
 UCLASS(Abstract)
 class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
@@ -21,6 +22,7 @@ class MOBADEMO_API UMobaHeroSkill : public UMobaTargetedMontageAbility
 	}
 	virtual bool TryHandleActiveInputRelease(const FGameplayTag& Input, const FVector& Point) { return false; }
 	virtual bool TryHandleCursorRedirect(const FVector& Point) { return false; }
+	virtual FVector BotReleasePoint(const FVector& Origin, const FVector& Target) const { return Target; }
 	virtual bool IsCharging(const UAbilitySystemComponent& ASC) const { return false; }
 	virtual void DecoratePreview(const AMobaHeroCharacter& Hero, struct FMobaIndicatorState& State) const {}
 

@@ -23,7 +23,7 @@
 #include "Animation/Skeleton.h"
 #include "AnimationStateMachineGraph.h"
 #include "AnimationTransitionGraph.h"
-#include "Hero/MobaHeroDefinition.h"
+#include "Hero/MobaHeroAnimInstance.h"
 #include "K2Node_VariableGet.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"

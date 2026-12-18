@@ -147,8 +147,7 @@ void AMobaDefensiveStructure::Scan()
 		StopAttacking();
 		return;
 	}
-	if (!IMobaCombatUnitInterface::CanAttack(this, CurrentTarget) ||
-	    !UMobaVisionSubsystem::CanSee(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
+	if (!IMobaCombatUnitInterface::CanAcquire(this, CurrentTarget) || EdgeDistance(*this, *CurrentTarget) > AttackRange)
 		SetTarget(FindTarget(*this, AttackRange, true));
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!CurrentTarget || Now < NextShot || ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun))

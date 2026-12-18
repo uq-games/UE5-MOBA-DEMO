@@ -6,14 +6,22 @@
 #include "MobaPlayerController.generated.h"
 
 class AMobaSkillIndicator;
-class UEnhancedInputComponent;
 class UInputAction;
+class UEnhancedInputComponent;
 class UInputMappingContext;
 class UMobaCameraControlComponent;
 class UMobaClickMoveComponent;
 class UMobaHUDWidget;
 class UMobaInputConfig;
-struct FMobaAbilityInputBinding;
+
+UENUM()
+enum class EMobaChannelCommand : uint8
+{
+	Move,
+	Recall,
+	Release,
+	InterruptBasic
+};
 
 UCLASS()
 class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMobaCombatAimInterface
@@ -55,16 +63,14 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<UInputAction> QuickBuyAction;
 	void ChannelMove();
 	void MoveWhilePeeking();
-	bool HasSkillPreview() const
-	{
-		return bHoldingCharge || ActivePreviewInputTag.IsValid();
-	}
-	bool HasBufferedInput() const { return Buffered.Tag.IsValid(); }
+	const APawn* GetLivingPawn() const;
+	bool HasSkillPreview() const;
+	bool HasBufferedInput() const;
+	UMobaClickMoveComponent& MoveCommands() const { return *ClickMove; }
 	void InterruptIdleAttack();
 	virtual void SetPawn(APawn* InPawn) override;
 	UFUNCTION(Server, Reliable)
-	void Server_ChannelInput(APawn* Sender, uint8 Action, FVector_NetQuantize Point, FGameplayTag Input);
-	bool bHoldingCharge = false;
+	void Server_ChannelInput(APawn* Sender, EMobaChannelCommand Action, FVector_NetQuantize Point, FGameplayTag Input);
 	UPROPERTY(EditDefaultsOnly, Category = "Input")
 	TObjectPtr<UInputAction> ShopAction;
 
@@ -85,8 +91,6 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 
   protected:
 	virtual void OnRep_PlayerState() override;
-	void CheckSkillFeedback(FGameplayTag InputTag);
-	double NextSkillFeedback = 0;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UMobaCameraControlComponent> CameraControl;
@@ -116,54 +120,16 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	TObjectPtr<UMobaInputConfig> InputConfig;
 
   private:
-	void BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding);
-	void ActivateAbilityInput(FGameplayTag InputTag);
-	void StartPreview(FGameplayTag InputTag);
-	void BeginHeldCharge();
-	FTimerHandle ChargeRetry;
-	struct FComboRequest
-	{
-		FGameplayTag Tag;
-		FVector Direction = FVector::ZeroVector;
-		FVector Point = FVector::ZeroVector;
-		TWeakObjectPtr<AActor> Target;
-		TWeakObjectPtr<APawn> Pawn;
-		double Expires = 0;
-		TWeakObjectPtr<class UMobaTargetedMontageAbility> Predecessor;
-		double Contact = 0;
-		double ConfirmBy = 0;
-	};
-	FComboRequest Buffered;
-	FTimerHandle BufferTimer;
-	bool bPlayingRequest = false;
-	UPROPERTY(EditDefaultsOnly, Category="Input") TObjectPtr<UInputAction> ManualStrikeAction;
-	void ManualStrike();
-	void QueueCombo(FGameplayTag Tag);
-	void TryCombo();
-	void ClearCombo();
-	void ReleaseCharge(FVector Point, FGameplayTag InputTag);
-	void CommitPreview(FGameplayTag InputTag);
-	void CancelPreview(FGameplayTag InputTag);
-	void UpdateSkillPreview();
-	double ChargePreviewStart = 0;
-	float CommittingLockRange = 0;
-	AActor* PreviewCandidate(const APawn& Hero, FVector Point, AActor* Direct, float Range) const;
-	const APawn* GetLivingCameraTarget() const;
+	void ReleaseInputBindings();
+	TWeakObjectPtr<UEnhancedInputComponent> BoundInput;
+	TArray<uint32> InputHandles;
 
-	// Legacy serialized slots used by the current controller Blueprint before
-	// input migration.
-	UPROPERTY()
-	TObjectPtr<UInputAction> BasicAttackAction;
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> ManualStrikeAction;
 
-	UPROPERTY()
-	TObjectPtr<UInputAction> SkillQAction;
+	UPROPERTY(VisibleAnywhere, Category="Input")
+	TObjectPtr<class UMobaAbilityInputComponent> AbilityInput;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMobaHUDWidget> BattleHUD;
-
-	UPROPERTY(Transient)
-	TObjectPtr<AMobaSkillIndicator> SkillIndicator;
-
-	FGameplayTag ActivePreviewInputTag;
-	TWeakObjectPtr<const APawn> PreviewPawn;
 };

@@ -1,4 +1,6 @@
 #include "Character/MobaHeroCharacter.h"
+#include "TimerManager.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Combat/MobaCollision.h"
 #include "Framework/MobaGameState.h"
@@ -108,6 +110,7 @@ void AMobaHeroCharacter::AttachAbilitySystem(AMobaPlayerState* MobaPlayerState)
 
 void AMobaHeroCharacter::DetachAbilitySystem()
 {
+	Playback.Reset();
 	UnbindCombatStateCallbacks();
 	UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
 	if (ASC && ASC->GetAvatarActor() == this && GetNetMode() != NM_DedicatedServer && WeaponCue.IsValid())
@@ -172,7 +175,7 @@ void AMobaHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaHeroCharacter, PendingHealAmount);
-	DOREPLIFETIME(AMobaHeroCharacter, StageClip);
+	DOREPLIFETIME(AMobaHeroCharacter, MotionStage);
 	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, RecoveryClip, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(AMobaHeroCharacter, ComboIndex, COND_OwnerOnly);
 }
@@ -196,7 +199,7 @@ void AMobaHeroCharacter::OnRep_PendingHeal()
 
 // Multi-stage actions can outlive the predicting client's first montage task.
 // Replicate their current section even to the owner and to newly relevant clients.
-void AMobaHeroCharacter::Stage(UAnimMontage* Clip)
+void AMobaHeroCharacter::Stage(UAnimMontage* Clip, const FPredictionKey& Activation)
 {
 	if (!HasAuthority())
 		return;
@@ -209,29 +212,41 @@ void AMobaHeroCharacter::Stage(UAnimMontage* Clip)
 		                                FTimerDelegate::CreateWeakLambda(this, [this]() { Stage(nullptr); }),
 		                                Clip->GetPlayLength(), false);
 	}
-	UAnimMontage* Previous = StageClip;
-	StageClip = Clip;
+	const FMobaMontageStage Previous = MotionStage;
+	MotionStage.Clip = Clip;
+	MotionStage.Activation = Activation;
+	++MotionStage.Sequence;
 	OnRep_Stage(Previous);
 	ForceNetUpdate();
 }
-void AMobaHeroCharacter::OnRep_Stage(UAnimMontage* Previous)
+
+void AMobaHeroCharacter::OnRep_Stage(const FMobaMontageStage& Previous)
 {
-	if (auto* Anim = GetMesh()->GetAnimInstance())
-	{
-		if (StageClip && !IsDead())
-		{
-			if (!HasAuthority() && IsLocallyControlled() && Anim->Montage_IsPlaying(StageClip))
-			{
-				UE_LOG(LogTemp, Verbose, TEXT("P16 confirmed stage %s at %.4f"), *StageClip->GetName(),
-				       Anim->Montage_GetPosition(StageClip));
-				return;
-			}
-			Anim->Montage_Play(StageClip);
-		}
-		else if (Previous)
-			Anim->Montage_Stop(.055f, Previous);
-	}
+	if (auto* Anim = GetMesh()->GetAnimInstance(); Anim && (!MotionStage.Clip || !IsDead()))
+		Playback.Apply(*Anim, MotionStage, Previous.Clip, !HasAuthority() && IsLocallyControlled());
 }
+
+void AMobaHeroCharacter::PredictStage(UAnimMontage* Clip, const FPredictionKey& Activation)
+{
+	if (auto* Anim = GetMesh()->GetAnimInstance(); Anim && !HasAuthority() && IsLocallyControlled())
+		Playback.Predict(*Anim, Clip, Activation);
+}
+
+void AMobaHeroCharacter::CancelPredictedStage(const FPredictionKey& Activation)
+{
+	if (auto* Anim = GetMesh()->GetAnimInstance(); Anim && !HasAuthority() && IsLocallyControlled())
+		Playback.Cancel(*Anim, Activation);
+}
+
+int32 AMobaHeroCharacter::TakeComboIndex(int32 Count)
+{
+	if (Count <= 0)
+		return INDEX_NONE;
+	const int32 Index = ComboIndex % Count;
+	ComboIndex = (Index + 1) % Count;
+	return Index;
+}
+
 void AMobaHeroCharacter::StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds,
                                           TFunction<void()> OnComplete, TFunction<void()> OnInterrupted)
 {
@@ -258,6 +273,7 @@ void AMobaHeroCharacter::StartKineticArcLeap(FVector StartLoc, FVector TargetLoc
 	Interrupted = MoveTemp(OnInterrupted);
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+	ForceNetUpdate();
 	MovementFrame = GetWorldTimerManager().SetTimerForNextTick(this, &AMobaHeroCharacter::AdvanceKinetic);
 }
 void AMobaHeroCharacter::AdvanceKinetic()
@@ -285,7 +301,7 @@ void AMobaHeroCharacter::AdvanceKinetic()
 	GetWorld()->SweepSingleByObjectType(Hit, Current, Next, FQuat::Identity,
 	                                    MobaCollision::TerrainAndStructureObjects(), Shape, Query);
 	SetActorLocation(Hit.bBlockingHit ? FMath::Lerp(Current, Next, FMath::Max(0.f, Hit.Time - .01f)) : Next, false);
-	ForceNetUpdate();
+	// Character movement already replicates the intermediate steps. Only expedite the transitions.
 	if (Hit.bBlockingHit || Alpha >= 1)
 	{
 		FinishKinetic(!Hit.bBlockingHit);
@@ -299,6 +315,7 @@ void AMobaHeroCharacter::StopKinetic(bool bArrived)
 		return;
 	GetWorldTimerManager().ClearTimer(MovementFrame);
 	MotionDuration = 0;
+	ForceNetUpdate();
 	Arrived = nullptr;
 	Interrupted = nullptr;
 	auto* Move = GetCharacterMovement();

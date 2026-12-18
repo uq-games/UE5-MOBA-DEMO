@@ -17,6 +17,14 @@ const UMobaHeroDefinition* AMobaGameState::Hero(FName Id) const
 	return nullptr;
 }
 
+FName AMobaGameState::FirstPlayableHero(FName Excluding) const
+{
+	for (const auto& Entry : HeroCatalog)
+		if (Entry && Entry->HeroId != Excluding && Hero(Entry->HeroId))
+			return Entry->HeroId;
+	return NAME_None;
+}
+
 void AMobaGameState::StartBattle()
 {
 	if (!HasAuthority() || MatchResult.Phase != EMobaMatchPhase::HeroSelect)

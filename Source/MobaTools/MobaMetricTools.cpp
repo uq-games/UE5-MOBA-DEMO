@@ -2,6 +2,8 @@
 
 #include "Abilities/GameplayAbility.h"
 #include "AbilitySystemComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "AI/MobaNeutralCamp.h"
 #include "AI/MobaNeutralNodes.h"
 #include "AIController.h"
@@ -22,6 +24,7 @@
 #include "Engine/PackageMapClient.h"
 #include "EngineUtils.h"
 #include "Framework/MobaLaneSpawner.h"
+#include "Framework/MobaGameMode.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
@@ -52,8 +55,74 @@ void UMobaMetricTools::Unhook()
 	EndHandle.Reset();
 }
 
+void UMobaMetricTools::StopDamageProbe()
+{
+	if (auto* GM = DamageSource.Get())
+		GM->OnUnitDamaged.RemoveAll(this);
+	DamageSource.Reset();
+	DamageSamples.Reset();
+}
+
+void UMobaMetricTools::ObserveDamage(AActor& Victim, AActor*, float Loss)
+{
+	if (auto* Events = DamageSamples.Find(&Victim); Events && Events->Num() < 256)
+		Events->Add(Loss);
+}
+
+TArray<float> UMobaMetricTools::ReadDamage(AActor& Unit, bool bReset)
+{
+	auto* GM = GetWorld()->GetAuthGameMode<AMobaGameMode>();
+	if (!GM || Unit.GetWorld() != GetWorld())
+		return {};
+	if (DamageSource.Get() != GM)
+	{
+		StopDamageProbe();
+		DamageSource = GM;
+		GM->OnUnitDamaged.AddUObject(this, &UMobaMetricTools::ObserveDamage);
+	}
+	for (auto It = DamageSamples.CreateIterator(); It; ++It)
+		if (!It.Key().IsValid())
+			It.RemoveCurrent();
+	auto& Values = DamageSamples.FindOrAdd(&Unit);
+	if (bReset)
+		Values.Reset();
+	return Values;
+}
+
+void UMobaMetricTools::ActionStarted(UAnimMontage* Montage)
+{
+	if (IsValid(Montage))
+		++Starts.FindOrAdd(Montage->GetName());
+}
+
+void UMobaMetricTools::StopActionProbe()
+{
+	if (auto* Anim = ObservedAnimation.Get())
+		Anim->OnMontageStarted.RemoveDynamic(this, &UMobaMetricTools::ActionStarted);
+	ObservedAnimation.Reset();
+}
+
+TMap<FString, int32> UMobaMetricTools::ActionStarts(ACharacter* Unit, bool bBegin)
+{
+	auto* World = IsValid(Unit) ? Unit->GetWorld() : nullptr;
+	auto* Meter = World ? World->GetSubsystem<UMobaMetricTools>() : nullptr;
+	auto* Anim = Meter && Unit->GetMesh() ? Unit->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Meter || !Anim)
+		return {};
+	Meter->StopActionProbe();
+	if (bBegin)
+	{
+		Meter->Starts.Reset();
+		Meter->ObservedAnimation = Anim;
+		Anim->OnMontageStarted.AddUniqueDynamic(Meter, &UMobaMetricTools::ActionStarted);
+	}
+	return Meter->Starts;
+}
+
 void UMobaMetricTools::Deinitialize()
 {
+	StopActionProbe();
+	StopDamageProbe();
 	Unhook();
 	Rows.Empty();
 	Super::Deinitialize();

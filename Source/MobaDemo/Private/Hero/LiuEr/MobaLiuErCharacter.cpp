@@ -1,8 +1,11 @@
 #include "Hero/LiuEr/MobaLiuErCharacter.h"
+#include "Hero/Common/MobaBotPlan.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Vision/MobaVision.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
+#include "MobaGameplayTags.h"
+
+using namespace MobaTags;
 float AMobaLiuErCharacter::GetEnergyRangeScale() const
 {
 	const auto* Stats = GetAttributeSet();
@@ -25,7 +28,7 @@ AActor* AMobaLiuErCharacter::LeapTarget() const
 	for (const auto& Weak : GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Units)
 	{
 		auto* Candidate = Weak.IsValid() ? Weak->GetOwner() : nullptr;
-		if (!IMobaCombatUnitInterface::CanAttack(this, Candidate) || !UMobaVisionSubsystem::CanSee(this, Candidate) ||
+		if (!IMobaCombatUnitInterface::CanAcquire(this, Candidate) ||
 		    (!HasAuthority() && !UMobaStatusTimeline::Visible(Candidate)))
 			continue;
 		const double Dist = FVector::Dist2D(GetActorLocation(), Candidate->GetActorLocation());
@@ -37,4 +40,19 @@ AActor* AMobaLiuErCharacter::LeapTarget() const
 		}
 	}
 	return Best;
+}
+
+void AMobaLiuErCharacter::RankBotActions(FMobaBotPlan& Plan) const
+{
+	const bool bLunge = Plan.ASC.HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
+	Plan.bSafeToAttack = !bLunge || !Plan.InDanger(Plan.Point);
+	if (!Plan.bBuilding && Plan.Distance < Plan.Range(Ability_Skill_Q))
+		Plan.Prefer(Ability_Skill_Q);
+	if (bLunge && Plan.Edge <= Plan.Reach && Plan.bSafeToAttack)
+		Plan.Prefer(Ability_Attack_Basic);
+	if (Plan.bVersusHero && Plan.Stats.GetEnergy() >= 30 && Plan.Distance < 400)
+		Plan.Prefer(Ability_Skill_E);
+	if (!Plan.bBuilding && (Plan.bWeakRival || Plan.Distance > 340) &&
+	    Plan.Distance < Plan.Range(Ability_Skill_W) + 150 && !Plan.InDanger(Plan.Point))
+		Plan.Prefer(Ability_Skill_W, FMobaBotPlan::EFollowUp::Release, .4f);
 }

@@ -1,6 +1,7 @@
 #include "Framework/MobaGameMode.h"
 #include "Framework/MobaPlayerController.h"
 #include "AI/MobaHeroAIController.h"
+#include "AI/MobaNeutralCamp.h"
 #include "Vision/MobaVision.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "AbilitySystemComponent.h"
@@ -17,12 +18,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "MobaGameplayTags.h"
 #include "Hero/MobaHeroDefinition.h"
-#include "Character/MobaSummonCharacter.h"
 #include "AbilitySystem/MobaSummonManagerComponent.h"
 #include "Kismet/GameplayStatics.h"
-#include "AI/MobaNeutralCamp.h"
-#include "Economy/MobaInventoryComponent.h"
-#include "Economy/MobaItemDefinition.h"
+#include "Economy/MobaRewards.h"
 
 AMobaGameMode::AMobaGameMode()
 {
@@ -166,11 +164,11 @@ void AMobaGameMode::StartSolo(APlayerController* Player, FName Enemy)
 	if (Pick.IsNone())
 		Pick = FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("BlueHero")));
 	if (!GS->Hero(Pick))
-		Pick = "LiuEr";
+		Pick = GS->FirstPlayableHero();
 	if (Enemy.IsNone())
 		Enemy = FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("EnemyHero")));
 	if (Enemy.IsNone())
-		Enemy = Pick == "LiuEr" ? "Hainuo" : "LiuEr";
+		Enemy = GS->FirstPlayableHero(Pick);
 	if (!GS->Hero(Pick) || !GS->Hero(Enemy))
 		return;
 	auto* AI = GetWorld()->SpawnActor<AMobaHeroAIController>();
@@ -204,12 +202,7 @@ void AMobaGameMode::HandleStartingNewPlayer_Implementation(APlayerController* PC
 	{
 		auto* PS = PC->GetPlayerState<AMobaPlayerState>();
 		if (PS && !PS->bHeroLockedIn)
-			for (const auto& Def : GS->HeroCatalog)
-				if (Def && GS->Hero(Def->HeroId))
-				{
-					PS->Choose(Def->HeroId, true);
-					break;
-				}
+			PS->Choose(GS->FirstPlayableHero(), true);
 		Super::HandleStartingNewPlayer_Implementation(PC);
 	}
 }
@@ -263,12 +256,7 @@ void AMobaGameMode::TryStartBattle()
 				Id = FName(*UGameplayStatics::ParseOption(
 				    OptionsString, PS->GetTeamTag() == MobaTags::Team_Blue ? TEXT("BlueHero") : TEXT("RedHero")));
 			if (!GS->Hero(Id))
-				for (const auto& Def : GS->HeroCatalog)
-					if (Def && GS->Hero(Def->HeroId))
-					{
-						Id = Def->HeroId;
-						break;
-					}
+				Id = GS->FirstPlayableHero();
 			if (GS->Hero(Id))
 				PS->Choose(Id, true);
 		}
@@ -318,40 +306,8 @@ void AMobaGameMode::RestartArena()
 
 void AMobaGameMode::PayIncome()
 {
-	const auto* GS = GetGameState<AMobaGameState>();
-	if (!HasAuthority() || !GS || !GS->Economy || GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
-		return;
-	for (APlayerState* Player : GS->PlayerArray)
-	{
-		if (auto* PS = Cast<AMobaPlayerState>(Player))
-			PS->Inventory->Award(GS->Economy->PassiveGold, 0);
-	}
-}
-
-static AMobaPlayerState* ResolveRewardOwner(AActor* Source)
-{
-	// Follow summoner ownership without awarding autonomous lane or structure kills.
-	for (int32 Depth = 0; Depth < 4 && IsValid(Source); ++Depth, Source = Source->GetOwner())
-	{
-		if (auto* PS = Cast<AMobaPlayerState>(Source))
-			return PS;
-		if (auto* Hero = Cast<AMobaHeroCharacter>(Source))
-			return Hero->GetPlayerState<AMobaPlayerState>();
-		// Possession changes a pawn's Owner to the AI controller. The summon keeps the actual hero separately.
-		if (auto* Summon = Cast<AMobaSummonCharacter>(Source))
-		{
-			auto* Summoner = Cast<AMobaHeroCharacter>(Summon->SummonerActor.Get());
-			return Summoner ? Summoner->GetPlayerState<AMobaPlayerState>() : nullptr;
-		}
-		if (const auto* Unit = Cast<IMobaCombatUnitInterface>(Source))
-		{
-			const auto Type = Unit->GetUnitTypeTag();
-			if (Type.MatchesTag(MobaTags::Unit_Minion) || Type.MatchesTag(MobaTags::Unit_Structure) ||
-			    Type.MatchesTag(MobaTags::Unit_Neutral))
-				return nullptr;
-		}
-	}
-	return nullptr;
+	if (const auto* GS = GetGameState<AMobaGameState>())
+		MobaRewards::PayIncome(*GS);
 }
 
 void AMobaGameMode::NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Damage)
@@ -366,7 +322,7 @@ void AMobaGameMode::NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Da
 		{
 			auto* ASC = UAbilitySystemBlueprintLibrary::GetAbilitySystemComponent(&Victim);
 			if (ASC && ASC->HasMatchingGameplayTag(MobaTags::State_Ability_Recovery) &&
-			    (Attacker->IsA<AMobaDefensiveStructure>() || ResolveRewardOwner(Attacker)))
+			    (Attacker->IsA<AMobaDefensiveStructure>() || MobaRewards::ResolveOwner(Attacker)))
 			{
 				FGameplayTagContainer Recovery(MobaTags::Ability_Utility_Recovery);
 				ASC->CancelAbilities(&Recovery);
@@ -376,12 +332,11 @@ void AMobaGameMode::NotifyUnitDamaged(AActor& Victim, AActor* Attacker, float Da
 	OnUnitDamaged.Broadcast(Victim, Attacker, Damage);
 }
 
-void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType)
+void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplayTag UnitType, AMobaPlayerState* PS)
 {
 	const auto* GS = GetGameState<AMobaGameState>();
 	if (!HasAuthority() || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
 		return;
-	auto* PS = ResolveRewardOwner(Killer);
 	if (PS && UnitType.MatchesTag(MobaTags::Unit_Minion))
 		++PS->LastHits;
 	OnCombatReward.Broadcast(Victim, Killer, UnitType);
@@ -404,25 +359,8 @@ void AMobaGameMode::HandleCombatReward(AActor& Victim, AActor* Killer, FGameplay
 			if (auto* PC = Cast<AMobaPlayerController>(It->Get()))
 				PC->Client_Announce(Event, Team);
 	}
-	if (!PS || !PS->Inventory || !GS->Economy || !Victim.Implements<UMobaTeamAgentInterface>() ||
-	    PS->GetTeamTag() == IMobaTeamAgentInterface::Execute_GetMobaTeamTag(&Victim))
-		return;
-	if (const auto* Reward = GS->Economy->Rewards.Find(UnitType))
-	{
-		const int32 Before = PS->Inventory->Wallet.Level;
-		PS->Inventory->Award(Reward->Gold, Reward->Experience);
-		if (auto* PC = Cast<AMobaPlayerController>(PS->GetOwner()))
-			PC->Client_Reward(Victim.GetActorLocation(), Reward->Gold, PS->Inventory->Wallet.Level > Before);
-	}
-	if (auto* Creep = Cast<AMobaNeutralCreepCharacter>(&Victim))
-	{
-		if (auto* ASC = PS->GetAbilitySystemComponent())
-		{
-			for (const auto Effect : {Creep->KillBuffEffectClass, Creep->ManaRegenEffectClass})
-				if (const auto* GE = Effect.GetDefaultObject())
-					ASC->ApplyGameplayEffectToSelf(GE, 1, ASC->MakeEffectContext());
-		}
-	}
+	if (IsValid(PS))
+		MobaRewards::Grant(*GS, *PS, Victim, UnitType);
 }
 
 void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
@@ -434,8 +372,8 @@ void AMobaGameMode::HandleUnitDied(AActor& Victim, AActor* KillerActor)
 		return;
 	}
 	const FGameplayTag Type = Unit->GetUnitTypeTag();
-	AMobaPlayerState* KillerState = ResolveRewardOwner(KillerActor);
-	HandleCombatReward(Victim, KillerActor, Type);
+	AMobaPlayerState* KillerState = MobaRewards::ResolveOwner(KillerActor);
+	HandleCombatReward(Victim, KillerActor, Type, KillerState);
 	if (Type.MatchesTag(MobaTags::Unit_Structure_Tower))
 	{
 		if (auto* Tower = Cast<AMobaDefensiveStructure>(&Victim))

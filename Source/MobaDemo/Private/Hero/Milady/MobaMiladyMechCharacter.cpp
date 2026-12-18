@@ -1,15 +1,14 @@
 #include "Hero/Milady/MobaMiladyMechCharacter.h"
 #include "Combat/MobaCollision.h"
+#include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Hero/Milady/MobaMiladyCharacter.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
-#include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Framework/MobaLaneSpawner.h"
 #include "EngineUtils.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Engine/OverlapResult.h"
-#include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
 UMobaMechStats::UMobaMechStats()
@@ -45,6 +44,10 @@ void AMobaMiladyMechCharacter::BeginPlay()
 	auto* Hero = Cast<AMobaMilady>(SummonerActor.Get());
 	if (!Hero || !Hero->GetAttributeSet())
 		return;
+	// The W effect is applied just after FinishSpawning. Refresh the blackboard at both
+	// tag edges so the mech never waits for another 150 ms service tick after wake-up.
+	ActivationChanged = OwnedASC->RegisterGameplayTagEvent(State_Summon_Activating, EGameplayTagEventType::NewOrRemoved)
+	                        .AddUObject(this, &AMobaMiladyMechCharacter::OnActivationChanged);
 	const float Power = Hero->GetAttributeSet()->GetAbilityPower();
 	auto Spec = OwnedASC->MakeOutgoingSpec(UMobaMechStats::StaticClass(), 1, OwnedASC->MakeEffectContext());
 	if (Spec.IsValid())
@@ -68,6 +71,24 @@ void AMobaMiladyMechCharacter::BeginPlay()
 		break;
 	}
 }
+void AMobaMiladyMechCharacter::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (ActivationChanged.IsValid() && OwnedASC)
+	{
+		OwnedASC->UnregisterGameplayTagEvent(ActivationChanged, State_Summon_Activating,
+		                                      EGameplayTagEventType::NewOrRemoved);
+		ActivationChanged.Reset();
+	}
+	Super::EndPlay(Reason);
+}
+
+void AMobaMiladyMechCharacter::OnActivationChanged(FGameplayTag, int32)
+{
+	if (HasAuthority() && !IsDead())
+		if (auto* AI = Cast<AMobaSummonAIController>(GetController()))
+			AI->FocusNow();
+}
+
 void AMobaMiladyMechCharacter::HandleDeath(AActor* Killer)
 {
 	if (HasAuthority())
@@ -124,14 +145,25 @@ AActor* AMobaSummonAIController::SelectPriorityTarget() const
 	for (auto& Hit : Hits)
 	{
 		auto* Other = Hit.GetActor();
-		if (!IMobaCombatUnitInterface::CanAttack(Mech, Other) || !UMobaVisionSubsystem::CanSee(Mech, Other))
+		if (!IMobaCombatUnitInterface::CanAcquire(Mech, Other))
 			continue;
 		auto* I = Cast<IAbilitySystemInterface>(Other);
 		auto* OtherASC = I ? I->GetAbilitySystemComponent() : nullptr;
 		if (OtherASC && OtherASC->HasMatchingGameplayTag(State_Mark_MiladyUlt))
 			return Other;
-		if (CastChecked<IMobaCombatUnitInterface>(Other)->GetUnitTypeTag().MatchesTag(Unit_Structure))
+		const auto Type = CastChecked<IMobaCombatUnitInterface>(Other)->GetUnitTypeTag();
+		if (Type.MatchesTag(Unit_Structure))
 			continue;
+		if (Type.MatchesTag(Unit_Neutral))
+		{
+			// A fresh camp beside the lane must not pull a passing wave backwards.
+			// Explicit marks took precedence above. Assist only if this camp is fighting our side.
+			const auto* Camp = Cast<APawn>(Other);
+			const auto* Aim = Camp ? Cast<IMobaCombatAimInterface>(Camp->GetController()) : nullptr;
+			const auto* Prey = Aim ? Aim->GetCombatAimTarget() : nullptr;
+			if (!IsValid(Prey) || Mech->IsHostileTo(Prey))
+				continue;
+		}
 		const float Dist = IMobaCombatUnitInterface::EdgeDistance(*Mech, *Other);
 		if (Dist < Nearest)
 		{

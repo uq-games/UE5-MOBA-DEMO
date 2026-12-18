@@ -21,6 +21,8 @@ class MOBADEMO_API IMobaCombatUnitInterface
 	virtual bool IsTargetableForCombat() const = 0;
 
 	static bool CanAttack(const AActor *Source, const AActor *Target);
+	// Acquisition requires sight. Keep CanAttack separate for untargeted volumes and existing damage effects.
+	static bool CanAcquire(const AActor* Source, const AActor* Target);
 	static float EdgeDistance(const AActor &Source, const AActor &Target);
 	static AActor *FindTarget(AActor &Source, float Range, bool bTower);
 };

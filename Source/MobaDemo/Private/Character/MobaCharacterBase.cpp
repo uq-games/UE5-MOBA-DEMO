@@ -1,9 +1,9 @@
 #include "Character/MobaCharacterBase.h"
+#include "TimerManager.h"
 #include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Presentation/MobaStatusTimeline.h"
-#include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -32,16 +32,7 @@ AMobaCharacterBase::AMobaCharacterBase(const FObjectInitializer& ObjectInitializ
 	ConfigureBody(false);
 	StatusTimeline = CreateDefaultSubobject<UMobaStatusTimeline>(TEXT("StatusTimeline"));
 	Vision = CreateDefaultSubobject<UMobaVisionComponent>(TEXT("Vision"));
-	HardMovementBlockedTags.AddTag(MobaTags::State_Match_Ended);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Dead);
-	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Stun);
-	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Root);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_CloudRecall);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_Recalling);
-	HardMovementBlockedTags.AddTag(MobaTags::State_CrowdControl_Airborne);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErWCharging);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErUltStrikes);
-	HardMovementBlockedTags.AddTag(MobaTags::State_Ability_LiuErUltChanneling);
+	HardMovementBlockedTags.AppendTags(MobaTags::DefaultBlockers(MobaTags::EBlockedAction::Movement));
 	AdditionalMoveCommandBlockedTags.AddTag(MobaTags::State_Combat_Casting);
 	OverheadHealthBarComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("OverheadHealthBarComponent"));
 	OverheadHealthBarComponent->SetupAttachment(RootComponent);
@@ -338,7 +329,6 @@ void AMobaCharacterBase::UnbindCombatStateCallbacks()
 	if (UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get())
 	{
 		ASC->UnregisterGameplayTagEvent(BushHandle, MobaTags::State_InBush, EGameplayTagEventType::NewOrRemoved);
-		BushHandle.Reset();
 		ASC->UnregisterGameplayTagEvent(DeadTagChangedHandle, MobaTags::State_Dead,
 		                                EGameplayTagEventType::NewOrRemoved);
 		ASC->UnregisterGameplayTagEvent(AirborneHandle, MobaTags::State_CrowdControl_Airborne,
@@ -346,7 +336,9 @@ void AMobaCharacterBase::UnbindCombatStateCallbacks()
 		ASC->UnregisterGameplayTagEvent(StunTagChangedHandle, MobaTags::State_CrowdControl_Stun,
 		                                EGameplayTagEventType::NewOrRemoved);
 	}
+	BushHandle.Reset();
 	DeadTagChangedHandle.Reset();
+	AirborneHandle.Reset();
 	StunTagChangedHandle.Reset();
 }
 

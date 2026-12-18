@@ -7,6 +7,10 @@ class AMobaNeutralCreepCharacter;
 class UAbilitySystemComponent;
 class UGameplayAbility;
 class APlayerController;
+class AMobaGameMode;
+class ACharacter;
+class UAnimInstance;
+class UAnimMontage;
 
 /** Development harness. One sampler per PIE world. No UObject polling from Python in measured ticks. */
 UCLASS()
@@ -37,7 +41,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Moba|Metrics")
 	static bool PositionCamp(AMobaNeutralCreepCharacter* Creep, FVector Point);
 
+	// Count real montage starts even when two commands occur between Python observations.
+	UFUNCTION(BlueprintCallable, Category="Moba|Metrics")
+	static TMap<FString, int32> ActionStarts(ACharacter* Unit, bool bBegin);
+
+	TArray<float> ReadDamage(AActor& Unit, bool bReset);
+
 private:
+	void StopActionProbe();
+	UFUNCTION() void ActionStarted(UAnimMontage* Montage);
+	TWeakObjectPtr<UAnimInstance> ObservedAnimation;
+	TMap<FString, int32> Starts;
+
+	void StopDamageProbe();
+	void ObserveDamage(AActor& Victim, AActor* Attacker, float Loss);
+	TWeakObjectPtr<AMobaGameMode> DamageSource;
+	TMap<TWeakObjectPtr<AActor>, TArray<float>> DamageSamples;
+
 	struct FRow
 	{
 		uint64 Frame = 0;

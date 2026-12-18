@@ -1,6 +1,7 @@
 #include "Character/MobaMinionCharacter.h"
-#include "Presentation/MobaBattleAudio.h"
 #include "Vision/MobaVision.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Presentation/MobaBattleAudio.h"
 #include "AI/MobaMinionAIController.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
@@ -17,7 +18,7 @@
 AMobaMinionCharacter::AMobaMinionCharacter()
 {
 	ConfigureBody(true);
-	Vision->VisionRadius=750.f;
+	Vision->VisionRadius = 750.f;
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	AIControllerClass = AMobaMinionAIController::StaticClass();
 	UnitTypeTag = MobaTags::Unit_Minion_Melee;
@@ -34,7 +35,7 @@ AMobaMinionCharacter::AMobaMinionCharacter()
 	GetCharacterMovement()->AvoidanceConsiderationRadius = 135.f;
 	GetCharacterMovement()->AvoidanceWeight = .52f;
 }
-void AMobaMinionCharacter::InitializeLane(FGameplayTag Team, const TArray<TObjectPtr<AActor>> &Route)
+void AMobaMinionCharacter::InitializeLane(FGameplayTag Team, const TArray<TObjectPtr<AActor>>& Route)
 {
 	if (!HasAuthority())
 		return;
@@ -56,13 +57,12 @@ void AMobaMinionCharacter::BeginPlay()
 	{
 		if (DefaultAttributesEffect)
 			OwnedASC->ApplyGameplayEffectToSelf(DefaultAttributesEffect.GetDefaultObject(), 1.f,
-												OwnedASC->MakeEffectContext());
+			                                    OwnedASC->MakeEffectContext());
 		OwnedASC->GrantStartupAbilities(StartupAbilities);
-		OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).AddWeakLambda(this,[this](const FOnAttributeChangeData& Changed)
-        {
-         GetCharacterMovement()->MaxWalkSpeed=FMath::Max(0.f,Changed.NewValue);
-        });
-        if (OwnedAttributes->GetMoveSpeed() > 0)
+		OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())
+		    .AddWeakLambda(this, [this](const FOnAttributeChangeData& Changed)
+		                   { GetCharacterMovement()->MaxWalkSpeed = FMath::Max(0.f, Changed.NewValue); });
+		if (OwnedAttributes->GetMoveSpeed() > 0)
 			GetCharacterMovement()->MaxWalkSpeed = OwnedAttributes->GetMoveSpeed();
 	}
 	Super::BeginPlay();
@@ -101,17 +101,17 @@ void AMobaMinionCharacter::UpdateAnimation()
 	const bool bDead = IsDead();
 	if (!bDead && GetWorld()->GetTimeSeconds() < AttackEndTime)
 		return;
-	UAnimSequence *Clip =
-		bDead ? DeathAnimation.Get() : (GetVelocity().SizeSquared2D() > 100.f ? RunAnimation.Get() : IdleAnimation.Get());
+	UAnimSequence* Clip = bDead ? DeathAnimation.Get()
+	                            : (GetVelocity().SizeSquared2D() > 100.f ? RunAnimation.Get() : IdleAnimation.Get());
 	const bool Waiting = !bDead && ActivatingAnimation && OwnedASC &&
 	                     OwnedASC->HasMatchingGameplayTag(MobaTags::State_Summon_Activating);
 	if (Waiting)
 		Clip = ActivatingAnimation;
-	auto *Current = GetMesh()->GetSingleNodeInstance();
+	auto* Current = GetMesh()->GetSingleNodeInstance();
 	if (Clip && (!Current || Current->GetCurrentAsset() != Clip))
 		GetMesh()->PlayAnimation(Clip, !bDead && !Waiting);
 }
-void AMobaMinionCharacter::HandleDeath(AActor *Killer)
+void AMobaMinionCharacter::HandleDeath(AActor* Killer)
 {
 	if (!HasAuthority() || IsDead())
 		return;
@@ -123,10 +123,10 @@ void AMobaMinionCharacter::EndPlay(const EEndPlayReason::Type Reason)
 {
 	GetWorldTimerManager().ClearTimer(AnimationTimer);
 	if (HasAuthority() && OwnedASC)
-        OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).RemoveAll(this);
-    Super::EndPlay(Reason);
+		OwnedASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute()).RemoveAll(this);
+	Super::EndPlay(Reason);
 }
-void AMobaMinionCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
+void AMobaMinionCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMobaMinionCharacter, TeamTag);

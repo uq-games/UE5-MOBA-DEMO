@@ -7,6 +7,8 @@ class MOBADEMO_API AMobaHainuo : public AMobaHeroCharacter
 {
 	GENERATED_BODY()
   public:
+	virtual void RankBotActions(FMobaBotPlan& Plan) const override;
+	virtual FGameplayTag GetRetreatAction(FVector& Point, float* Remaining = nullptr) const override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void HandleDeath(AActor* Killer) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
