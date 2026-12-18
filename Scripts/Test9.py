@@ -50,7 +50,7 @@ def inspect9():
     assert len(plants)>=96 and not any(prop(c,'receives_decals') for c in plants)
     assert abs(prop(prop(default('Combat/BP_MiladyDrone'),'model'),'relative_scale3d').x-1.45)<.01
     palette=asset('Presentation/CombatFX/DA_CombatEffects')
-    assert len(prop(palette,'clone_swings'))==4
+    assert len(prop(palette,'motion_cues'))==12
     cloud=next(v for k,v in prop(palette,'styles').items() if 'LiuEr.CloudRecall' in k.export_text())
     assert prop(cloud,'particle_scale')<.55 and prop(cloud,'primary_color').b>.9
     blueprints=u.get_editor_subsystem(u.WidgetBlueprintEditorSubsystem)

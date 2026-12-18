@@ -13,7 +13,7 @@
 #include "Engine/OverlapResult.h"
 #include "MobaGameplayTags.h"
 #include "TimerManager.h"
-#include "Presentation/MobaActionFX.h"
+#include "Presentation/MobaSlashArc.h"
 #include "Net/UnrealNetwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -28,7 +28,7 @@ void AMobaMiladyDroneActor::OnRep_Scan()
 	if (FadeAlpha < .05f)
 		return;
 	LastShotTime = GetWorld()->GetTimeSeconds();
-	AMobaActionFX::Beam(this, Scan.Point, FLinearColor(.57f, .24f, 5) * FadeAlpha);
+	AMobaSlashArc::DroneBeam(*this, Scan.Point, FadeAlpha);
 }
 
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
@@ -66,6 +66,9 @@ void AMobaMiladyDroneActor::BeginPlay()
 			    It->FlightEnd.Equals(FlightEnd, 3) && It->GetGameTimeSinceCreation() < .1f)
 			{
 				UMobaBattleAudio::Play(this, "Split", .65f);
+				AMobaSlashArc::Discharge(*this, GetActorLocation(), 128, AMobaSlashArc::ELight::Tempest, .32f);
+				AMobaSlashArc::Illuminate(*this, GetActorLocation(), GetActorForwardVector(),
+				                          AMobaSlashArc::ELight::Sun, 1.03f);
 				break;
 			}
 	if (GetNetMode() != NM_DedicatedServer && FlightMaterial)
@@ -107,6 +110,7 @@ void AMobaMiladyDroneActor::Tick(float Delta)
 				{
 					bConvergencePlayed = It->bConvergencePlayed = true;
 					UMobaBattleAudio::Play(this, "Merge", .5f);
+					AMobaSlashArc::Discharge(*this, GetActorLocation(), 145, AMobaSlashArc::ELight::Amethyst, .26f);
 					AMobaVolumeFX::Create(this, "Merge", (GetActorLocation()+It->GetActorLocation())*.5,
 					                      GetActorRotation(), .3f);
 					break;

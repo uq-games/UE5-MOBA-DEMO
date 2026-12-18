@@ -98,7 +98,8 @@ class Shader19:
         self.api=u.MaterialEditingLibrary
         self.api.delete_all_material_expressions(self.mat)
         self.mat.set_editor_properties(dict(shading_model=u.MaterialShadingModel.MSM_DEFAULT_LIT if lit else u.MaterialShadingModel.MSM_UNLIT,
-            blend_mode=getattr(u.BlendMode,'BLEND_'+mode),two_sided=mode!='OPAQUE'))
+            blend_mode=getattr(u.BlendMode,'BLEND_'+mode),two_sided=mode!='OPAQUE',
+            used_with_instanced_static_meshes='/SlashFX/' in path))
         self.inputs={}
         self.pin('UV','TextureCoordinate')
     def node(self,kind,x,y,**props):

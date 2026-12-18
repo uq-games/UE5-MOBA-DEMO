@@ -41,9 +41,8 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> OverheadMaterial;
 	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> GuideMaterial;
 	class UMaterialBillboardComponent* AddGlyph(AActor& Owner, FName Label, int32 Kind, FVector2D HalfSize) const;
-	UPROPERTY(EditAnywhere) TObjectPtr<UStaticMesh> BeamMesh;
-	UPROPERTY(EditAnywhere) TObjectPtr<UMaterialInterface> ActionGlow;
-	UPROPERTY(EditAnywhere) TArray<TObjectPtr<class UAnimSequence>> CloneSwings;
+	// Montage name to stroke style. No additional gameplay events or cast RPCs.
+	UPROPERTY(EditAnywhere) TMap<FName, FName> MotionCues;
 
 	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UStaticMesh>> VolumeMeshes;
 	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UMaterialInterface>> VolumeMaterials;

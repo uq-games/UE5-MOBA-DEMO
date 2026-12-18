@@ -20,7 +20,12 @@ def hainuo(server,clients,pcs):
  def bolts(kind):return [p for p in units(server,P) if 'Hainuo'+kind in p.get_class().get_name()]
  def anchors(w):return units(w,cls('HainuoAnchor'))
  yield .45
- check('ranged spawn, four skills, staff and ABP',form(blue,False) and len(asc(blue).get_all_abilities())==4 and all(h.get_editor_property('staff').get_editor_property('static_mesh') and 'ABP_MobaHainuo' in h.get_editor_property('mesh').get_anim_instance().get_name() for h in (blue,b.get_controlled_pawn())))
+ local=b.get_controlled_pawn()
+ gear=[c for a in units(b,cls('GCN_Armament')) if a.get_owner()==local
+       for c in a.get_components_by_class(u.StaticMeshComponent) if str(c.get_attach_socket_name())=='hand_r']
+ check('ranged spawn, six specs, client staff and ABP',form(blue,False) and len(asc(blue).get_all_abilities())==6 and
+       not units(server,cls('GCN_Armament')) and len(gear)==1 and gear[0].get_editor_property('static_mesh').get_name()=='SM_FateStaff' and
+       all('ABP_MobaHainuo' in h.get_editor_property('mesh').get_anim_instance().get_name() for h in (blue,local)))
  check('spawn anchor relevant only to owner side',len(anchors(server))==len(anchors(b))==1 and not anchors(r))
  goto(blue,-1300,460)
  goto(red,-460,460)

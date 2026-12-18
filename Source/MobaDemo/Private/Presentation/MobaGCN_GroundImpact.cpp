@@ -10,7 +10,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Presentation/MobaSkillImpact.h"
-#include "Presentation/MobaActionFX.h"
+#include "Presentation/MobaSlashArc.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Hero/LiuEr/MobaGoldenStaffActor.h"
 #include "MobaGameplayTags.h"
@@ -33,8 +33,6 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	const FVector Center = Parameters.Location;
 	UE_LOG(LogTemp, Verbose, TEXT("Ground cue %s on %s at %s"), *Parameters.MatchedTagName.ToString(),
 	       *World->GetName(), *Center.ToString());
-	if (Parameters.MatchedTagName == MobaTags::GameplayCue_Hainuo_Sweep && Parameters.RawMagnitude > 280)
-		AMobaActionFX::Blade(Target);
 	const FVector Up(0.0, 0.0, GroundTraceHalfHeight);
 	FHitResult Ground;
 	if (Center.ContainsNaN() ||
@@ -105,6 +103,7 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	}
 	const auto Rotation = FRotator(0, Parameters.Normal.Rotation().Yaw, 0);
 	const FVector Foot = Ground.ImpactPoint;
+	AMobaSlashArc::Ground(*Target, Tag, Foot, Rotation, Parameters.RawMagnitude);
 	if (Tag == MobaTags::GameplayCue_LiuEr_Slam || Tag == MobaTags::GameplayCue_LiuEr_Cleave)
 		return AMobaVolumeFX::Create(Target, Ultimate ? "Upheaval" : "Ridge", Foot, Rotation,
 		                              Ultimate ? 1.8f : .82f, Parameters.RawMagnitude) != nullptr;
@@ -114,8 +113,6 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 		return AMobaVolumeFX::Create(Target, "Implode", Foot, Rotation, .55f, Parameters.RawMagnitude) != nullptr;
 	if (Tag == MobaTags::GameplayCue_Milady_Drop)
 		return AMobaVolumeFX::Create(Target, "Drop", Foot, Rotation, .64f) != nullptr;
-	if (Tag == MobaTags::GameplayCue_LiuEr_Finisher)
-		AMobaActionFX::Blade(Target, true);
 	if (AMobaSkillImpact* Impact =
 	        World->SpawnActor<AMobaSkillImpact>(ImpactActorClass, Ground.ImpactPoint + FVector(0.0, 0.0, GroundZOffset),
 	                                            FRotator(0, Parameters.Normal.Rotation().Yaw, 0), Spawn))

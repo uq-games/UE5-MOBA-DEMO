@@ -33,7 +33,6 @@ def bind(slot,am,**kw):
 for h,pattern,keys,duration in [('LiuEr','Primary_Melee_%s_Slow','ABC',.67),('Hainuo','Primary_Attack_%s_Medium','AB',.69),('Milady','LMB_Fire_%s','ABC',.70)]:
     aa=[action('Attack'+i,pattern%i,[duration]) for i in keys]
     if h=='LiuEr':
-        swings=[seq(pattern%i) for i in 'ABCD']
         bind('Attack',aa[0],attacks=aa,heavy_montage=action('Combo',' '.join(pattern%i for i in 'ABCD'),[.11,.11,.12,.14]))
         slam=action('Slam','Q_Slam',[.44])
         bind('Q',slam,strike_time=.15)
@@ -50,19 +49,7 @@ for h,pattern,keys,duration in [('LiuEr','Primary_Melee_%s_Slow','ABC',.67),('Ha
         bind('Q',action('Drone','Ability_Q',[.64]))
         bind('W',action('Drop','Throw_Ready Cast',[.13,.35]))
         bind('E',action('Signal','Ability_Q_Target Cast',[.17,.63]))
-mat=create(root+'M_ActionGlow',u.Material,u.MaterialFactoryNew())
-edit=u.MaterialEditingLibrary
-mat.modify()
-edit.delete_all_material_expressions(mat)
-mat.set_editor_properties(dict(blend_mode=u.BlendMode.BLEND_TRANSLUCENT,shading_model=u.MaterialShadingModel.MSM_UNLIT,used_with_skeletal_mesh=True,used_with_clothing=True))
-for kind,key,val,prop,y in [(u.MaterialExpressionVectorParameter,'Tint',u.LinearColor(.15,1.6,3,1),u.MaterialProperty.MP_EMISSIVE_COLOR,0),(u.MaterialExpressionScalarParameter,'Opacity',.82,u.MaterialProperty.MP_OPACITY,200)]:
-    node=edit.create_material_expression(mat,kind,-450,y)
-    node.set_editor_properties(dict(parameter_name=key,default_value=val))
-    assert edit.connect_material_property(node,'',prop)
-edit.recompile_material(mat)
-save(mat)
 palette=load(root+'DA_CombatEffects')
-palette.set_editor_properties(dict(clone_swings=swings,beam_mesh=load('/Engine/BasicShapes/Sphere'),action_glow=mat))
 styles=dict(palette.get_editor_property('styles').items())
 for t,v in styles.items():
     if 'Milady.Drone' in t.export_text():v.set_editor_property('particle_scale',.73)
@@ -80,7 +67,8 @@ for key in ('HainuoSpear','HainuoEcho','MiladySignalDevice'):
     else:
         body.set_static_mesh(load('/Engine/BasicShapes/Sphere'))
         body.set_relative_scale3d(u.Vector(.58,.47,.47))
-        body.set_material(0,mat)
+        # Signal still uses this shared asset independently of client slash effects.
+        body.set_material(0,load(root+'M_ActionGlow'))
     save(b)
 b=load(combat+'BP_MiladyDrone')
 comp(defaults(b),'model').set_relative_scale3d(u.Vector(1.45,1.45,1.45))

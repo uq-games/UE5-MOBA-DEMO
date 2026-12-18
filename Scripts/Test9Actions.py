@@ -1,5 +1,5 @@
 """Motion sampling is on the authoritative actor. Pictures are taken on the owning client."""
-action=cls('ActionFX')
+action=cls('SlashArc')
 def show9(server,clients,pcs,distance,length):
     x,z,b,r=prepare(server,pcs,distance,425)
     for world in [server,*clients]:G.set_global_time_dilation(world,.32)

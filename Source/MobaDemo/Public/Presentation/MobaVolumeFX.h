@@ -36,4 +36,5 @@ class MOBADEMO_API AMobaVolumeFX : public AActor
 	float Spin = 0;
 	FVector Center = FVector::ZeroVector;
 	bool bFollow = false;
+	bool bReleased = false;
 };

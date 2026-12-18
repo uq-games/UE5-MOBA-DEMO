@@ -58,7 +58,3 @@ def locomotion19(read_only=False):
         desc=u.MobaAnimTools.describe_hero_graph(abp)
         assert all(n in desc for n in 'Idle Run StunLoop Death DefaultSlot UpperBody LayeredBoneBlend Inertialization'.split()),desc
         u.log(f'P19 GRAPH {hero} {desc}')
-
-if 'HandBake.log' in u.SystemLibrary.get_command_line():
-    locomotion19()
-    u.log('PHASE19 HAND PASS')

@@ -2,6 +2,7 @@
 #include "Combat/MobaCollision.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Presentation/MobaVolumeFX.h"
+#include "Presentation/MobaSlashArc.h"
 #include "GameFramework/Pawn.h"
 #include "Combat/MobaCombatUnitInterface.h"
 #include "AbilitySystemBlueprintLibrary.h"
@@ -56,8 +57,11 @@ void AMobaProjectileBase::BeginPlay()
 		for (auto* Template : {TrailTemplate.Get(), SecondaryTrail.Get()})
 			if (auto* FX = UMobaCuePalette::Emit(*this, Template, FVector::ZeroVector, TrailScale))
 				FlightFX.Add(FX);
-		if (bLevelFlight)
-			Ribbon = AMobaVolumeFX::Create(this, "Spear", GetActorLocation(), GetActorRotation(), 0);
+		if (FlightStroke == "Pulse")
+			PulseRay = AMobaSlashArc::Pulse(*this);
+		else if (bLevelFlight || !FlightStroke.IsNone())
+			Ribbon = AMobaVolumeFX::Create(this, FlightStroke.IsNone() ? FName("Spear") : FlightStroke,
+			                               GetActorLocation(), GetActorRotation(), 0);
 		const auto* Unit = Cast<IMobaCombatUnitInterface>(GetOwner());
 		if (Unit && Unit->GetUnitTypeTag() == MobaTags::Unit_Structure_Nexus)
 			UMobaBattleAudio::Play(this, "NexusCannon");
@@ -171,6 +175,9 @@ void AMobaProjectileBase::OnRep_Impact()
 	if (GetNetMode() == NM_DedicatedServer)
 		return;
 	Body->SetVisibility(false);
+	if (IsValid(PulseRay))
+		PulseRay->Destroy();
+	PulseRay = nullptr;
 	if (IsValid(Ribbon))
 		Ribbon->Destroy();
 	Ribbon = nullptr;

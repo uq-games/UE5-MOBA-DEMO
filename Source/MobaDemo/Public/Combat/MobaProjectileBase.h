@@ -65,6 +65,8 @@ class MOBADEMO_API AMobaProjectileBase : public AActor
 	float HitRadius = 14.f;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Visual")
 	TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(EditDefaultsOnly, Category="Visual") FName FlightStroke;
+	UPROPERTY(Transient) TObjectPtr<class AMobaSlashArc> PulseRay;
 	UPROPERTY(Transient) TObjectPtr<class AMobaVolumeFX> Ribbon;
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UParticleSystem> TrailTemplate;
 	UPROPERTY(EditDefaultsOnly, Category="Visual") TObjectPtr<UParticleSystem> SecondaryTrail;

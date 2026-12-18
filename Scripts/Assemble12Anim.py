@@ -52,21 +52,6 @@ def bind(slot,clip,contact,**extra):
     b=load(gas+h+'/GA_'+h+'_'+slot)
     setup(b,attack_montage=clip,hit_event_tag=tag(events[slot]),strike_time=contact,**extra)
     assert get(defaults(b),'attack_montage')==clip and events[slot] in get(defaults(b),'hit_event_tag').export_text()
-def staff_adjust(bp):
-    if 'staff' not in dir(defaults(bp)):return  # Phase 19 owns the grip through its client cue.
-    staff=comp(defaults(bp),'staff')
-    staff.set_relative_location(u.Vector(4,-7,3),False,True)
-    staff.set_relative_rotation(u.Rotator(pitch=9,yaw=-13,roll=82),False,True)
-    # The prototype uses a material instance. Keep its shared master intact.
-    # This small accessory is also used by the projectiles.
-    source=get(staff,'static_mesh')
-    subsystem=u.get_editor_subsystem(u.StaticMeshEditorSubsystem)
-    settings=subsystem.get_nanite_settings(source)
-    if get(settings,'enabled'):
-        settings.set_editor_property('enabled',False)
-        subsystem.set_nanite_settings(source,settings,True)
-        save(source)
-    assert not get(subsystem.get_nanite_settings(source),'enabled')
 for h,names in locomotion.items():
     folder=base+'Character/'+h+'/'
     hero=load(base+'Character/BP_Hero_'+h)
@@ -109,7 +94,6 @@ for h,names in locomotion.items():
         bind('E',action('Domain','E',1.50,('AS13_PortalBlast_Start',0,None,1.80)),1.50,
              stages=[action('Rewind',None,0,('UnderTow_Recall',.08,.91,.60))])
         setup(load(gas+'GameplayCues/GCN_Hainuo_Domain'),lift_height=34.)
-        staff_adjust(hero)
     else:
         aa=[action('Attack'+letter,'Attack',.24,('LMB_Fire_'+letter+'_Slow_V1',0,None,.78),upper=True) for letter in 'ABC']
         bind('Attack',aa[0],.24,attacks=aa)

@@ -130,6 +130,7 @@ bool AMobaGCN_Sigil::WhileActive_Implementation(AActor* Target, const FGameplayC
 		if (ActiveStyle == GameplayCue_Hainuo_Anchor) Shape = "Anchor";
 		if (ActiveStyle == GameplayCue_Milady_UltMark) Shape = "Field";
 		if (ActiveStyle == GameplayCue_Milady_Drone) Shape = "Jets";
+		if (ActiveStyle == GameplayCue_Milady_Frenzy) Shape = "Frenzy";
 		if (!Shape.IsNone())
 		{
 			const bool bGround = Shape=="Vortex" || Shape=="Domain" || Shape=="Anchor";
@@ -383,7 +384,15 @@ void AMobaGCN_Sigil::UpdateVisuals()
 	if (ActiveStyle == GameplayCue_Hainuo_Anchor)
 		UpdateAnchor(Target, Palette, bVisible);
 	if (Volume)
+	{
 		Volume->SetActorHiddenInGame(!bVisible);
+		if (ActiveStyle == GameplayCue_Milady_Frenzy && ScaledBody.IsValid() && bVisible)
+		{
+			const auto Head = ScaledBody->GetSocketLocation(TEXT("Head"));
+			const auto Speed = FMath::Clamp(Target->GetVelocity().Size2D() / 545., 0., 1.);
+			Volume->SetCharge(Speed, 0, Volume->GetActorTransform().InverseTransformPosition(Head));
+		}
+	}
 	Inner->SetVisibility(bVisible && !Volume && ActiveStyle != GameplayCue_LiuEr_Enhanced);
 	for (auto& FX : Particles)
 		if (IsValid(FX))

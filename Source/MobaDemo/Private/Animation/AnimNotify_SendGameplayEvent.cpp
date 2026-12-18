@@ -2,6 +2,8 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
+#include "Animation/AnimMontage.h"
+#include "Presentation/MobaSlashArc.h"
 
 void UAnimNotify_SendGameplayEvent::Notify(USkeletalMeshComponent* MeshComp, UAnimSequenceBase* Animation,
 	const FAnimNotifyEventReference& EventReference)
@@ -9,7 +11,11 @@ void UAnimNotify_SendGameplayEvent::Notify(USkeletalMeshComponent* MeshComp, UAn
 	Super::Notify(MeshComp, Animation, EventReference);
 
 	ACharacter* Owner = IsValid(MeshComp) ? Cast<ACharacter>(MeshComp->GetOwner()) : nullptr;
-	if (IsValid(Owner) && Owner->HasAuthority() && MeshComp == Owner->GetMesh() && EventTag.IsValid())
+	if (!IsValid(Owner) || MeshComp != Owner->GetMesh() || !EventTag.IsValid())
+		return;
+	if (Owner->GetNetMode() != NM_DedicatedServer)
+		AMobaSlashArc::Contact(*Owner, GetTypedOuter<UAnimMontage>());
+	if (Owner->HasAuthority())
 	{
 		FGameplayEventData Payload;
 		Payload.EventTag = EventTag;
