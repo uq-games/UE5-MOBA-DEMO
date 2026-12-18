@@ -23,6 +23,7 @@ UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Weapon_Scepter, "GameplayCue.Weapon.Scepter")
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_Weapon_Cinder, "GameplayCue.Weapon.Cinder");
 UE_DEFINE_GAMEPLAY_TAG(Data_Damage_BasicAttack, "Data.Damage.BasicAttack");
 UE_DEFINE_GAMEPLAY_TAG(Data_Damage_Crit, "Data.Damage.Crit");
+UE_DEFINE_GAMEPLAY_TAG(Data_Damage_Empowered, "Data.Damage.Empowered");
 UE_DEFINE_GAMEPLAY_TAG(Data_Mech_MoveSpeed, "Data.Mech.MoveSpeed");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Cleave, "GameplayCue.LiuEr.Cleave");
 UE_DEFINE_GAMEPLAY_TAG(GameplayCue_LiuEr_Strike, "GameplayCue.LiuEr.Strike");

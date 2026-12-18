@@ -1,6 +1,7 @@
 #pragma once
 #include "GameplayCueNotify_Actor.h"
 #include "Presentation/MobaGrip.h"
+#include "Presentation/MobaAfterimage.h"
 #include "MobaGCN_Armament.generated.h"
 
 class AMobaHeroCharacter;
@@ -37,6 +38,7 @@ class MOBADEMO_API AMobaGCN_Armament : public AGameplayCueNotify_Actor
 	void Retire();
 	void UpdateStyle(float Delta);
 	TWeakObjectPtr<AMobaHeroCharacter> Carrier;
+	FMobaTrail Trail;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Finish;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Heat;

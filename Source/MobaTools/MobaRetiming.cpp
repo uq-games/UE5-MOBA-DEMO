@@ -144,10 +144,19 @@ bool FitShaft(const UAnimSequence* Clip, const TArray<float>& Clock, float Limit
 bool UMobaAnimTools::RetargetTiming(UAnimSequence* Source, UAnimSequence* Copy, const TArray<float>& Times,
                                     float ShaftLimit)
 {
-	if (!Source || !Copy || Source == Copy || Source->GetSkeleton()!=Copy->GetSkeleton() ||
-	    !Source->GetPathName().StartsWith("/Game/Assets/Heroes/ParagonSunWukong/") ||
-	    !Copy->GetPathName().StartsWith("/Game/Blueprints/Character/LiuEr/AS16_") ||
-	    Source->IsValidAdditive() || !Source->GetDataModel() || !Copy->GetDataModel())
+	if (!Source || !Copy || Source == Copy || !Source->GetSkeleton() || Source->GetSkeleton() != Copy->GetSkeleton() ||
+	    !Source->GetDataModel() || !Copy->GetDataModel() || Copy->IsValidAdditive())
+		return false;
+	// Only editor-created local copies may be changed. Gadget's Q has additive metadata.
+	// Sample its raw model into the cleared, non-additive destination.
+	const FString From = Source->GetPathName(), To = Copy->GetPathName();
+	const bool bStaff = From.StartsWith("/Game/Assets/Heroes/ParagonSunWukong/") &&
+	                    To.StartsWith("/Game/Blueprints/Character/LiuEr/AS16_") && !Source->IsValidAdditive();
+	const bool bFate = From.StartsWith("/Game/Assets/Heroes/ParagonGideon/Characters/Heroes/Gideon/Animations/") &&
+	                   To.StartsWith("/Game/Blueprints/Character/Hainuo/AS19_");
+	const bool bScepter = From.StartsWith("/Game/ParagonGadget/Characters/Heroes/Gadget/Animations/") &&
+	                      To.StartsWith("/Game/Blueprints/Character/Milady/AS19_");
+	if (!bStaff && (ShaftLimit != 0.f || !(bFate || bScepter)))
 		return false;
 	const auto* Model = Source->GetDataModel();
 	// A multiple of 30 Hz and 50 Hz keeps every 20 ms contact on an integer key.
@@ -166,11 +175,17 @@ bool UMobaAnimTools::RetargetTiming(UAnimSequence* Source, UAnimSequence* Copy, 
 	Copy->bEnableRootMotion = false;
 	auto& Controller = Copy->GetController();
 	Controller.OpenBracket(FText::FromString("Fit local staff action"), false);
+	// The imported 27.692307 and 28.928571 Hz models do not divide 150 Hz.
+	// Rebuild only the local action model. Every bone is sampled from Source below.
+	if (!bStaff)
+		Controller.ResetModel(false);
 	Controller.SetFrameRate(FFrameRate(Rate,1), false);
 	Controller.SetNumberOfFrames(FFrameNumber(Clock.Num()-1), false);
 	bool OK = true;
 	for (FName Name : Names)
 	{
+		if (!bStaff)
+			OK &= Controller.AddBoneCurve(Name, false);
 		const auto* Override = Overrides.Find(Name);
 		TArray<FVector3f> Positions, Scales;
 		TArray<FQuat4f> Rotations;

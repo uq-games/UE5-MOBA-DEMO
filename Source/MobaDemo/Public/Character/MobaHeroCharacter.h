@@ -26,6 +26,7 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	void SetPendingHealAmount(float Amount);
 	void PlayLocalHitStop(float Duration, float SlowRate = .08f);
 	void RestoreAnimationRate();
+	FGameplayTag GetWeaponCue() const { return WeaponCue; }
 	virtual bool UseSkinnedCapeForActions() const { return false; }
 	void SetRecoveryClip(UAnimMontage* Clip);
 	void CancelRecovery();

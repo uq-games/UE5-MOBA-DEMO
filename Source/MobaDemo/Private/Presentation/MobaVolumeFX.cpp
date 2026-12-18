@@ -1,6 +1,8 @@
 #include "Presentation/MobaVolumeFX.h"
 #include "Presentation/MobaCuePalette.h"
 #include "Presentation/MobaSlashArc.h"
+#include "Presentation/MobaGCN_Armament.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -48,6 +50,20 @@ AMobaVolumeFX *AMobaVolumeFX::Create(AActor *Source, FName Style, FVector Point,
 			FX->AttachToActor(Source, FAttachmentTransformRules::KeepWorldTransform);
 		else
 			FX->SetLifeSpan(Life);
+		// Keep the server trajectory intact. The rendered spear leaves the visible
+		// crystal, then converges on the authoritative projectile over its first flight.
+		auto* Caster = Source->GetOwner();
+		if ((Style == "Orb" || Style == "Spear" || Style == "Echo") && IsValid(Caster) &&
+		    UMobaStatusTimeline::Visible(Caster))
+		{
+			const auto* Gem = AMobaGCN_Armament::FindPart(*Caster, "FocusCrystal");
+			if (Gem && Gem->IsVisible())
+			{
+				const auto Offset = FX->GetActorTransform().InverseTransformPosition(Gem->GetComponentLocation());
+				if (Offset.X > 0.)
+					FX->LaunchOffset = Offset - FVector(Style == "Orb" ? 27 : 94, 0, 0);
+			}
+		}
 		FX->Draw(0);
 	}
 	return FX;
@@ -225,11 +241,12 @@ void AMobaVolumeFX::TimeMagic(float Age)
 		const float Len = bOrb ? 143 : bEcho ? 190 : 259;
 		const float Width = bOrb || bEcho ? 27 : 43;
 		const float Head = bOrb ? 18 : 85;
+		const FVector Offset = LaunchOffset * (1.f - FMath::SmoothStep(0.f, .217f, Age));
 		for (int I = 0; I < 2; ++I)
 			Add(I ? "HelixB" : "HelixA", "Coil", (I != 0) != bEcho ? "HelixGilt" : "HelixFrost",
-			    FVector(Head - Len * .5, 0, 0), FVector(Len, Width, Width),
+			    Offset + FVector(Head - Len * .5, 0, 0), FVector(Len, Width, Width),
 			    FRotator(0, 0, 180 * I + Age * 784));
-		Add("Head", "Gem", "Gold", FVector(Head + 9, 0, 0), FVector(18, 18, bOrb ? 46 : 67),
+		Add("Head", "Gem", "Gold", Offset + FVector(Head + 9, 0, 0), FVector(18, 18, bOrb ? 46 : 67),
 		    FRotator(-90, 0, 0));
 		return;
 	}

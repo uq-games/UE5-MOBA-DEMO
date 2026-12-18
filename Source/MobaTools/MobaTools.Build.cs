@@ -6,7 +6,7 @@ public class MobaTools : ModuleRules
  {
   PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
   PrivateDependencyModuleNames.AddRange(new string[] {
-   "Core", "CoreUObject", "Engine", "MobaDemo", "UnrealEd", "AIModule", "AIGraph", "BehaviorTreeEditor", "BlueprintGraph", "AnimGraph", "AnimGraphRuntime", "AnimationCore", "GameplayTags", "GameplayAbilities", "UMG", "Slate", "SlateCore", "InputCore"
+   "Core", "CoreUObject", "Engine", "MobaDemo", "UnrealEd", "AIModule", "AIGraph", "BehaviorTreeEditor", "BlueprintGraph", "AnimGraph", "AnimGraphRuntime", "AnimationCore", "ClothingSystemRuntimeInterface", "GameplayTags", "GameplayAbilities", "UMG", "Slate", "SlateCore", "InputCore"
   });
  }
 }

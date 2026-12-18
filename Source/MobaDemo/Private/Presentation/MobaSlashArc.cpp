@@ -1,11 +1,16 @@
 #include "Presentation/MobaSlashArc.h"
 #include "Presentation/MobaCuePalette.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Combat/MobaCombatUnitInterface.h"
+#include "MobaGameplayTags.h"
 #include "Presentation/MobaGCN_Armament.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Animation/AnimMontage.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -143,6 +148,47 @@ void AMobaSlashArc::Illuminate(AActor& Source, FVector Point, FVector Direction,
 	}
 }
 
+void AMobaSlashArc::Hit(AActor& Target, const AActor* InstigatorActor, bool bHeavy)
+{
+	if (!CanRender(Target))
+		return;
+	const bool bVisible = IsValid(InstigatorActor) && CanRender(*InstigatorActor);
+	const auto* Hero = bVisible ? Cast<AMobaHeroCharacter>(InstigatorActor) : nullptr;
+	const auto* Fighter = bVisible ? Cast<IMobaCombatUnitInterface>(InstigatorActor) : nullptr;
+	const bool bSummon = Fighter && Fighter->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Summon);
+	if (!Hero && !bSummon && !bHeavy && !Target.IsA<AMobaHeroCharacter>())
+		return;
+
+	// Never reveal a concealed attacker's bearing through hit feedback.
+	FVector Incoming = bVisible ? Target.GetActorLocation() - InstigatorActor->GetActorLocation() :
+	                              -Target.GetActorForwardVector();
+	Incoming = Incoming.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const auto Style = Hero ? Hero->GetWeaponCue() : FGameplayTag();
+	const auto* Pawn = bVisible ? Cast<AMobaCharacterBase>(InstigatorActor) : nullptr;
+	ELight Light = Pawn && Pawn->GetTeamTag() == MobaTags::Team_Blue ? ELight::Glacier : ELight::Sun;
+	if (Style == MobaTags::GameplayCue_Weapon_Cinder)
+		Light = ELight::Cinder;
+	else if (Style == MobaTags::GameplayCue_Weapon_Fate)
+		Light = ELight::Glacier;
+	else if (Style == MobaTags::GameplayCue_Weapon_Scepter || bSummon)
+		Light = ELight::Amethyst;
+
+	const float Size = (Hero ? 1.f : bSummon ? .61f : .47f) * (bHeavy ? 1.45f : 1.f);
+	const FVector Impact = Target.GetActorLocation() + FVector(0, 0, 36) - Incoming * 43;
+	// Project the incident direction into the view plane so the cross remains legible
+	// even when the attacker approaches along the camera axis.
+	const auto* View = Target.GetWorld()->GetFirstPlayerController();
+	const auto* Camera = View ? View->PlayerCameraManager.Get() : nullptr;
+	const FVector Normal = Camera ? -Camera->GetCameraRotation().Vector() : FVector::UpVector;
+	const auto Slant = FRotationMatrix::MakeFromZX(Normal, Incoming).Rotator();
+	Draw(Target, bHeavy ? "HeavyHit" : "Hit", "Array", "Cross", Light, Impact + Normal * 46, Slant, FVector(124 * Size),
+	     .175f, 1.f, bHeavy ? 1.f : 0.f);
+	Illuminate(Target, Impact, Incoming + FVector(0, 0, .36), Light, Size);
+	if (bHeavy)
+		Draw(Target, "Shock", "Array", "Sundial", ELight::Sun, Impact, FRotator::ZeroRotator,
+		     FVector(118 * Size), .28f, .94f, 1.f);
+}
+
 void AMobaSlashArc::DroneBeam(AActor& Source, FVector Point, float Strength)
 {
 	if (auto* FX = Draw(Source, "Lightning", "Ray", "Laser", ELight::Amethyst, Source.GetActorLocation(),
@@ -161,8 +207,8 @@ AMobaSlashArc* AMobaSlashArc::Pulse(AActor& Shot)
 	const auto* Owner = Shot.GetOwner();
 	if (!IsValid(Owner) || !CanRender(*Owner))
 		return nullptr;
-	const auto* Focus = AMobaGCN_Armament::FindPart(*Owner, "HandGrip");
-	const FVector Muzzle = Focus ? Focus->GetComponentLocation() + Focus->GetUpVector() * 83. :
+	const auto* Focus = AMobaGCN_Armament::FindPart(*Owner, "FocusCrystal");
+	const FVector Muzzle = Focus ? Focus->GetComponentLocation() :
 	                             Owner->GetActorLocation() + FVector(0, 0, 27);
 	auto* FX = Draw(Shot, "Pulse", "Ray", "Laser", ELight::Amethyst, Muzzle, FRotator::ZeroRotator,
 	                FVector(1.35), .48f);

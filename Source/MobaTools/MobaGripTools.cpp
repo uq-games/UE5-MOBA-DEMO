@@ -4,6 +4,8 @@
 #include "TwoBoneIK.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimNotify_SendGameplayEvent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Rendering/SkeletalMeshModel.h"
 #include "Rendering/SkeletalMeshLODModel.h"
@@ -219,4 +221,59 @@ bool UMobaGripTools::BakeGrip(UAnimSequence* Copy, const FMobaGrip& Grip, const 
 	Controller.CloseBracket(false);
 	Copy->MarkPackageDirty();
 	return OK;
+}
+
+bool UMobaGripTools::CheckMotion(UAnimMontage* Montage, UAnimSequence* Clip, bool bUpper, FName Event,
+                                  float Contact, float Duration, float InTime, float OutTime)
+{
+	if (!Montage || !Clip || !Clip->GetDataModel() || Montage->GetSkeleton() != Clip->GetSkeleton() ||
+	    Montage->SlotAnimTracks.Num() != 1 || Clip->GetSamplingFrameRate() != FFrameRate(150, 1) ||
+	    !FMath::IsNearlyEqual(Montage->BlendIn.GetBlendTime(), InTime) ||
+	    !FMath::IsNearlyEqual(Montage->BlendOut.GetBlendTime(), OutTime) ||
+	    !FMath::IsNearlyEqual(Montage->GetPlayLength(), Duration, .001f))
+		return false;
+	const auto& Track = Montage->SlotAnimTracks[0];
+	const auto& Segments = Track.AnimTrack.AnimSegments;
+	if (Track.SlotName != (bUpper ? FName("UpperBody") : FName("DefaultSlot")) || Segments.Num() != 1 ||
+	    Segments[0].GetAnimReference() != Clip || !FMath::IsNearlyZero(Segments[0].AnimStartTime) ||
+	    !FMath::IsNearlyEqual(Segments[0].AnimEndTime, Duration, .001f) ||
+	    !FMath::IsNearlyEqual(Segments[0].AnimPlayRate, 1.f, .001f))
+		return false;
+	if (Event.IsNone())
+		return Montage->Notifies.IsEmpty();
+	if (Montage->Notifies.Num() != 1)
+		return false;
+	const auto& Mark = Montage->Notifies[0];
+	return Mark.Notify && Mark.Notify->IsA<UAnimNotify_SendGameplayEvent>() && Mark.NotifyName == Event &&
+	       Mark.bTriggerOnDedicatedServer && FMath::IsNearlyEqual(Mark.GetTime(), Contact, .0001f);
+}
+
+TArray<FTransform> UMobaGripTools::ReadCompressed(UAnimSequence* Clip, const TArray<FName>& Bones, float Time)
+{
+	if (!Clip || !Clip->GetSkeleton() || !FMath::IsFinite(Time) || Time < 0.f)
+		return {};
+	if (!Clip->IsCompressedDataValid())
+		Clip->WaitOnExistingCompression();
+	if (!Clip->IsCompressedDataValid())
+		return {};
+	const auto& Rig = Clip->GetSkeleton()->GetReferenceSkeleton();
+	FAnimExtractContext Clock(static_cast<double>(Time));
+	Clock.bEnforceCompressedDataSampling = true;
+	TArray<FTransform> Result;
+	for (FName Bone : Bones)
+	{
+		int32 I = Rig.FindBoneIndex(Bone);
+		if (I == INDEX_NONE)
+			return {};
+		FTransform Pose = FTransform::Identity;
+		while (I != INDEX_NONE)
+		{
+			FTransform Local = Rig.GetRefBonePose()[I];
+			Clip->GetBoneTransform(Local, FSkeletonPoseBoneIndex(I), Clock, false);
+			Pose *= Local;
+			I = Rig.GetParentIndex(I);
+		}
+		Result.Add(Pose);
+	}
+	return Result;
 }

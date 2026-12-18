@@ -16,12 +16,11 @@ void AMobaSlashArc::Contact(AActor& Source, const UAnimMontage* Clip)
 	if (Name == "CastStar" || Name == "Launch")
 	{
 		const bool bStar = Name == "CastStar";
-		const auto* Shaft = AMobaGCN_Armament::FindPart(Source, "HandGrip");
-		if (!Shaft)
+		const auto* Focus = AMobaGCN_Armament::FindPart(Source, "FocusCrystal");
+		if (!Focus || !Focus->IsVisible())
 			return;
 		const auto Forward = Source.GetActorForwardVector();
-		const auto Hand = Shaft->GetComponentLocation();
-		const auto Muzzle = bStar ? Hand + Forward * 39. : Hand + Shaft->GetUpVector() * 87.;
+		const auto Muzzle = Focus->GetComponentLocation();
 		const auto Shade = bStar ? ELight::Glacier : ELight::Tempest;
 		const auto Frame = FRotationMatrix::MakeFromZ(Forward).Rotator();
 		Draw(Source, Name, "Array", "Sundial", Shade, Muzzle, Frame, FVector(bStar ? 104. : 79.),

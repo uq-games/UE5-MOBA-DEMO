@@ -22,6 +22,7 @@ class MOBADEMO_API AMobaSlashArc : public AActor
 	static void Contact(AActor& Source, const UAnimMontage* Clip);
 	static void Ground(AActor& Source, const FGameplayTag& Tag, FVector Foot, FRotator Aim, float Radius);
 	static void Illuminate(AActor& Source, FVector Point, FVector Direction, ELight Light, float Scale);
+	static void Hit(AActor& Target, const AActor* InstigatorActor, bool bHeavy);
 	static void DroneBeam(AActor& Source, FVector Contact, float Strength);
 	static AMobaSlashArc* Pulse(AActor& Shot);
 	static void Discharge(AActor& Source, FVector Point, float Reach, ELight Light, float Duration);

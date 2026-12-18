@@ -43,6 +43,8 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	class UMaterialBillboardComponent* AddGlyph(AActor& Owner, FName Label, int32 Kind, FVector2D HalfSize) const;
 	// Montage name to stroke style. No additional gameplay events or cast RPCs.
 	UPROPERTY(EditAnywhere) TMap<FName, FName> MotionCues;
+	// Montage local time in seconds, X = start and Y = duration of travel.
+	UPROPERTY(EditAnywhere) TMap<FName, FVector2D> TravelWindows;
 
 	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UStaticMesh>> VolumeMeshes;
 	UPROPERTY(EditAnywhere) TMap<FName, TObjectPtr<UMaterialInterface>> VolumeMaterials;

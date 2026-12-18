@@ -20,10 +20,20 @@ AMobaGCN_Armament::AMobaGCN_Armament(const FObjectInitializer& Init) : Super(Ini
 
 UStaticMeshComponent* AMobaGCN_Armament::FindPart(const AActor& Target, FName Part)
 {
-	if (const auto* Pawn = Cast<ACharacter>(&Target))
-		for (USceneComponent* Component : Pawn->GetMesh()->GetAttachChildren())
-			if (auto* Piece = Cast<UStaticMeshComponent>(Component); Piece && Piece->ComponentHasTag(Part))
+	const auto* Pawn = Cast<ACharacter>(&Target);
+	if (!Pawn || !Pawn->GetMesh())
+		return nullptr;
+	for (USceneComponent* Component : Pawn->GetMesh()->GetAttachChildren())
+	{
+		if (auto* Piece = Cast<UStaticMeshComponent>(Component); IsValid(Piece) && Piece->ComponentHasTag("HandGrip"))
+		{
+			if (Piece->ComponentHasTag(Part))
 				return Piece;
+			for (USceneComponent* Child : Piece->GetAttachChildren())
+				if (auto* Detail = Cast<UStaticMeshComponent>(Child); IsValid(Detail) && Detail->ComponentHasTag(Part))
+					return Detail;
+		}
+	}
 	return nullptr;
 }
 
@@ -95,7 +105,12 @@ void AMobaGCN_Armament::UpdateStyle(float Delta)
 	if (IsHidden() == bShow)
 		SetActorHiddenInGame(!bShow);
 	if (!bShow)
+	{
+		Trail = {};
 		return;
+	}
+	if (Delta > 0)
+		Trail.Sample(*Hero);
 
 	Age += Delta;
 	if (Heat)
@@ -150,6 +165,7 @@ void AMobaGCN_Armament::Retire()
 	Crystal = Orbit = BladeLight = nullptr;
 	Finish = Heat = nullptr;
 	Carrier.Reset();
+	Trail = {};
 	Level = INDEX_NONE;
 	Age = 0;
 }

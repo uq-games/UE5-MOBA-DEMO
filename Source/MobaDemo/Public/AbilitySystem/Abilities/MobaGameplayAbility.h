@@ -110,6 +110,8 @@ class MOBADEMO_API UMobaGameplayAbility : public UGameplayAbility
   protected:
 	bool ApplyBasicAttackDamage(AActor* Target, float Raw, bool bCanCrit = true, bool* OutWasCrit = nullptr) const;
 	bool ApplyBasicAttackDamageWithCrit(AActor* Target, float Raw, bool bForceCrit) const;
+	// Presentation marker carried by the damage spec independently of a critical roll.
+	virtual bool IsEmpoweredHit() const { return false; }
 	bool ApplyTaggedDamage(AActor* Target, float Amount, bool bBasic, bool bCrit, bool bMagic = false) const;
 	/** 根据当前攻击力与技能系数计算待结算伤害 */
 	UFUNCTION(BlueprintPure, Category = "Ability|Damage")

@@ -97,6 +97,8 @@ bool UMobaGameplayAbility::ApplyTaggedDamage(AActor* TargetActor, float DamageAm
 
 	if (bBasic)
 		Spec.Data->AddDynamicAssetTag(MobaTags::Data_Damage_BasicAttack);
+	if (bBasic && IsEmpoweredHit())
+		Spec.Data->AddDynamicAssetTag(MobaTags::Data_Damage_Empowered);
 	if (bCrit)
 		Spec.Data->AddDynamicAssetTag(MobaTags::Data_Damage_Crit);
 	if (bMagic)

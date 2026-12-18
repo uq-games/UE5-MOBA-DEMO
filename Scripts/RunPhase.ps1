@@ -47,6 +47,7 @@ if ($Action -eq 'Build'){
   $log="$out\$Action.log"
   $expected=@{
    'Inspect19Rigs.py'='PHASE19 PROFILE PASS'
+   'Assemble19Impact.py'='PHASE19 IMPACT PASS 3/3'
    'Assemble19Slash.py'='PHASE19 SLASH PASS 12/12'
    'Assemble19Weapons.py'='PHASE19 ARMS PASS 3/3'
    'Assemble18WrapUp.py'=$(if ($Action -eq 'Readback18') {'PHASE18 READBACK PASS'} else {'PHASE18 ASSEMBLY PASS'})

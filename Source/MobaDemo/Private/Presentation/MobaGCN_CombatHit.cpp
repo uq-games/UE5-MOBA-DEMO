@@ -1,5 +1,6 @@
 #include "Presentation/MobaGCN_CombatHit.h"
 #include "Presentation/MobaBattleAudio.h"
+#include "Presentation/MobaSlashArc.h"
 #include "Combat/MobaProjectileBase.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemComponent.h"
@@ -54,6 +55,11 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 	// A melee basic can settle physical and magic damage in two packets on the same frame.
 	const bool bExtraPacket = Magic && Ability && Ability->StartupInputTag == MobaTags::Ability_Attack_Basic &&
 	                          Ability->AlternateSoundTag == MobaTags::State_Form_Melee;
+	if (!bExtraPacket)
+	{
+		const bool bEmpowered = Parameters.AggregatedSourceTags.HasTagExact(MobaTags::Data_Damage_Empowered);
+		AMobaSlashArc::Hit(*Target, Parameters.GetEffectCauser(), Critical || bEmpowered);
+	}
 	if (bExtraPacket)
 	{
 		// The physical packet owns the sound. Both numbers still render below.
