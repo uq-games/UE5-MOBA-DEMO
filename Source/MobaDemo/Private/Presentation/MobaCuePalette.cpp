@@ -6,6 +6,8 @@
 #include "AbilitySystemComponent.h"
 #include "GameplayEffect.h"
 #include "Engine/StaticMesh.h"
+#include "CascadeFunctionLibrary.h"
+#include "PSOPrecache.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Engine/World.h"
@@ -61,6 +63,19 @@ void FMobaCueStyle::Apply(UMaterialInstanceDynamic& Material, bool bHostile, flo
 	Material.SetVectorParameterValue(TEXT("CoreColor"), CoreColor);
 	Material.SetScalarParameterValue(TEXT("Birth"), Start);
 	Material.SetScalarParameterValue(TEXT("Span"), Seconds);
+}
+
+void UMobaCuePalette::BurstAt(const AActor& Source, UParticleSystem* Particle, FVector Location, FRotator Rotation,
+                               FVector Scale)
+{
+	if (!IsValid(Particle) || !Source.GetWorld() || Source.GetNetMode() == NM_DedicatedServer)
+		return;
+
+	// In 5.9 Cascade pool reclaim unregisters the primitive, clearing its PSO state. The FX component
+	// keeps its own "already requested" flag across reuse, so the next proxy can hit an engine ensure.
+	// Keep precaching enabled and let just these one-shots auto-destroy on affected renderers.
+	const auto Pool = IsComponentPSOPrecachingEnabled() ? EPSCPoolMethod::None : EPSCPoolMethod::AutoRelease;
+	UCascadeFunctionLibrary::SpawnEmitterAtLocation(&Source, Particle, Location, Rotation, Scale, true, Pool);
 }
 
 UParticleSystemComponent* UMobaCuePalette::Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset,

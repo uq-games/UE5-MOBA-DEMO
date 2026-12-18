@@ -9,7 +9,7 @@
 #include "Presentation/MobaStatusTimeline.h"
 #include "Sound/SoundBase.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
-#include "CascadeFunctionLibrary.h"
+#include "Presentation/MobaCuePalette.h"
 #include "Engine/World.h"
 #include "Combat/MobaCombatUnitInterface.h"
 #include "Components/WidgetComponent.h"
@@ -100,9 +100,8 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 	}
 	if (HitParticles)
 	{
-		UCascadeFunctionLibrary::SpawnEmitterAtLocation(
-		    this, HitParticles, Target->GetActorLocation() + HitParticleOffset, Target->GetActorRotation(),
-		    HitParticleScale, true, EPSCPoolMethod::AutoRelease);
+		UMobaCuePalette::BurstAt(*this, HitParticles, Target->GetActorLocation() + HitParticleOffset,
+		                         Target->GetActorRotation(), HitParticleScale);
 		bPlayedHit = true;
 	}
 	return Super::OnExecute_Implementation(Target, Parameters) || bPlayedHit;

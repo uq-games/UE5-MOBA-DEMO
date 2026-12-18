@@ -58,5 +58,6 @@ class MOBADEMO_API UMobaCuePalette : public UDataAsset
 	static const UMobaCuePalette* ForWorld(const UWorld* World);
 	static class UParticleSystemComponent* Emit(AActor& Owner, UParticleSystem* Particle, FVector Offset, float Scale,
 	                                            USceneComponent* Parent = nullptr, FName Socket = NAME_None);
+	static void BurstAt(const AActor& Source, UParticleSystem* Particle, FVector Location, FRotator Rotation, FVector Scale);
 	static UStaticMeshComponent* AddAccent(AActor& Owner, const FMobaCueStyle& Style, float Radius, float Z);
 };

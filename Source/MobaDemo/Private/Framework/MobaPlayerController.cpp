@@ -7,7 +7,7 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystemBlueprintLibrary.h"
 #include "Camera/MobaCameraControlComponent.h"
-#include "CascadeFunctionLibrary.h"
+#include "Presentation/MobaCuePalette.h"
 #include "Character/MobaHeroCharacter.h"
 #include "CollisionQueryParams.h"
 #include "Components/WidgetComponent.h"
@@ -138,9 +138,8 @@ void AMobaPlayerController::Client_Reward_Implementation(FVector_NetQuantize Loc
 	{
 		PlayLocalEffect(LevelSound);
 		if (LevelBurst)
-			UCascadeFunctionLibrary::SpawnEmitterAtLocation(
-			    this, LevelBurst, GetPawn()->GetActorLocation() - FVector(0, 0, 80), FRotator::ZeroRotator,
-			    FVector(.75f), true, EPSCPoolMethod::AutoRelease);
+			UMobaCuePalette::BurstAt(*this, LevelBurst, GetPawn()->GetActorLocation() - FVector(0, 0, 80),
+			                         FRotator::ZeroRotator, FVector(.75f));
 	}
 }
 

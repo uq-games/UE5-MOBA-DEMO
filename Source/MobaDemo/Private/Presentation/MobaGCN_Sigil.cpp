@@ -34,7 +34,6 @@
 #include "Components/WidgetComponent.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
-#include "CascadeFunctionLibrary.h"
 #include "Presentation/MobaCuePalette.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Presentation/MobaStatusTimeline.h"
@@ -594,9 +593,8 @@ bool AMobaGCN_Sigil::OnRemove_Implementation(AActor* Target, const FGameplayCueP
 		const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
 		const auto* Style = Palette ? Palette->Styles.Find(ActiveStyle) : nullptr;
 		if (Style && Style->ExitParticle)
-			UCascadeFunctionLibrary::SpawnEmitterAtLocation(this, Style->ExitParticle, Target->GetActorLocation(),
-			                                                FRotator::ZeroRotator, FVector(Style->ParticleScale), true,
-			                                                EPSCPoolMethod::AutoRelease);
+			UMobaCuePalette::BurstAt(*this, Style->ExitParticle, Target->GetActorLocation(),
+			                         FRotator::ZeroRotator, FVector(Style->ParticleScale));
 	}
 	if (Lifted.IsValid() && ActiveStyle == GameplayCue_LiuEr_PoleVault)
 		if (auto* Hero = Cast<AMobaHeroCharacter>(Target); Hero && !Hero->IsDead())

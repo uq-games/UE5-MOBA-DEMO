@@ -47,6 +47,7 @@ if ($Action -eq 'Build'){
   $log="$out\$Action.log"
   $expected=@{
    'Test20WeakNet.py'='PHASE20 WEAK PASS'
+   'Check20CookRoots.py'='PHASE20 COOK ROOTS PASS'
    'Test20Metrics.py'='PHASE20 METRICS PASS'
    'Test19WeaponLife.py'='PHASE19 WEAPON LIFETIME PASS'
    'Test19VisualOverhaul.py'='PHASE19 VISUAL PASS 24/24'
