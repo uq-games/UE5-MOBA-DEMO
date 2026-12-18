@@ -53,6 +53,7 @@ def bind(slot,clip,contact,**extra):
     setup(b,attack_montage=clip,hit_event_tag=tag(events[slot]),strike_time=contact,**extra)
     assert get(defaults(b),'attack_montage')==clip and events[slot] in get(defaults(b),'hit_event_tag').export_text()
 def staff_adjust(bp):
+    if 'staff' not in dir(defaults(bp)):return  # Phase 19 owns the grip through its client cue.
     staff=comp(defaults(bp),'staff')
     staff.set_relative_location(u.Vector(4,-7,3),False,True)
     staff.set_relative_rotation(u.Rotator(pitch=9,yaw=-13,roll=82),False,True)

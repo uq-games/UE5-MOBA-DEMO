@@ -89,6 +89,7 @@ void AMobaHeroCharacter::AttachAbilitySystem(AMobaPlayerState* MobaPlayerState)
 		// Unpossessing can replicate a null PlayerState while the old avatar still needs its attributes.
 		return;
 	}
+	const bool bNewAvatar = AbilitySystemComponent.Get() != ASC || ASC->GetAvatarActor() != this;
 	if (AbilitySystemComponent.Get() != ASC)
 	{
 		DetachAbilitySystem();
@@ -97,6 +98,8 @@ void AMobaHeroCharacter::AttachAbilitySystem(AMobaPlayerState* MobaPlayerState)
 	AbilitySystemComponent = ASC;
 	AttributeSet = MobaPlayerState->GetAttributeSet();
 	ASC->InitAbilityActorInfo(MobaPlayerState, this);
+	if (bNewAvatar && GetNetMode() != NM_DedicatedServer && WeaponCue.IsValid())
+		ASC->InvokeGameplayCueEvent(WeaponCue, EGameplayCueEvent::WhileActive, ASC->MakeEffectContext());
 	BindCombatStateCallbacks();
 	BindAttributeCallbacks();
 	RefreshMovementSpeed();
@@ -107,6 +110,8 @@ void AMobaHeroCharacter::DetachAbilitySystem()
 {
 	UnbindCombatStateCallbacks();
 	UMobaAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+	if (ASC && ASC->GetAvatarActor() == this && GetNetMode() != NM_DedicatedServer && WeaponCue.IsValid())
+		ASC->InvokeGameplayCueEvent(WeaponCue, EGameplayCueEvent::Removed, ASC->MakeEffectContext());
 	if (ASC && MoveSpeedChangedDelegateHandle.IsValid())
 	{
 		ASC->GetGameplayAttributeValueChangeDelegate(UMobaAttributeSet::GetMoveSpeedAttribute())

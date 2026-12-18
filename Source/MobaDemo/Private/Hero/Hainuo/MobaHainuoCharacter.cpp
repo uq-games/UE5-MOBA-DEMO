@@ -8,7 +8,7 @@
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Economy/MobaRecovery.h"
 #include "Engine/OverlapResult.h"
 #include "Framework/MobaPlayerState.h"
@@ -19,14 +19,6 @@
 #include "Vision/MobaVision.h"
 #include "MobaGameplayTags.h"
 using namespace MobaTags;
-AMobaHainuo::AMobaHainuo()
-{
-	Staff = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Staff"));
-	Staff->SetupAttachment(GetMesh(), TEXT("hand_l"));
-	Staff->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Staff->SetCanEverAffectNavigation(false);
-	Staff->SetRelativeRotation(FRotator(0, 0, 90));
-}
 void AMobaHainuo::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);

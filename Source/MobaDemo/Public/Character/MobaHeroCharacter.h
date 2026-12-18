@@ -59,6 +59,10 @@ class MOBADEMO_API AMobaHeroCharacter : public AMobaCharacterBase
 	virtual FGameplayTag GetTeamTag() const override;
 
   protected:
+	// Local WhileActive/Removed cue follows the ASC avatar, including simulated proxies.
+	UPROPERTY(EditDefaultsOnly, Category="Presentation", meta=(Categories="GameplayCue.Weapon"))
+	FGameplayTag WeaponCue;
+
 	//~ GAS Initial Attributes & Abilities
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "GAS|Attributes")
 	TSubclassOf<UGameplayEffect> DefaultAttributesEffect;

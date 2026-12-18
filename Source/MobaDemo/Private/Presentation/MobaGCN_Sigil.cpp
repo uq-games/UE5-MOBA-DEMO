@@ -1,4 +1,5 @@
 #include "Presentation/MobaGCN_Sigil.h"
+#include "Presentation/MobaGCN_Armament.h"
 #include "Presentation/MobaBattleAudio.h"
 #include "Components/AudioComponent.h"
 #include "Presentation/MobaVolumeFX.h"
@@ -426,7 +427,7 @@ void AMobaGCN_Sigil::UpdateVisuals()
 		if (const auto* Mage = Cast<AMobaHainuo>(Target); Mage && Volume)
 		{
 			// Track the ornament on the authored +Z end even if the hand rotates.
-			const auto* Staff = Mage->GetStaff();
+			const auto* Staff = AMobaGCN_Armament::FindPart(*Mage, "HandGrip");
 			if (Staff && Staff->GetStaticMesh())
 			{
 				const auto Bounds = Staff->GetStaticMesh()->GetBounds();
