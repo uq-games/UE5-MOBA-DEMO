@@ -21,5 +21,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Moba|AI")
 	static bool NeutralTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild);
 	UFUNCTION(BlueprintCallable, Category="Moba|AI")
+	static bool HeroTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild);
+	UFUNCTION(BlueprintCallable, Category="Moba|AI")
 	static bool LaneTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild);
 };

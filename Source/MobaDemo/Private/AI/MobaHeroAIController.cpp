@@ -1,15 +1,17 @@
 #include "AI/MobaHeroAIController.h"
-#include "Hero/LiuEr/MobaLiuErCharacter.h"
-#include "Hero/LiuEr/Abilities/MobaGA_LiuEr_W.h"
+#include "AI/MobaHeroBotNodes.h"
+#include "BehaviorTree/BehaviorTree.h"
+#include "BehaviorTree/BehaviorTreeComponent.h"
+#include "BehaviorTree/BlackboardComponent.h"
+#include "Character/MobaHeroCharacter.h"
+#include "Character/MobaSummonCharacter.h"
+#include "Economy/MobaRecovery.h"
+#include "Framework/MobaGameMode.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
-#include "AbilitySystem/MobaAbilityCharges.h"
+#include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Framework/MobaGameState.h"
 #include "Framework/MobaPlayerState.h"
-#include "Hero/Hainuo/MobaHainuoCharacter.h"
-#include "Hero/Hainuo/MobaHainuoAnchor.h"
-#include "Hero/Milady/MobaMiladyCharacter.h"
-#include "Hero/Milady/MobaMiladyMechCharacter.h"
 #include "Structure/MobaTurretActor.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
@@ -29,11 +31,24 @@ void AMobaHeroAIController::OnPossess(APawn* PawnToControl)
 	if (!HasAuthority() || GetPawn() != PawnToControl)
 		return;
 	Home = PawnToControl->GetActorLocation();
-	GetWorldTimerManager().SetTimer(Pulse, this, &AMobaHeroAIController::Decide, .25f, true);
+	NextStepTime = 0.;
+	const auto* Mode = GetWorld()->GetAuthGameMode<AMobaGameMode>();
+	UBehaviorTree* Tree = Mode ? Mode->HeroBotTree.Get() : nullptr;
+	UBlackboardComponent* Board = nullptr;
+	if (ensure(Tree && Tree->BlackboardAsset && UseBlackboard(Tree->BlackboardAsset, Board)))
+	{
+		Board->SetValueAsBool(MobaBB::Blocked, true);
+		ensure(RunBehaviorTree(Tree));
+	}
 }
 void AMobaHeroAIController::OnUnPossess()
 {
-	GetWorldTimerManager().ClearTimer(Pulse);
+	if (auto* Brain = Cast<UBehaviorTreeComponent>(GetBrainComponent()))
+		Brain->StopTree(EBTStopMode::Forced);
+	StopMovement();
+	Defenses.Reset();
+	SeenEnemies.Reset();
+	GetWorldTimerManager().ClearTimer(Split);
 	GetWorldTimerManager().ClearTimer(Release);
 	Aim.Reset();
 	Super::OnUnPossess();
@@ -74,223 +89,216 @@ bool AMobaHeroAIController::Use(FGameplayTag Input)
 	auto* ASC = PS ? Cast<UMobaAbilitySystemComponent>(PS->GetAbilitySystemComponent()) : nullptr;
 	if (!ASC || !ASC->CanActivateAbilityByInputTag(Input))
 		return false;
-	StopMovement();
+	if (Input != Ability_Utility_Recovery)
+		StopMovement();
 	if (!ASC->TryActivateAbilityByInputTag(Input))
 		return false;
 	UE_LOG(LogTemp, Display, TEXT("Solo cast %s %s"), *PS->SelectedHeroId.ToString(), *Input.ToString());
 	return true;
 }
-void AMobaHeroAIController::ReleasePole()
+
+bool AMobaHeroAIController::InDanger(FVector Point) const
 {
-	auto* PS = GetPlayerState<AMobaPlayerState>();
-	auto* ASC = PS ? Cast<UMobaAbilitySystemComponent>(PS->GetAbilitySystemComponent()) : nullptr;
-	if (auto* W = ASC ? Cast<UMobaGA_LiuEr_W>(ASC->ActiveInput(Ability_Skill_W)) : nullptr)
-	{
-		if (auto* Target = GetCombatAimTarget())
-			W->ReleaseW(Target->GetActorLocation());
-		else
-			W->K2_CancelAbility();
-	}
+	for (const auto& Zone : Defenses)
+		if (Zone.bUnsafe && FVector::Dist2D(Point, Zone.Center) < Zone.Radius)
+			return true;
+	return false;
 }
-void AMobaHeroAIController::Decide()
+
+FVector AMobaHeroAIController::SafeApproach(FVector Point) const
 {
+	// Pick the first unsafe boundary along the route from our own base, even if
+	// a goal is on the far side of the tower or in the overlap with the nexus.
+	for (const auto& Zone : Defenses)
+	{
+		if (!Zone.bUnsafe)
+			continue;
+		const FVector TowardHome = (Home - Zone.Center).GetSafeNormal2D();
+		const FVector Stop = Zone.Center + TowardHome * (Zone.Radius + 90.);
+		if (FVector::DotProduct(Point - Stop, TowardHome) < 0.)
+			Point = Stop;
+	}
+	return Point;
+}
+
+void AMobaHeroAIController::EvaluateHero()
+{
+	auto* Board = GetBlackboardComponent();
 	auto* GS = GetWorld()->GetGameState<AMobaGameState>();
 	auto* PS = GetPlayerState<AMobaPlayerState>();
 	auto* Self = Cast<AMobaHeroCharacter>(GetPawn());
-	if (!HasAuthority() || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress || !PS || !Self ||
-	    Self->IsDead())
+	auto* ASC = Self ? Cast<UMobaAbilitySystemComponent>(Self->GetAbilitySystemComponent()) : nullptr;
+	const auto* Stats = Self ? Self->GetAttributeSet() : nullptr;
+	if (!HasAuthority() || !Board)
+		return;
+	const bool bReady = PS && GS && GS->MatchResult.Phase == EMobaMatchPhase::InProgress &&
+	                    Stats && !Self->IsDead() && ASC && ASC->GetAvatarActor() == Self;
+	const bool bBlocked = !bReady || Self->MovingBySkill() || Self->IsHardMovementBlocked();
+	Board->SetValueAsBool(MobaBB::Blocked, bBlocked);
+	if (bBlocked)
 	{
-		Aim.Reset();
-		StopMovement();
+		// Keep the latched aim through a charged W. ReleasePole rechecks vision.
+		if (!bReady || !GetCombatAimTarget())
+		{
+			Aim.Reset();
+			Board->ClearValue(MobaBB::Target);
+		}
+		Board->SetValueAsInt(MobaBB::Mode, int32(EMobaBotAction::Idle));
+		Board->ClearValue(MobaBB::Destination);
+		Board->ClearValue(MobaBB::Pack);
+		for (const FName Key : {MobaBB::Emergency, MobaBB::Sustain, MobaBB::Recovery, MobaBB::Recall})
+			Board->SetValueAsBool(Key, false);
 		return;
 	}
-	auto* ASC = Cast<UMobaAbilitySystemComponent>(Self->GetAbilitySystemComponent());
-	auto* Stats = Self->GetAttributeSet();
-	if (!ASC || !Stats || ASC->GetAvatarActor() != Self)
-		return;
-	if (auto* Item = PS->Inventory->Recommended(); Item && PS->Inventory->Wallet.Gold >= Item->Cost)
-		PS->Inventory->Purchase(Item->ItemId);
-	if (Aim.IsValid() && !GetCombatAimTarget())
-	{
-		Aim.Reset();
-		StopMovement();
-	}
-	if (Self->MovingBySkill() || Self->IsHardMovementBlocked())
-		return;
-	const double Now = GetWorld()->GetTimeSeconds();
-	auto* Milady = Cast<AMobaMilady>(Self);
-	if (Milady && SplitAt > 0 && Now >= SplitAt)
-	{
-		SplitAt = 0;
-		if (ASC->HasMatchingGameplayTag(State_Ability_MiladyQActive))
-			Milady->Server_SplitDrone();
-	}
-	for (const auto& Tag : TArray<FGameplayTag> {Ability_Attack_Basic, Ability_Skill_Q, Ability_Skill_W, Ability_Skill_E, Ability_Utility_Recall})
-		if (ASC->ActiveInput(Tag))
-			return;
-	const FVector Here = Self->GetActorLocation();
-	const float Health = Stats->GetHealth() / FMath::Max(1.f, Stats->GetMaxHealth());
+	if (auto* Bag = PS->Inventory.Get())
+		if (const auto* Item = Bag->Recommended(); Item && Bag->CanPurchase(Item->ItemId))
+			Bag->Purchase(Item->ItemId);
+
 	const auto Team = PS->GetTeamTag();
-	AMobaTurretActor* Tower = nullptr;
-	AMobaStructureBase* Objective = nullptr;
-	FVector Retreat = Home;
-	for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
+	const FVector Here = Self->GetActorLocation();
+	const float Ratio = Stats->GetHealth() / FMath::Max(1.f, Stats->GetMaxHealth());
+	Board->SetValueAsFloat(MobaBB::Health, Ratio);
+	Defenses.Reset();
+	SeenEnemies.Reset();
+	bHasMechs = false;
+	AMobaDefensiveStructure* Objective = nullptr;
+	TArray<AMobaDefensiveStructure*, TInlineAllocator<2>> Buildings;
+	for (TActorIterator<AMobaDefensiveStructure> It(GetWorld()); It; ++It)
 	{
 		auto* Building = *It;
-		if (!UMobaVisionSubsystem::CanSee(Self, Building) || Building->IsUnitDead())
+		if (!UMobaVisionSubsystem::CanSee(Self, Building) || Building->IsUnitDead() ||
+		    Building->GetMobaTeamTag_Implementation() == Team)
 			continue;
-		auto* Turret = Cast<AMobaTurretActor>(Building);
-		if (Building->GetMobaTeamTag_Implementation() == Team)
-		{
-			if (Turret)
-				Retreat = Turret->GetActorLocation() + (Home - Turret->GetActorLocation()).GetSafeNormal2D() * 480;
-			continue;
-		}
-		if (!IMobaCombatUnitInterface::CanAttack(Self, Building))
-			continue;
-		if (Turret)
-			Tower = Turret;
-		if (!Objective || Turret)
+		// A protected nexus still fires. Use the same target-edge range as Scan().
+		Buildings.Add(Building);
+		Defenses.Add({Building->GetActorLocation(), Building->GetAttackRange()+Self->GetCombatRadius()+45.f, true});
+		if (IMobaCombatUnitInterface::CanAttack(Self, Building) &&
+		    (!Objective || Building->IsA<AMobaTurretActor>()))
 			Objective = Building;
 	}
-	int32 Cover = 0;
-	bool Strong = false, Threat = false, HasBots = false;
+
 	float Best = MAX_flt;
+	float RivalDistance = MAX_flt;
 	AActor* Enemy = nullptr;
-	auto* Hainuo = Cast<AMobaHainuo>(Self);
-	bool SafeAnchor = Hainuo && Hainuo->CanRecall();
-	if (SafeAnchor && Tower && FVector::Dist2D(Tower->GetActorLocation(), Hainuo->Anchor->RecordedLocation) < 1050)
-		SafeAnchor = false;
 	for (TActorIterator<AMobaCharacterBase> It(GetWorld()); It; ++It)
 	{
 		auto* Candidate = *It;
 		if (Candidate == Self || !UMobaVisionSubsystem::CanSee(Self, Candidate))
 			continue;
-		if (Candidate->IsDead() || !Candidate->GetAttributeSet())
+		const auto* Vitals = Candidate->GetAttributeSet();
+		if (Candidate->IsDead() || !Vitals)
 			continue;
-		auto* Vitals = Candidate->GetAttributeSet();
-		auto Type = Candidate->GetUnitTypeTag();
+		const auto Type = Candidate->GetUnitTypeTag();
 		if (Candidate->GetTeamTag() == Team)
 		{
-			if (auto* Bot = Cast<AMobaMiladyMechCharacter>(Candidate); Bot && Bot->SummonerActor.Get() == Self)
-				HasBots = true;
-			if (Tower && Type.MatchesTag(Unit_Minion) &&
-			    IMobaCombatUnitInterface::EdgeDistance(*Tower, *Candidate) < 850)
+			if (auto* Summon = Cast<AMobaSummonCharacter>(Candidate); Summon && Summon->SummonerActor.Get() == Self)
+				bHasMechs |= Type.MatchesTag(Unit_Summon_Mech);
+			for (int32 I = 0; I < Buildings.Num(); ++I)
 			{
-				++Cover;
-				Strong |= Vitals->GetHealth() > .35f * Vitals->GetMaxHealth();
+				const auto* Guard = Buildings[I];
+				if (Type.MatchesTag(Unit_Minion) && Guard->GetLockedTarget() != Self &&
+				    (Guard->GetLockedTarget() == Candidate || Vitals->GetHealth() > .35f * Vitals->GetMaxHealth()) &&
+				    IMobaCombatUnitInterface::EdgeDistance(*Guard, *Candidate) <= Guard->GetAttackRange())
+					Defenses[I].bUnsafe = false;
 			}
 			continue;
 		}
 		if (Type.MatchesTag(Unit_Neutral) || !IMobaCombatUnitInterface::CanAttack(Self, Candidate))
 			continue;
+		SeenEnemies.Add(Candidate);
 		const float Distance = FVector::Dist2D(Here, Candidate->GetActorLocation());
-		Threat |= Distance < 1200;
-		if (SafeAnchor && FVector::Dist2D(Hainuo->Anchor->RecordedLocation, Candidate->GetActorLocation()) < 440)
-			SafeAnchor = false;
+		if (Type.MatchesTag(Unit_Hero))
+			RivalDistance = FMath::Min(RivalDistance, Distance);
 		if (Distance > 1250)
 			continue;
-		const bool LastHit = Type.MatchesTag(Unit_Minion) && Vitals->GetHealth() <= Stats->GetAttackDamage();
-		const float Score = Distance - (LastHit ? 1800 : Type.MatchesTag(Unit_Hero) ? 550 : 0);
+		const bool bLastHit = Type.MatchesTag(Unit_Minion) && Vitals->GetHealth() <= Stats->GetAttackDamage();
+		const float Score = Distance - (bLastHit ? 1800 : Type.MatchesTag(Unit_Hero) ? 550 : 0);
 		if (Score < Best)
 		{
 			Best = Score;
 			Enemy = Candidate;
 		}
 	}
-	Aim = Enemy;
-	if (Health < .35f && SafeAnchor && Use(Ability_Skill_E))
-		return;
-	if (Health < .40f && FVector::Dist2D(Here, Home) < 500)
-	{
+	if (Aim.IsValid() && !GetCombatAimTarget())
 		StopMovement();
-		return;
-	}
-	if (Health < .40f && !Threat && Use(Ability_Utility_Recall))
-		return;
-	if (Health < .28f)
-	{
-		Aim.Reset();
-		Walk(FVector::Dist2D(Here, Retreat) < 350 || FVector::Dist2D(Home, Here) < FVector::Dist2D(Home, Retreat)
-		         ? Home
-				 : Retreat);
-		return;
-	}
-	const bool Unsafe =
-	    Tower && (!Cover || (Cover == 1 && !Strong && Health < .75f) || Tower->GetLockedTarget() == Self);
-	const float Margin = Tower ? 880 + Self->GetCombatRadius() + Tower->GetCombatRadius() : 0;
-	auto Danger = [&](FVector At) { return Unsafe && FVector::Dist2D(At, Tower->GetActorLocation()) < Margin; };
-	FVector Hold =
-	    Tower ? Tower->GetActorLocation() + (Home - Tower->GetActorLocation()).GetSafeNormal2D() * (Margin + 85) : Home;
-	if (Danger(Here))
-	{
-		Aim.Reset();
-		Walk(Hold);
-		return;
-	}
-	if (!Enemy)
-		Aim = Objective;
-	auto* Target = GetCombatAimTarget();
-	if (!Target)
-	{
-		StopMovement();
-		return;
-	}
-	FVector Point = Target->GetActorLocation(), Dir = (Point - Here).GetSafeNormal2D();
-	float D = FVector::Dist2D(Here, Point);
-	float Edge = IMobaCombatUnitInterface::EdgeDistance(*Self, *Target);
-	auto* Rival = Cast<AMobaHeroCharacter>(Target);
-	const bool Weak = Rival && Rival->GetAttributeSet()->GetHealth() < .4f * Rival->GetAttributeSet()->GetMaxHealth();
-	auto Range = [&](FGameplayTag Tag) {
-		const auto* GA = ASC->GetAbilityByInputTag(Tag);
-		return GA ? GA->GetCastRangeFor(*ASC) : 0.f;
-	};
-	const float Reach = Range(Ability_Attack_Basic);
-	if (Self->IsA<AMobaLiuErCharacter>())
-	{
-		if (Enemy && D < Range(Ability_Skill_Q) && Use(Ability_Skill_Q))
-			return;
-		if (Edge <= Reach && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack) && !Danger(Point) &&
-		    Use(Ability_Attack_Basic))
-			return;
-		if (Rival && Stats->GetEnergy() >= 30 && D < 400 && !Danger(Here + Dir * Range(Ability_Skill_E)) &&
-		    Use(Ability_Skill_E))
-			return;
-		if (Enemy && (Weak || D > 340) && D < Range(Ability_Skill_W) + 150 && !Danger(Point) && Use(Ability_Skill_W))
+	Aim = Enemy ? Enemy : Objective;
+	AMobaHealPackActor* Pack = nullptr;
+	if (Ratio < .50f)
+		for (TActorIterator<AMobaHealPackActor> It(GetWorld()); It; ++It)
 		{
-			GetWorldTimerManager().SetTimer(Release, this, &AMobaHeroAIController::ReleasePole, .4f, false);
-			return;
+			const FVector Location = It->GetActorLocation();
+			if (It->bIsAvailable && FVector::DistSquared2D(Location, Home) < Home.SizeSquared2D() &&
+			    (!Pack || Self->GetSquaredDistanceTo(*It) < Self->GetSquaredDistanceTo(Pack)))
+				Pack = *It;
 		}
-	}
-	else if (Hainuo)
+	const bool bDanger = InDanger(Here);
+	const bool bNearHome = FVector::Dist2D(Home, Here) < 410.;
+	const bool bHealing = ASC->HasMatchingGameplayTag(State_Ability_Recovery);
+	const bool bRecover = !bDanger && !bNearHome && Ratio < .65f && RivalDistance > 820.f &&
+	                      ASC->CanActivateAbilityByInputTag(Ability_Utility_Recovery);
+	const bool bRecall = !bDanger && !bNearHome && !bRecover && !bHealing && !Pack &&
+	                     Ratio < .32f && RivalDistance > 1200.f;
+	const bool bRewind = Ratio < .35f && HasSafeAnchor() && ASC->CanActivateAbilityByInputTag(Ability_Skill_E);
+	const bool bRetreat = bDanger || (!bRewind && !bRecover && !bHealing && !bRecall && !Pack &&
+	                                  Ratio < .32f && !bNearHome);
+	const bool bSustain = bRecover || bHealing || bRecall || bRewind || Pack || (bNearHome && Ratio < .65f);
+	EMobaBotAction Action = Enemy ? EMobaBotAction::Combat : EMobaBotAction::Push;
+	FVector Goal = Home;
+	if (bRetreat)
 	{
-		const bool Melee = ASC->HasMatchingGameplayTag(State_Form_Melee);
-		if (Enemy && D < (Melee ? 300.f : Range(Ability_Skill_Q)) && Use(Ability_Skill_Q))
-			return;
-		if (!Melee && Health > .60f && Rival && (D < 360 || (Weak && D < 790)) && !Danger(Here + 450 * Dir) &&
-		    Use(Ability_Skill_W))
-			return;
+		Action = EMobaBotAction::Retreat;
+		Goal = bDanger ? SafeApproach(Here) : Home;
 	}
-	else if (Milady)
+	else if (bSustain)
 	{
-		if (HasBots && (Rival || Target == Tower) && D <= Range(Ability_Skill_E) && Use(Ability_Skill_E))
-			return;
-		if (D <= Range(Ability_Skill_W) && Milady->Charges->State.Current > 0 && !HasBots && Use(Ability_Skill_W))
-			return;
-		if (Enemy && D < Range(Ability_Skill_Q) && Use(Ability_Skill_Q))
-		{
-			SplitAt = Now + .45;
-			return;
-		}
-		if (D <= Range(Ability_Skill_W) && Milady->Charges->State.Current > 0 && Use(Ability_Skill_W))
-			return;
+		Action = bRewind ? EMobaBotAction::Rewind : Pack ? EMobaBotAction::HealPack :
+		         bRecall ? EMobaBotAction::Recall : EMobaBotAction::Recover;
+		if (Pack)
+			Goal = Pack->GetActorLocation();
+		else if (!bNearHome && !bRecall)
+			Goal = RivalDistance < 1250.f ? Here + (Home - Here).GetSafeNormal2D() * 270. : Here;
 	}
-	if (Edge <= Reach)
+	else if (auto* Target = GetCombatAimTarget())
 	{
-		StopMovement();
-		Use(Ability_Attack_Basic);
+		const auto* Attack = ASC->GetAbilityByInputTag(Ability_Attack_Basic);
+		const float Reach = Attack ? Attack->GetCastRangeFor(*ASC) : 0.f;
+		const FVector Point = Target->GetActorLocation();
+		const auto* Unit = CastChecked<IMobaCombatUnitInterface>(Target);
+		Goal = SafeApproach(Point - (Point - Here).GetSafeNormal2D() * (Unit->GetCombatRadius() + .82f * Reach));
+	}
+	if (bRetreat || bSustain)
+		Aim.Reset();
+	Board->SetValueAsObject(MobaBB::Target, Aim.Get());
+	Board->SetValueAsObject(MobaBB::Pack, Pack);
+	Board->SetValueAsVector(MobaBB::Destination, Goal);
+	Board->SetValueAsInt(MobaBB::Mode, int32(Action));
+	Board->SetValueAsBool(MobaBB::Recovery, bRecover);
+	Board->SetValueAsBool(MobaBB::Recall, bRecall);
+	Board->SetValueAsBool(MobaBB::Emergency, bRetreat);
+	Board->SetValueAsBool(MobaBB::Sustain, bSustain);
+}
+
+void AMobaHeroAIController::EmergencyRetreat()
+{
+	if (const auto* Board = GetBlackboardComponent(); Board && Board->IsVectorValueSet(MobaBB::Destination))
+		Walk(Board->GetValueAsVector(MobaBB::Destination));
+}
+
+void AMobaHeroAIController::RecoverOrRecall()
+{
+	const auto* Board = GetBlackboardComponent();
+	if (!Board)
 		return;
-	}
-	const FVector Goal = Point - Dir * FMath::Max(80.f, .82f * Reach);
-	Walk(Danger(Goal) ? Hold : Goal);
+	if (Board->GetValueAsInt(MobaBB::Mode) == int32(EMobaBotAction::Rewind) && HasSafeAnchor() && Use(Ability_Skill_E))
+		return;
+	if (Board->GetValueAsBool(MobaBB::Recovery))
+		Use(Ability_Utility_Recovery);
+	if (Board->GetValueAsBool(MobaBB::Recall) && Use(Ability_Utility_Recall))
+		return;
+	const FVector Goal = Board->GetValueAsVector(MobaBB::Destination);
+	const APawn* Self = GetPawn();
+	if (Self && Board->IsVectorValueSet(MobaBB::Destination) && FVector::Dist2D(Self->GetActorLocation(), Goal) > 60.)
+		Walk(Goal);
+	else
+		StopMovement();
 }

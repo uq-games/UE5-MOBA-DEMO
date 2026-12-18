@@ -11,6 +11,7 @@ class MOBADEMO_API AMobaMilady : public AMobaHeroCharacter
 	UPROPERTY(EditDefaultsOnly) TObjectPtr<class UAnimMontage> SplitGesture;
 	virtual void HandleDeath(AActor* Killer) override;
 	UFUNCTION(Server, Reliable) void Server_SplitDrone();
+	void SplitOnAuthority();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UMobaAbilityCharges> Charges;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> DamageEffect;
 	void Deploy(FVector Point, int32 Count, TSubclassOf<UGameplayEffect> Activation = nullptr);

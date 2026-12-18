@@ -95,6 +95,12 @@ def structures11():
             if isinstance(sc,float):
                 sc=(sc,)*3
             if part in ('Turret_Base','Turret_Ring','Crystal_Base'): z={'Turret_Base':-30,'Turret_Ring':-40,'Crystal_Base':-42}[part]
+            if part=='Crystal_Core':
+                # Keep decorative physics off the melee contact ring. CombatNexus and NavBlocker own collision.
+                mesh=a.get_component_by_class(u.SkeletalMeshComponent)
+                mesh.modify()
+                mesh.set_collision_profile_name('NoCollision')
+                mesh.set_collision_enabled(u.CollisionEnabled.NO_COLLISION)
             if part.endswith('NavBlocker'):
                 z=sc[2]*50-5
             if part=='Crystal_FX':

@@ -4,6 +4,8 @@
 #include "BehaviorTree/Blackboard/BlackboardKeyType_Float.h"
 #include "AI/MobaNeutralNodes.h"
 #include "AI/MobaLaneNodes.h"
+#include "AI/MobaHeroBotNodes.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Int.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BlackboardData.h"
 #include "BehaviorTree/Blackboard/BlackboardKeyType_Bool.h"
@@ -11,6 +13,7 @@
 #include "BehaviorTree/Blackboard/BlackboardKeyType_Vector.h"
 #include "BehaviorTree/Composites/BTComposite_Selector.h"
 #include "BehaviorTreeGraph.h"
+#include "BehaviorTreeGraphNode_Root.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 
@@ -67,6 +70,14 @@ bool AssembleTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild,
 		Tree->BTGraph = Graph;
 		Graph->LockUpdates();
 		Graph->GetSchema()->CreateDefaultNodesForGraph(*Graph);
+		// UE picks the first loaded blackboard in PostPlacedNewNode. Bind the intended
+		// board before the editor resolves the service and decorator selectors.
+		for (UEdGraphNode* Node : Graph->Nodes)
+			if (auto* GraphRoot = Cast<UBehaviorTreeGraphNode_Root>(Node))
+			{
+				GraphRoot->BlackboardAsset = Board;
+				GraphRoot->UpdateBlackboard();
+			}
 		Graph->OnCreated();
 		Graph->Initialize();
 		Graph->UnlockUpdates();
@@ -78,6 +89,9 @@ bool AssembleTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild,
 	    Root->Services.Num() != 1 || !Root->Services[0] || !Root->Services[0]->IsA(Service) ||
 	    Root->Children.Num() != Branches.Num())
 		return false;
+	for (const UEdGraphNode* Node : Tree->BTGraph->Nodes)
+		if (const auto* GraphRoot = Cast<UBehaviorTreeGraphNode_Root>(Node); GraphRoot && GraphRoot->BlackboardAsset != Board)
+			return false;
 	for (const auto& Key : Keys)
 	{
 		const auto* Entry = Board->GetKey(Board->GetKeyID(Key.Key));
@@ -129,6 +143,19 @@ bool UMobaTreeTools::NeutralTree(UBehaviorTree* Tree, UBlackboardData* Board, bo
 	        {{UMobaBTT_NeutralReturnHome::StaticClass(), {Returning}}, {UMobaBTT_Blocked::StaticClass(), {Blocked}},
 	         {UMobaBTT_NeutralAttack::StaticClass(), {Target, InRange}}, {UMobaBTT_ChaseTarget::StaticClass(), {Target}},
 	         {UMobaBTT_PatrolOrIdle::StaticClass(), {}}});
+}
+
+bool UMobaTreeTools::HeroTree(UBehaviorTree* Tree, UBlackboardData* Board, bool bBuild)
+{
+	using namespace MobaBB;
+	const auto Bool = UBlackboardKeyType_Bool::StaticClass();
+	return AssembleTree(Tree, Board, bBuild,
+	    {{Target, UBlackboardKeyType_Object::StaticClass()}, {Destination, UBlackboardKeyType_Vector::StaticClass()},
+	     {Pack, UBlackboardKeyType_Object::StaticClass()}, {Mode, UBlackboardKeyType_Int::StaticClass()},
+	     {Blocked, Bool}, {Recovery, Bool}, {Recall, Bool}, {Health, UBlackboardKeyType_Float::StaticClass()},
+	     {Emergency, Bool}, {Sustain, Bool}}, UMobaBTS_HeroBotEvaluate::StaticClass(),
+	    {{UMobaBTT_Blocked::StaticClass(), {Blocked}}, {UMobaBTT_HeroBotRetreat::StaticClass(), {Emergency}},
+	     {UMobaBTT_HeroBotSustain::StaticClass(), {Sustain}}, {UMobaBTT_HeroBotCombat::StaticClass(), {}}});
 }
 
 bool UMobaTreeTools::PatienceStyle(UProgressBar* Bar, bool bBuild)

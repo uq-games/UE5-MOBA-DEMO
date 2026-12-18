@@ -172,6 +172,11 @@ void AMobaMilady::Fly(FVector Direction, float Power)
 }
 void AMobaMilady::Server_SplitDrone_Implementation()
 {
+	SplitOnAuthority();
+}
+
+void AMobaMilady::SplitOnAuthority()
+{
 	auto* PS = GetPlayerState<AMobaPlayerState>();
 	auto* ASC = Cast<UMobaAbilitySystemComponent>(GetAbilitySystemComponent());
 	if (!HasAuthority() || !PS || PS->GetPawn() != this || !ASC || !IsTargetableForCombat() || IsHardMovementBlocked())

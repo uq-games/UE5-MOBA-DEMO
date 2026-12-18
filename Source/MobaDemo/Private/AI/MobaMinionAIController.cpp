@@ -93,12 +93,20 @@ AActor* AMobaMinionAIController::NextGoal(AMobaMinionCharacter& Minion)
 		++WaypointIndex;
 	}
 	AMobaStructureBase* Best = nullptr;
+	AMobaStructureBase* Nearest = nullptr;
 	for (TActorIterator<AMobaStructureBase> It(GetWorld()); It; ++It)
-		if (!It->IsUnitDead() && Minion.IsHostileTo(*It) &&
-		    (It->GetActorLocation().X - Here.X) * Forward > 0 &&
-		    (!Best || Minion.GetSquaredDistanceTo(*It) < Minion.GetSquaredDistanceTo(Best)))
+	{
+		if (!UMobaVisionSubsystem::CanSee(&Minion, *It) || It->IsUnitDead() || !Minion.IsHostileTo(*It))
+			continue;
+		const double Distance = Minion.GetSquaredDistanceTo(*It);
+		if (!Nearest || Distance < Minion.GetSquaredDistanceTo(Nearest))
+			Nearest = *It;
+		if ((It->GetActorLocation().X - Here.X) * Forward > 0 &&
+		    (!Best || Distance < Minion.GetSquaredDistanceTo(Best)))
 			Best = *It;
-	return Best;
+	}
+	// A deployed summon can start beyond the last structure.
+	return Best ? Best : Nearest;
 }
 
 void AMobaMinionAIController::EvaluateLane()

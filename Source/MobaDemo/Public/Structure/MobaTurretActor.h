@@ -10,6 +10,7 @@ class MOBADEMO_API AMobaDefensiveStructure : public AMobaStructureBase
 	GENERATED_BODY()
   public:
 	AMobaDefensiveStructure();
+	float GetAttackRange() const { return AttackRange; }
 	UFUNCTION(BlueprintPure, Category = "Attack") AActor* GetLockedTarget() const
 	{
 		return CurrentTarget;

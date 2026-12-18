@@ -357,7 +357,26 @@ void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
 	Super::NativeTick(Geometry, Delta);
 	Lag.Update(HealthProgressBar, DamageLagBar, Delta);
 	const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
-	if (IsValid(Unit) && !Unit->IsA<AMobaStructureBase>())
+	if (IsValid(Unit) && Unit->IsA<AMobaStructureBase>())
+	{
+		const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
+		const auto* Viewer = GetOwningPlayer();
+		FVector2D Screen;
+		double Drop = 0.;
+		if (Bar && Viewer && Bar->IsVisible() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+		        Viewer, Bar->GetComponentLocation(), Screen, true))
+		{
+			const double Width = UWidgetLayoutLibrary::GetViewportSize(this).X /
+			                     FMath::Max(.01f, UWidgetLayoutLibrary::GetViewportScale(this));
+			// Top frame is 604 x 78, the HP strip extends 64 px to either side.
+			const bool bMarked = MarkBadgeContainer && MarkBadgeContainer->IsVisible();
+			if (Screen.Y >= -32. && FMath::Abs(Screen.X - Width * .5) < 374.)
+				Drop = FMath::Max(0., (bMarked ? 142. : 92.) - Screen.Y);
+		}
+		if (!FMath::IsNearlyEqual(double(GetRenderTransform().Translation.Y), Drop, .1))
+			SetRenderTranslation(FVector2D(0., Drop));
+	}
+	else if (IsValid(Unit))
 	{
 		const FVector2D Target = AvoidHeroBars(GetOwningPlayer(), Unit, MarkBadgeContainer && MarkBadgeContainer->IsVisible());
 		const FVector2D Previous = GetRenderTransform().Translation;

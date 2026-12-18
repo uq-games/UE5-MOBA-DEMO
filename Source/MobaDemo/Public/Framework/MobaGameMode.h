@@ -33,6 +33,7 @@ class MOBADEMO_API AMobaGameMode : public AGameModeBase, public IMobaUnitDeathLi
 	void TryStartBattle();
 	void StartSolo(APlayerController* Player, FName Enemy);
 	void AutoSolo();
+	UPROPERTY(EditDefaultsOnly, Category = "Match|AI") TObjectPtr<class UBehaviorTree> HeroBotTree;
 	TWeakObjectPtr<class AMobaHeroAIController> Opponent;
 	void SelectionTimeout();
 	UPROPERTY(EditDefaultsOnly, Category = "Selection") bool bAutoStartInPIE = false;
