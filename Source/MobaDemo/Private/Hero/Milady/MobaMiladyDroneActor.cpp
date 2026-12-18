@@ -57,21 +57,28 @@ UAbilitySystemComponent* AMobaMiladyDroneActor::GetAbilitySystemComponent() cons
 }
 void AMobaMiladyDroneActor::BeginPlay()
 {
+	const bool bHeadless = GetNetMode() == NM_DedicatedServer;
+	if (bHeadless)
+	{
+		Model->DestroyComponent();
+		Model = nullptr;
+	}
 	ASC->InitAbilityActorInfo(this, this);
 	Super::BeginPlay();
+	if (bHeadless)
+		return;
 	// Only the second new wing has a sibling that has already begun play.
-	if (GetNetMode() != NM_DedicatedServer)
-		for (TActorIterator<AMobaMiladyDroneActor> It(GetWorld()); It; ++It)
-			if (*It != this && It->HasActorBegunPlay() && It->GetOwner() == GetOwner() &&
-			    It->FlightEnd.Equals(FlightEnd, 3) && It->GetGameTimeSinceCreation() < .1f)
-			{
-				UMobaBattleAudio::Play(this, "Split", .65f);
-				AMobaSlashArc::Discharge(*this, GetActorLocation(), 128, AMobaSlashArc::ELight::Tempest, .32f);
-				AMobaSlashArc::Illuminate(*this, GetActorLocation(), GetActorForwardVector(),
-				                          AMobaSlashArc::ELight::Sun, 1.03f);
-				break;
-			}
-	if (GetNetMode() != NM_DedicatedServer && FlightMaterial)
+	for (TActorIterator<AMobaMiladyDroneActor> It(GetWorld()); It; ++It)
+		if (*It != this && It->HasActorBegunPlay() && It->GetOwner() == GetOwner() &&
+		    It->FlightEnd.Equals(FlightEnd, 3) && It->GetGameTimeSinceCreation() < .1f)
+		{
+			UMobaBattleAudio::Play(this, "Split", .65f);
+			AMobaSlashArc::Discharge(*this, GetActorLocation(), 128, AMobaSlashArc::ELight::Tempest, .32f);
+			AMobaSlashArc::Illuminate(*this, GetActorLocation(), GetActorForwardVector(),
+			                          AMobaSlashArc::ELight::Sun, 1.03f);
+			break;
+		}
+	if (FlightMaterial)
 		for (int32 I = 0; I < Model->GetNumMaterials(); ++I)
 			if (auto* MID = Model->CreateDynamicMaterialInstance(I, FlightMaterial))
 				FadeMaterials.Add(MID);

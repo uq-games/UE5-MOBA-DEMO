@@ -48,6 +48,12 @@ AMobaProjectileBase* AMobaProjectileBase::Launch(AActor& Source, TSubclassOf<AMo
 }
 void AMobaProjectileBase::BeginPlay()
 {
+	// Sweeps use the actor transform; the flight model never participates in collision.
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		Body->DestroyComponent();
+		Body = nullptr;
+	}
 	Super::BeginPlay();
 	SetActorTickEnabled(HasAuthority());
 	if (HasAuthority())

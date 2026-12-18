@@ -13,6 +13,9 @@ if ($Action -eq 'Build'){
 } else {
  $scriptPath=(Resolve-Path $Script).Path.Replace('\','/')
  $argsUE=@('"' + $project + '" /Game/Assets/Maps/L_Mojia1v1 -ExecutePythonScript="' + $scriptPath + '" -unattended -NoSplash -nosound -NoP4 -NoLiveCoding -RenderOffscreen -ResX=1280 -ResY=720 -ModelContextProtocolPort=18766 -abslog="' + $out + '\' + $Action + '.log"')
+ if ($scriptPath.EndsWith('/Test20Metrics.py')) {
+  $argsUE=$argsUE.Replace('-nosound','-AudioMixer')
+ }
  if ($scriptPath.EndsWith('/Test15AudioAndCloth.py')) {
   $argsUE=$argsUE.Replace('-nosound','-AudioMixer -LogCmds="LogTemp Verbose"').Replace('-ResX=1280 -ResY=720','-ResX=1920 -ResY=1080')
  }
@@ -78,6 +81,10 @@ if ($Action -eq 'Build'){
   }[[IO.Path]::GetFileName($scriptPath)]
   if ($expected -and !(Select-String -LiteralPath $log -SimpleMatch $expected -Quiet)) {throw "Missing $expected in $log"}
   if (Select-String -LiteralPath $log -Pattern 'Failed to compile Material|: Error:|MOBA3 CHECK FAIL|Ensure condition failed|Blueprint Runtime Error' -Quiet) {throw "Phase $Phase gate failed. See $log"}
+ }
+ if ($scriptPath.EndsWith('/Test20Metrics.py')) {
+  python "$PSScriptRoot/MetricGate20.py" "$out/$Action.log"
+  if ($LASTEXITCODE) {throw "Metrics did not match raw frame, channel or population data"}
  }
  if ($scriptPath.EndsWith('/Test20WeakNet.py')) {
   python "$PSScriptRoot/WeakGate20.py" "$out/$Action.log"

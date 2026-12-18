@@ -57,12 +57,16 @@ void AMobaStructureBase::BeginPlay()
 		Collision->SetCollisionResponseToChannel(Channel, ECR_Block);
 	Collision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	StructureMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
-	// Single-process PIE is not a dedicated executable. Remove the screen component
-	// before Super dispatches its BeginPlay and implicitly instantiates the widget.
-	if (GetNetMode() == NM_DedicatedServer && HealthBar)
+	// Retain the blocking root; a headless match never needs the mesh or screen layer.
+	if (GetNetMode() == NM_DedicatedServer)
 	{
-		HealthBar->DestroyComponent();
-		HealthBar = nullptr;
+		StructureMesh->DestroyComponent();
+		StructureMesh = nullptr;
+		if (HealthBar)
+		{
+			HealthBar->DestroyComponent();
+			HealthBar = nullptr;
+		}
 	}
 	Super::BeginPlay();
 	for (auto* Part : TInlineComponentArray<UPrimitiveComponent*>(this))
