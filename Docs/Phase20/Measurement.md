@@ -9,7 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 20 Cook
 powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 20 Metrics Scripts/Test20Metrics.py
 ```
 
-原始数据在本机 `Saved/Phase20_Verification/` 下。打开 `Metrics.html` 可切换对手、查看每秒的平均值和峰值。独立命令 `python Scripts/MetricGate20.py` 会从原始 CSV 和日志重算 `MetricsReport.json`，此时检查数仅含 Metrics。所有回归完成后由 `python Scripts/Report20.py` 复核各组日志，再将同轮通过的总数写入 JSON。报告中 `scope` 区分这两次输出。
+原始数据在本机 `Saved/Phase20_Verification/` 下。打开 `Metrics.html` 可切换对手、查看每秒的平均值和峰值。独立命令 `python Scripts/MetricGate20.py` 会从原始 CSV 和日志重算 `MetricsReport.json`，此时检查数仅含 Metrics。编辑器试玩通过后由 `python Scripts/Report20.py --editor` 复核五组日志并把同轮通过的总数写入 JSON。指标单测、五组试玩和独立的全量验证分别对应 `scope` 的 `metrics only`、`editor`、`release`。
 
 ## 一名观察者与六个目标
 
@@ -34,3 +34,36 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 20 Metr
 首轮扩展统计找到专服的四个建筑模型、飞行物模型和米莱狄无人机模型。它们的根节点分别为阻挡体、场景节点和飞行节点。保留这些根、ASC 与逻辑，在专服分支中于分派组件 BeginPlay 前销毁纯外观子组件。客户端与 Listen 主机继续显示各自的资源。先前对照保存在本机 `Saved/ReleaseWork/Phase20History/MetricsMeshBefore/`。
 
 源码统计覆盖两个模块中的 .h / .cpp / .inl 物理行，含注释与空行。资产统计以本轮 UE Asset Registry 可达包为准。VFX 计数是 CombatFX、SlashFX 两目录的独立包，包含材质、模板、配色与网格。GCN 另列。两者均不代表一局触发的特效种类。
+
+## 20E 编辑器试玩实测
+
+下表记录架构拆分后重新运行的那一轮。可在 [试玩摘要](Release_Baseline.json) 查 `combat`、`timings` 和 `fog`，在本机 [逐秒曲线](../../Saved/Phase20_Verification/Metrics.html) 检查波动。
+
+| 交战对手 | 双端配对帧 | 其中满编同屏 | 专服 Tick 均值 / P95 | 主控 Tick 均值 / P95 | PIE 帧间隔均值 / P95 |
+|---|---:|---:|---:|---:|---:|
+| 六耳 | 5,397 | 3,237 | 3.02 / 6.37 | 6.41 / 12.55 | 22.88 / 35.16 |
+| 海诺 | 4,996 | 3,070 | 3.10 / 6.04 | 7.16 / 15.55 | 24.26 / 39.71 |
+| 合并 | 10,393 | 6,307 | 3.06 / 6.18 | 6.78 / 14.01 | 23.55 / 37.55 |
+
+单位为毫秒。统计时只取表中满编同屏的帧。合并两局后，专服、主控和进程帧间隔的单帧最大值分别是 22.98、50.14、129.49 ms。各项峰值可能出现在不同帧。
+
+| 交战期间的计数范围 | 对六耳 | 对海诺 |
+|---|---:|---:|
+| 专服 Actor / 组件 | 770–783 / 909–968 | 774–788 / 913–973 |
+| 主控 Actor / 组件 | 799–872 / 1,029–1,225 | 803–889 / 1,056–1,274 |
+| 注册音频组件，专服 / 主控 | 0 / 2–22 | 0 / 1–19 |
+| 编辑器进程 UObject 估算 | 140,680–145,992 | 140,882–146,628 |
+| 回收后对象数中位数变化 | +36 | −15 |
+
+两局各约 124 秒，各有 122 次普查，含交战、回收和退场。专服的六类战斗表现组件在 244 次检查中始终为零。主控组件在后四轮相对第 2–5 轮的回收后中位数变化为 +19 和 +2.5，均在阈值内。小数来自四个观测值取中间两项的均值。
+
+| 窗口 | 逐帧观测 | 相关 / 开通道 / 有副本 | 下行 B/s | 字节 / 包 |
+|---|---:|---:|---:|---:|
+| 可见 | 606 | 6 / 6 / 6 | 3,821.07 | 76.424 |
+| 草丛 | 307 | 0 / 0 / 0 | 2,287.86 | 45.144 |
+| 远端 | 303 | 0 / 0 / 0 | 2,252.07 | 45.103 |
+| 隐藏合计 | 610 | 0 / 0 / 0 | 2,269.95 | 45.124 |
+
+隐藏时连接下行减少 40.59%，单包字节数减少 40.96%。切换后最长约 114.16 ms 才达到可采样的稳态。窗口内的 0 不包含切换过程。
+
+**独立复算**　在本机 `Saved/ReleaseWork/measurement20.py` 用 SQLite 导入原始 CSV，以帧号为主键做内连接，按上文条件筛选。用 `CUME_DIST()` 求各项 P95，用每个视野窗口的字节计数器差值与秒数重算下行。配对帧数、均值、P95、掩码及每秒字节数与报告一致。

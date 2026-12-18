@@ -1,8 +1,13 @@
-param([string]$Phase="3B",[string]$Action="Build",[string]$Script="")
+param(
+ [string]$Phase="3B",
+ [string]$Action="Build",
+ [string]$Script="",
+ [string]$Engine='G:\Program Files\Epic Games\UE_5.9\Engine'
+)
 $ErrorActionPreference="Stop"
 Set-Location "$PSScriptRoot/.."
 $root=(Get-Location).Path
-$engine="G:\Program Files\Epic Games\UE_5.9\Engine"
+$engine=(Resolve-Path -LiteralPath $Engine).Path
 $out="$root\Saved\Phase$($Phase)_Verification"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $project="$root\MobaDemo.uproject"

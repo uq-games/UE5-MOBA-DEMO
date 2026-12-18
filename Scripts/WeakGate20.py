@@ -15,11 +15,21 @@ def verify_chain(item):
     assert item['hits']==[260,135,161,135,420,135] and len(item['gaps'])==5 and max(item['gaps'])<.95
     inputs=item['inputs']
     assert ''.join(i['key'] for i in inputs)=='FQFEF' and all(i['queued'] for i in inputs)
-    assert all(a['press']<a['dispatchOrExpiry']<b['press'] for a,b in zip(inputs,inputs[1:]))
+    # The fixture must never overwrite a previous request to keep up with a wall clock.
+    # Sampled dispatch is a falling edge on the owner, not a timeout since key-down.
+    offsets=(.207,.144,.212,.205)
+    assert all(b['press']-a['dispatchOrExpiry']>=delay-.0001
+               for a,b,delay in zip(inputs,inputs[1:],offsets))
     assert all(i['press']<i['bufferSeen']<i['dispatchOrExpiry'] for i in inputs)
+    assert all(i['press']<i['release']<i['dispatchOrExpiry'] for i in inputs if i['key']=='F')
     assert item['animationInstances']['Leap']==3
     assert item['montageStarts']==dict(Charge=1,Advance=1,Leap=3,Cleave=1,Pillar=1)
     trace=item['trace']
+    assert 0<item['peakFrameMs']<=1000*item['contactSeconds'][-1]
+    links=item['ownerLink']
+    assert [row[0] for row in links]==[row[0] for row in trace]
+    assert all(len(row)==5 and all(math.isfinite(v) and v>=0 for v in row) for row in links)
+    assert all(a[3]<=b[3] and a[4]<=b[4] for a,b in zip(links,links[1:]))
     assert trace[0][1]==trace[0][4]==0 and trace[-1][4]==6 and trace[-1][1]==0
     edges=list(zip(trace,trace[1:]))
     assert all(a[0]<b[0] and b[4]-a[4] in (0,1) for a,b in edges)
@@ -136,7 +146,7 @@ def verify_weak(out,log):
         assert re.findall(r'Buffered ready (\S+) contact=([\d.]+)',section)==[v[:2] for v in allowed]
     assert len(runs)==len(checks)==log.count('MOBA3 PIE FINISHED')==9
     assert checks==[v['passed'] for v in runs.values()]
-    assert sum(checks)==log.count('MOBA3 CHECK PASS')==summary['checks']>=224
+    assert sum(checks)==log.count('MOBA3 CHECK PASS')==summary['checks']>=226
     assert summary==ast.literal_eval(re.search(r'PHASE20 WEAK PASS (\{.*\})',log)[1])
     assert log.count('CHECK PASS dedicated zero FX audio UI')==9
     links={'BlueToServer','RedToServer','ServerToBlue','ServerToRed'}
@@ -180,6 +190,18 @@ def verify_weak(out,log):
     assert runs['stock20']['stock']['periods']==[12,12,16] and runs['stock20']['stock']['rivalTime']==0
     assert max(runs['tide20']['rewind']['positionErrorsCm'])<45
     assert len(runs['tide20']['pierceDamage'])==3
+    tide=log.split("LogPython: CASE tide20")[1].split('MOBA3 PIE FINISHED')[0]
+    actions=runs['tide20']['actionStarts']
+    assert actions=={k:dict(Spear=1,Traverse=2,Blade=1,Domain=2,Rewind=2) for k in ('owner','authority')}
+    assert ast.literal_eval(re.search(r'P20 tide20 [\d.]+ actionStarts (\{.*\})',tide)[1])==actions
+    for side in actions:
+        assert tide.count('CHECK PASS Hainuo stages start once per cast on '+side)==1
+    for stage in ('Traverse','Domain'):
+        clip='AM12_Hainuo_'+stage
+        predicted=re.findall(r'P16 predicted stage '+clip+r' key=(\d+) instance=(\d+)',tide)
+        confirmed=re.findall(r'P16 confirmed stage '+clip+r' at [\d.]+ key=(\d+) predicted=(\d+) current=-?\d+',tide)
+        assert len(set(predicted))==len(predicted)==2 and predicted==confirmed
+        assert tide.count('Authoritative montage contact '+clip)==2
     assert len(runs['swarm20']['wingDamage'])>=2
     damage=runs['swarm20']['fieldDamage']
     ticks=[i for i,v in enumerate(damage) if abs(v-81.6)<.04]
@@ -195,7 +217,7 @@ def verify_weak(out,log):
     return record
 
 def weak(report):
-    log=report.inspect('Weak','PHASE20 WEAK PASS',9,224)
+    log=report.inspect('Weak','PHASE20 WEAK PASS',9,226)
     data=verify_weak(report.out,log)
     build_trace(report.out,data)
     report.frames['Weak']=[report.out/(key+'.png') for key in data['frames']]

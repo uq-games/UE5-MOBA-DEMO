@@ -21,13 +21,21 @@ def chain_plot(item):
         b=x(entry.get('dispatchOrExpiry',0))
         c=x(hit)
         title=f'{key} · 输入 {entry.get("press",0):.3f} s · 服务端命中 {hit:.3f} s'
+        seen=mobile_seen=''
+        if entry:
+            title+=f' · 入队 {entry["bufferSeen"]:.3f} s · 出队 {entry["dispatchOrExpiry"]:.3f} s'
+            marker=x(entry["bufferSeen"])
+            seen=f'<path d="M{marker:.2f} {y-8}v16" stroke="#ffeaca" stroke-width="2"/>'
+            mobile_seen=f'<em style="left:{(marker-78)/7.86:.2f}%"></em>'
         compact.append(f'<div class="mini"><b>{key}</b><div class="track">'
                        f'<i style="left:{(a-78)/7.86:.2f}%;width:{(b-a)/7.86:.2f}%"></i>'
+                       f'{mobile_seen}'
                        f'<i style="left:{(b-78)/7.86:.2f}%;width:{(c-b)/7.86:.2f}%"></i></div>'
                        f'<span>{hit:.3f}s</span><b>−{value:g}</b></div>')
         svg.append(f'<g><title>{title}</title><text class="k" x="16" y="{y+6}">{key}</text>'
                    f'<path d="M42 {y}H870" stroke="#223745"/>'
                    f'<path d="M{a:.2f} {y} H{b:.2f}" stroke="#e4b266" stroke-width="8"/>'
+                   f'{seen}'
                    f'<path d="M{b:.2f} {y} H{c:.2f}" stroke="#5bcab5" stroke-width="8"/>'
                    f'<circle cx="{a:.2f}" cy="{y}" r="5" fill="#f1f5f8"/>'
                    f'<path d="M{c:.2f} {y-8}l8 8 -8 8 -8 -8z" fill="#5ad6c1"/>'
@@ -36,14 +44,18 @@ def chain_plot(item):
     svg.append('</svg>')
     rows=[]
     for i,(event,impact) in enumerate(zip(item['inputs'],stamps[1:])):
-        delta=(event['dispatchOrExpiry']-event['press'])*1000
         rows.append(f'<tr><td>{event["key"]}</td><td>{event["press"]:.3f}</td>'
-                    f'<td>{event["dispatchOrExpiry"]:.3f}</td><td>{delta:.0f}</td>'
+                    f'<td>{event["bufferSeen"]:.3f}</td><td>{event["dispatchOrExpiry"]:.3f}</td>'
                     f'<td>{impact:.3f}</td><td>{item["gaps"][i]*1000:.0f}</td></tr>')
+    links=item['ownerLink']
+    up,down=[links[-1][i]-links[0][i] for i in (3,4)]
+    wait=max(event['bufferSeen']-event['press'] for event in item['inputs'])
     return f"""<div class="scroll wide">{''.join(svg)}</div>
     <div class="scroll compact">{''.join(compact)}</div>
-    <div class="scroll"><table><thead><tr><th>衔接键</th><th>按下 s</th><th>出队 s</th>
-    <th>按下至出队 ms</th><th>服务端命中 s</th><th>距上次命中 ms</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>"""
+    <div class="scroll"><table><thead><tr><th>衔接键</th><th>按下 s</th><th>入队 s</th>
+    <th>出队 s</th><th>命中 s</th><th>间隔 ms</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+    <p>本套最长相邻采样间隔 {item["peakFrameMs"]:.1f} ms，按下到观测入队最长 {wait*1000:.1f} ms。
+    松开 W 至最后一击，主控上行与专服回程的丢包计数分别增加 {up}、{down}。这些计数覆盖整条连接，无法确定丢失的是哪次按键。</p>"""
 
 
 def build_trace(out,data,logname='Weak.log'):
@@ -80,6 +92,7 @@ def build_trace(out,data,logname='Weak.log'):
     .compact{display:none}.mini{display:grid;grid-template-columns:18px 1fr 52px 40px;gap:6px;align-items:center;padding:9px 10px;
     font:14px/1.5 Consolas,monospace;border-bottom:1px solid #273c49}.mini b:last-child{text-align:right;color:#fff}
     .track{height:7px;background:#263e4a;position:relative}.track i{position:absolute;top:0;height:100%;background:#e4b266}
+    .track em{position:absolute;top:-3px;height:13px;width:2px;background:#ffeaca;z-index:1}
     .track i:last-child{background:#5bcab5}.track i:before{content:"";background:white;position:absolute;left:-2px;top:0;
     width:4px;height:7px;border-radius:2px}.track i:last-child:before{left:auto;right:-3px;width:7px;transform:rotate(45deg);background:#5ad6c1}
     @media(max-width:750px){.compact{display:block}.wide{display:none}nav{display:grid;grid-template-columns:repeat(3,1fr)}.legend{font-size:13px}}
@@ -93,8 +106,8 @@ def build_trace(out,data,logname='Weak.log'):
     <nav aria-label="选择连招轮次">{tabs}</nav>
     <div class="legend"><span>● 输入</span><span style="color:#e4b266">━ 按下至出队</span>
     <span style="color:#5bcab5">━ 出队至专服命中</span><span>◆ 首次观测到扣血</span><span>最右列为单次伤害</span></div>
-    {plots}<p>各行使用同一局的服务端世界时钟，以 W 松开采样帧为零点。出队为首次观测到本地输入槽清空，
-    包含按键处理和等待前一动作确认的时间。只有预测接触点落在 220 ms 窗口内才可申请等待确认，服务端仍独立判定。
+    {plots}<p>各行使用同一局的服务端世界时钟，以 W 松开采样帧为零点。浅色竖线表示首次观察到输入槽被占用。随后首次观察到清空记为出队。
+    间隔为相邻两次权威命中的时间差。只有预测接触点落在 220 ms 窗口内才可申请等待确认，服务端仍独立判定。
     过早输入的对照组中，F 在 {critical:.0f} ms 后消失，只造成 W 的 260 点伤害。逐帧采样存在一帧左右的观测误差。</p>
     <h2>四个发包方向</h2><p>单进程 PIE，专服与两个客户端分别设置单向 90 ± 15 ms、随机丢包 2%，游戏速度 1 倍。
     {len(cases)} 局合计 {s['outPackets']:,} 个出站包，UE 报告丢失 {s['outLost']} 个。连接 AvgLag 中位数 {s['medianRttMs']:.1f} ms，

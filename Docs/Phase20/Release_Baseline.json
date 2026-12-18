@@ -1,0 +1,494 @@
+{
+  "schema": 1,
+  "scope": "UE 5.9 Development Editor / selected PIE suites, not the full release gate",
+  "counts": {
+    "Visual": 129,
+    "Weak": 226,
+    "Craft": 105,
+    "Keyboard": 60,
+    "Metrics": 78
+  },
+  "pieChecks": 598,
+  "captures": 68,
+  "worlds": {
+    "Visual": 3,
+    "Weak": 9,
+    "Craft": 6,
+    "Keyboard": 1,
+    "Metrics": 3
+  },
+  "environment": {
+    "engine": "++UE5+Release-5.9-CL-61469031",
+    "system": "Windows 11 (25H2) [10.0.26200.8037] (), CPU: 13th Gen Intel(R) Core(TM) i7-13650HX, GPU: NVIDIA GeForce RTX 4050 Laptop GPU",
+    "mode": "Development Editor PIE, single process, RenderOffscreen",
+    "viewport": [
+      1920,
+      1080
+    ],
+    "audio": "AudioMixer",
+    "timeDilation": 1,
+    "timing": "OnWorldTickStart to OnWorldTickEnd on the game thread, including network dispatch and flush. Interval is the time between consecutive server ticks and includes client, rendering waits, GC, Python and sampling costs. Not GPU timings or standalone server throughput. Nearest-rank percentiles.",
+    "fixture": "One Milady player vs one real hero BT per match. Both waves and camps retained near mid. Increased HP and replenished mana, repeated Q/W/E cooldown and charge setup in PIE. Twelve 9 s cycles with forced GC. Exclude first 9 s and despawn tail for sustained timings. Full frames additionally require both actors and all six soldiers, five mechs, two camps, correct running BTs and recent client mesh render timestamps (<200 ms) on matching engine frames."
+  },
+  "architecture": {
+    "registry": {
+      "sha256": {
+        "project": "55aedb3158eaa20b1268c614d069df16884abe1608c6924d7f5ab6b43f63bf7d",
+        "actions": "4369d13a297c695a8a88c24c792496539cd5fb7e45e12c3503742c84d7963b98",
+        "display": "01a4d4aaa1268f7e046cb33b9839d756c3c9e02f30eb84a7d31c3d713ae7b86c"
+      },
+      "blueprints": 231,
+      "types": 62,
+      "projectChildren": 124,
+      "locks": 17
+    },
+    "totals": {
+      "buildRules": 5,
+      "weak": 85,
+      "soft": 32,
+      "properties": 670,
+      "objects": 242,
+      "delegateSites": 68,
+      "MobaDemoFiles": 229,
+      "MobaDemoLines": 22325,
+      "MobaToolsFiles": 20,
+      "MobaToolsLines": 2564,
+      "networkFields": 52,
+      "ownerOnly": 6,
+      "notifyFields": 39,
+      "forceSites": 33,
+      "rpcs": 12,
+      "reliable": 9
+    },
+    "files": 254,
+    "controls": 32
+  },
+  "sizes": {
+    "MobaDemo": {
+      "files": 229,
+      "lines": 22325
+    },
+    "MobaTools": {
+      "files": 20,
+      "lines": 2564
+    },
+    "total": {
+      "files": 249,
+      "lines": 24889
+    }
+  },
+  "assets": {
+    "GABlueprints": 16,
+    "behaviorTrees": 3,
+    "blackboards": 3,
+    "soundCues": 70,
+    "soundWaves": 177,
+    "itemDefinitions": 7,
+    "heroDefinitions": 3,
+    "cueNotifies": 40,
+    "vfxPackages": 91,
+    "combatFX": 63,
+    "slashFX": 28,
+    "method": "Distinct reachable UE registry packages in CookRoots.json. VFX counts CombatFX plus SlashFX folders including templates, materials, palette and meshes; excludes GCNs, weapons, UI, range indicators and shared samples."
+  },
+  "audit": 0,
+  "buildErrors": 0,
+  "deprecated": 0,
+  "sourceControls": 32,
+  "profile": {
+    "transport": "PIE DedicatedServer + 2 clients",
+    "outgoingMs": 90,
+    "varianceMs": 15,
+    "outgoingLossPct": 2,
+    "globalTimeDilation": 1
+  },
+  "weak": {
+    "checks": 226,
+    "outLost": 288,
+    "outPackets": 15154,
+    "reportedLossPct": 1.9,
+    "medianRttMs": 245.8,
+    "p95RttMs": 287.2,
+    "maxSavedMoves": 20,
+    "combos": 6,
+    "inputCount": 36,
+    "impacts": 36,
+    "maxGapSeconds": 0.6607,
+    "p95GapSeconds": 0.6319
+  },
+  "intervals": {
+    "weak": {
+      "count": 30,
+      "p50": 0.5575,
+      "p95": 0.6319,
+      "longest": 0.6607,
+      "chain": 3,
+      "keys": "WF",
+      "previousToExit": 0.1482,
+      "exitToImpact": 0.5125,
+      "maxFrameMs": 112.8,
+      "maxTimeToSlotMs": 111.5
+    }
+  },
+  "recovery": {
+    "previewMs": 384.9,
+    "bothClearedMs": 123.0,
+    "damage": [
+      56.52173614501953
+    ]
+  },
+  "hainuoStarts": {
+    "owner": {
+      "Spear": 1,
+      "Traverse": 2,
+      "Blade": 1,
+      "Domain": 2,
+      "Rewind": 2
+    },
+    "authority": {
+      "Spear": 1,
+      "Traverse": 2,
+      "Blade": 1,
+      "Domain": 2,
+      "Rewind": 2
+    }
+  },
+  "visual": {
+    "ocean19": {
+      "maxGripCm": 12.3868,
+      "maxPeakErrorMs": 4.518,
+      "sampleFrames": {
+        "owner": 2881,
+        "observer": 2549
+      }
+    },
+    "queen19": {
+      "maxGripCm": 11.8079,
+      "maxPeakErrorMs": 6.484,
+      "sampleFrames": {
+        "owner": 1359,
+        "observer": 1359
+      }
+    }
+  },
+  "domainToRewind": [
+    {
+      "key": "AM12_Hainuo_Domain",
+      "n": 237,
+      "start": 0.0057,
+      "last": 1.5071,
+      "at": 1.49808,
+      "goal": 1.5,
+      "peak": 173.73,
+      "ms": 1.918
+    },
+    {
+      "key": "AM12_Hainuo_Rewind",
+      "n": 57,
+      "start": 0.0085,
+      "last": 0.462,
+      "at": 0.18452,
+      "goal": 0.18,
+      "peak": 180.38,
+      "ms": 4.518
+    }
+  ],
+  "timings": {
+    "frames": 6307,
+    "serverTickMs": {
+      "n": 6307,
+      "mean": 3.0586,
+      "p50": 2.485,
+      "p95": 6.1826,
+      "p99": 9.5659,
+      "min": 1.4468,
+      "max": 22.9822
+    },
+    "clientTickMs": {
+      "n": 6307,
+      "mean": 6.7776,
+      "p50": 5.5672,
+      "p95": 14.0103,
+      "p99": 22.0759,
+      "min": 2.6459,
+      "max": 50.1377
+    },
+    "pieIntervalMs": {
+      "n": 6307,
+      "mean": 23.5524,
+      "p50": 21.4371,
+      "p95": 37.5531,
+      "p99": 53.2656,
+      "min": 15.3656,
+      "max": 129.4863
+    }
+  },
+  "fog": {
+    "groups": {
+      "lit": {
+        "seconds": 12.0403,
+        "frames": 606,
+        "bytes": 46007,
+        "packets": 602,
+        "bytesPerSecond": 3821.07,
+        "bytesPerPacket": 76.424,
+        "relevant": [
+          1,
+          3,
+          2
+        ],
+        "transitionMs": {
+          "n": 4,
+          "mean": 63.33,
+          "p50": 59.255,
+          "p95": 114.16,
+          "p99": 114.16,
+          "min": 20.65,
+          "max": 114.16
+        }
+      },
+      "brush": {
+        "seconds": 6.0183,
+        "frames": 307,
+        "bytes": 13769,
+        "packets": 305,
+        "bytesPerSecond": 2287.86,
+        "bytesPerPacket": 45.144,
+        "relevant": [
+          0,
+          0,
+          0
+        ],
+        "transitionMs": {
+          "n": 2,
+          "mean": 63.935,
+          "p50": 63.935,
+          "p95": 108.57,
+          "p99": 108.57,
+          "min": 19.3,
+          "max": 108.57
+        }
+      },
+      "far": {
+        "seconds": 6.0282,
+        "frames": 303,
+        "bytes": 13576,
+        "packets": 301,
+        "bytesPerSecond": 2252.07,
+        "bytesPerPacket": 45.103,
+        "relevant": [
+          0,
+          0,
+          0
+        ],
+        "transitionMs": {
+          "n": 2,
+          "mean": 33.24,
+          "p50": 33.24,
+          "p95": 43.73,
+          "p99": 43.73,
+          "min": 22.75,
+          "max": 43.73
+        }
+      },
+      "hidden": {
+        "seconds": 12.0465,
+        "frames": 610,
+        "bytes": 27345,
+        "packets": 606,
+        "bytesPerSecond": 2269.95,
+        "bytesPerPacket": 45.124,
+        "relevant": [
+          0,
+          0,
+          0
+        ],
+        "transitionMs": {
+          "n": 4,
+          "mean": 48.5875,
+          "p50": 33.24,
+          "p95": 108.57,
+          "p99": 108.57,
+          "min": 19.3,
+          "max": 108.57
+        }
+      }
+    },
+    "lessBytesPercent": 40.59,
+    "lessBytesPerPacketPercent": 40.96,
+    "method": "Blue connection OutTotalBytes. 30 identical movement steps over 3 s each, after channel convergence. Masks are relevance, open channel and live client NetGUID in hero / three lane / two neutral order. Legacy driver. Connection totals include public state and protocol overhead, not per-actor attribution."
+  },
+  "combat": {
+    "staff20": {
+      "pair": [
+        "Milady",
+        "LiuEr"
+      ],
+      "seconds": 123.744,
+      "frames": 3237,
+      "heroHits": [
+        435,
+        673
+      ],
+      "samples": 122,
+      "counts": {
+        "server": {
+          "actors": [
+            770.0,
+            783.0,
+            0.0
+          ],
+          "components": [
+            909.0,
+            968.0,
+            -4.5
+          ],
+          "processObjects": [
+            140680.0,
+            145992.0,
+            36.0
+          ],
+          "processMiB": [
+            6846.1875,
+            6916.2656,
+            -32.3222
+          ],
+          "audio": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "client": {
+          "actors": [
+            799.0,
+            872.0,
+            11.0
+          ],
+          "components": [
+            1029.0,
+            1225.0,
+            19.0
+          ],
+          "audio": [
+            2.0,
+            22.0,
+            1.0
+          ],
+          "playing": [
+            2.0,
+            22.0,
+            1.0
+          ],
+          "widgets": [
+            27.0,
+            65.0,
+            5.5
+          ],
+          "particles": [
+            4.0,
+            20.0,
+            -1.0
+          ],
+          "cosmeticMesh": [
+            44.0,
+            93.0,
+            7.0
+          ]
+        }
+      }
+    },
+    "fate20": {
+      "pair": [
+        "Milady",
+        "Hainuo"
+      ],
+      "seconds": 123.546,
+      "frames": 3070,
+      "heroHits": [
+        747,
+        925
+      ],
+      "samples": 122,
+      "counts": {
+        "server": {
+          "actors": [
+            774.0,
+            788.0,
+            0.0
+          ],
+          "components": [
+            913.0,
+            973.0,
+            0.5
+          ],
+          "processObjects": [
+            140882.0,
+            146628.0,
+            -15.0
+          ],
+          "processMiB": [
+            6879.3984,
+            6914.2812,
+            -6.379
+          ],
+          "audio": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "client": {
+          "actors": [
+            803.0,
+            889.0,
+            4.5
+          ],
+          "components": [
+            1056.0,
+            1274.0,
+            2.5
+          ],
+          "audio": [
+            1.0,
+            19.0,
+            0.0
+          ],
+          "playing": [
+            1.0,
+            19.0,
+            0.0
+          ],
+          "widgets": [
+            32.0,
+            59.0,
+            -1.0
+          ],
+          "particles": [
+            4.0,
+            22.0,
+            -1.0
+          ],
+          "cosmeticMesh": [
+            48.0,
+            129.0,
+            4.0
+          ]
+        }
+      }
+    }
+  },
+  "countsMethod": "Fight min, max, delta of post-GC medians. Process object counts include both worlds.",
+  "sha256": {
+    "Checks.json": "cba82d8d7f682afc0ce3f8938f926778e7e73c517bce1228bcad150c67441d5c",
+    "Frames.sha256": "83c02e542c79fdacef130ceb60e2185493293b3dbbb98b1d8eba8ec06a5b4eba",
+    "MetricsReport.json": "ce5c5384571109dfe6cec3318edbfee206225cae5f02c4ad667d2784df6f556b",
+    "WeakNetReport.json": "6df244ef70a0350472bf121ba425e077c3d955d88a48fc3d61f20d08da728067",
+    "Architecture.json": "4272f112468f78534bf3a8e49e1f19892be8bcdb58df700012f9d9ae045b6d8a",
+    "ArchitectureBindings.json": "513bafaaf980359289132d9793de35324e7166f9bc3186af535f39cbfaa2cce8",
+    "ReadbackHeroUI.json": "3cb69548711d48aabe1f9c3be0ae016f096f10ddb5550c410df000d129d1a5d7",
+    "ActionLocks.json": "ad92dbd807c82c385f079b81507f9e51b23b6313e21f1373ddb0234d8e90f9e2",
+    "CookRoots.json": "b70babcaaa61fd443d7534f60918e3f19132ddc1cf470427fb9713f03b7b9c47",
+    "../Phase20_Regression19/Visual19.json": "cceec996bfe29777752ae8dd86d4cf17d40bd98e3a74d1eeebf9e465d8112ddb"
+  }
+}

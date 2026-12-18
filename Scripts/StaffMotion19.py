@@ -57,7 +57,12 @@ def wrist19(hero,key,t,hit,length):
             return curve19([(0,*neutral),(.27,-36,12,-24,-.74,.32,.82,-17),
                          (.84,-29,11,21,-.55,.18,1,2),(hit,-6,13,49,.04,.1,1,30),
                          (length,-22,26,7,-.2,.36,1,-4)],t)
-        if key=='Rewind':launch=(-23,34,19,-.47,.77,.66,34)
+        if key=='Rewind':
+            # Carry the raised staff across the Domain blend. Dip outside the shoulder,
+            # then lead the second lift with the wrist before lowering to a guard.
+            return curve19([(0,-8,15,33,.04,.10,1,30),(.076,-23,15,18,-.03,.14,1,16),
+                            (hit,-18,22,42,-.10,.28,.96,34),
+                            (.38,-24,31,-13,-.40,.74,.66,-18),(length-.025,*neutral)],t)
         if key=='Traverse':
             # Over a shallow plateau, sample times on either side of the strike
             # otherwise give equal reach. Recoil into the dash before raising the guard.
@@ -91,6 +96,15 @@ def pose19(clip,hero,key,hit,length):
             for i in range(count+1)]
     # The raw torso continues to move after the pointer extends. Isolate the wrist
     # from this translation over a short smooth window centred on the contact.
+    if key=='Rewind':
+        # The recall torso rises through the handoff. Keep the wrist's second apex
+        # in component space, then fade the shoulder correction before recovery.
+        for i,pt in enumerate(points):
+            t=i/150
+            if t>=.38:break
+            shoulder=u.MobaGripTools.read_joints(clip,['upperarm_r'],t)[0].translation.z
+            a=max(0.,min(1.,(.38-t)/.20))
+            points[i]=[pt[0],pt[1],pt[2]+(138.5-shoulder)*a*a*(3.-2.*a),*pt[3:]]
     if key=='Traverse' or hero=='Milady':
         hit=hit or .08
         def shoulder(t):return u.MobaGripTools.read_joints(clip,['upperarm_r'],t)[0].translation.y
@@ -183,4 +197,6 @@ def actions19(read_only,compressed=False):
             assert (.036 if hero=='Hainuo' else .038)<=tin<=.044
             metrics.update(contact=hit or None,blend_in=tin,blend_out=tout,duration=length)
             results[am.get_name()]=metrics
+    # Both measurements use the component-space hand height, including the outgoing pose.
+    assert results['AM12_Hainuo_Rewind']['peak_reach']>results['AM12_Hainuo_Domain']['peak_reach']+4
     return results

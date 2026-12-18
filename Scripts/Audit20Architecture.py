@@ -161,6 +161,11 @@ def analyse(raw):
             errors.append('concrete skill slot in AI or Framework '+path)
         if zone in ('UI','AbilitySystem') and re.search(r'(?i)Hero/(?:liuer|hainuo|milady)/|[UA]Moba(?:LiuEr|Hainuo|Milady)', text):
             errors.append('hero type in shared logic '+path)
+        # A staged server montage must have an explicit client prediction path too.
+        if (module == 'MobaDemo' and kind == 'h' and
+                re.search(r'\bBeginSequence\s*\([^)]*\)\s*override', text) and
+                not re.search(r'\bUsesStagedMotion\s*\(\s*\)\s*const\s*override', text)):
+            errors.append('missing staged prediction '+path)
         if module == 'MobaDemo' and re.search(r'\b(?:Blade|Beam)\s*\(', text):
             errors.append('legacy segmented effect '+path)
         if module == 'MobaDemo' and re.search(r'\bT(?:Strong)?ObjectPtr<\s*(?:class\s+)?USound',text):
@@ -321,6 +326,8 @@ def binding_proofs(out=OUT):
 def controls():
     """Remove a real guard from an in-memory copy. No header, config or asset is edited."""
     changes = [
+        ('MobaGA_Hainuo_W.h','bool UsesStagedMotion()', 'bool MissedPrediction()', 'missing staged prediction'),
+        ('MobaGA_Hainuo_E.h','bool UsesStagedMotion()', 'bool MissedPrediction()', 'missing staged prediction'),
         ('MobaDemoServer.Target.cs','"MobaDemo"', '"MobaTools"','target dependency'),
         ('MobaDemo.Build.cs','"EnhancedInput"', '"UnrealEd"', 'editor dependency'),
         ('MobaPlayerController.cpp','#include ', '#include "Hero/LiuEr/MobaLiuErCharacter.h"\n#include ', 'hero-specific'),

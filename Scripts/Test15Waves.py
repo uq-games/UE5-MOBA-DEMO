@@ -1,5 +1,5 @@
 """Offline, strict source gate for UE import."""
-import hashlib,json
+import hashlib,json,sys
 from pathlib import Path
 from scipy.io import wavfile
 import numpy as np
@@ -47,7 +47,7 @@ assert len({v['sha256'] for v in rows.values()})==len(files)
 for key in catalog:
     xs=[wavfile.read(folder/(v+'.wav'))[1] for v in variants(key)]
     assert np.max(abs(np.corrcoef(xs)-np.eye(len(xs))))<.97,key
-out=root/'Saved/Phase15_Verification'
+out=root/'Saved'/('Phase20_Verification' if '--phase20' in sys.argv else 'Phase15_Verification')
 out.mkdir(exist_ok=True,parents=True)
 (out/'AudioReport.json').write_text(json.dumps(dict(cues=len(catalog),waves=len(files),rate=48000,
     bits=16,errors=errors,measurements=rows),indent=2))

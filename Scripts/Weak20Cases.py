@@ -160,6 +160,8 @@ def shop20(server,clients,pcs):
 def tide20(server,clients,pcs):
     x,z,b,r=prepare(server,pcs,515,450)
     local=b.get_controlled_pawn()
+    for actor in (local,x):
+        u.MobaMetricTools.action_starts(actor,True)
     line=yield from formation20(server,b)
     isolate_duel(server)
     for a,dx in zip(line[:2],[180,325]):
@@ -219,6 +221,16 @@ def tide20(server,clients,pcs):
     yield from cast(b,'E',tower,0)
     yield from until20('tower and form rewound in all worlds',lambda:all(hp(structs(v,T,'Blue'))==full
         for v in (server,b,r)) and not prop(x,'anchor') and not prop(local,'anchor'),3.6)
+    # End only after the follow-up stage has reached the owner. Native starts include instances
+    # that were superseded within a single game tick and never appear in a polled montage.
+    yield .54
+    expected=dict(Spear=1,Traverse=2,Blade=1,Domain=2,Rewind=2)
+    starts={}
+    for side20,actor in [('owner',local),('authority',x)]:
+        starts[side20]={k.removeprefix('AM12_Hainuo_'):v for k,v in u.MobaMetricTools.action_starts(actor,False).items()
+                        if k.startswith('AM12_Hainuo_')}
+        check('Hainuo stages start once per cast on '+side20,starts[side20]==expected,starts[side20])
+    log20('actionStarts',starts)
 
 def swarm20(server,clients,pcs):
     x,z,b,r=prepare(server,pcs,570,505)

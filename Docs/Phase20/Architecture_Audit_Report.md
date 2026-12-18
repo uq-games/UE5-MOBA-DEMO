@@ -158,3 +158,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 20 Stre
 powershell -NoProfile -ExecutionPolicy Bypass -File Scripts/RunPhase.ps1 20 Metrics Scripts/Test20Metrics.py
 python Scripts/Test20Proofs.py
 ```
+
+## 8 · 20E 海诺动作衔接复核
+
+终极回归的领域至回溯切换暴露了主控端播放路径的差异。服务端执行 `BeginSequence`，W 和 E 的主控原先进入普通蒙太奇任务。预测实例没有记录在阶段播放器中，服务端确认到达又会启动一次。两次施放 W、两次施放 E，首轮主控实际各播四次，专服各两次。
+
+- 这两个技能现在覆盖 `UsesStagedMotion()`，与各自的服务端阶段路径对应。只预测首段动画。W 的碰撞位移、E 的二段回溯、消耗与命中仍由原有服务端流程决定。正常完成时不重启已经淡出的动作，取消时只停止同一实例。
+- 逐文件表已包含 W 和 E 两个头文件各增的一行，封版计数为 22,325 行运行代码加 2,564 行工具代码，共 24,889 行。未增加依赖、委托、RPC 或复制字段。审计脚本检查所有覆写 `BeginSequence` 的运行能力是否明确声明客户端阶段策略。各移除一处声明作为反例，源码反例增至 32 个。
+- [联机记录](Weak_Network.md)与本机日志保留修复前后的实测。另发现技能回溯首帧承接了领域的高举手势。通过编辑器仅调整海诺 `AS19_Rewind` 中派生的本地动作，保留原蒙太奇、混合时长、握持骨骼及命中时间。用组件空间的手腕轨迹核对混合首帧和第二次抬手的真实峰值。

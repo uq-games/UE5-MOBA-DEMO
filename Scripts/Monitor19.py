@@ -113,6 +113,11 @@ def monitor19(scene,server,clients,pcs):
             top=max(seq,key=lambda v:v[metric])
             record=dict(key=key,n=len(seq),start=round(seq[0][0],4),last=round(seq[-1][0],4),
                         at=round(top[0],5),goal=goal,peak=round(top[metric],2),ms=round(1000*abs(top[0]-goal),3))
+            if move in ('Domain','Rewind'):
+                # Keep the actual blend across the E handoff, including the incoming montage's first frame.
+                window=[(round(t,5),round(z,3)) for t,_,z,_ in seq
+                        if (move=='Domain' and t>=1.44) or (move=='Rewind' and t<=.225)]
+                u.log('P19 TRANSITION '+key+' '+str(window))
             u.log('P19 LIVE '+str(record))
             peaks.append(record)
     expected={

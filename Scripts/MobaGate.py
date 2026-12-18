@@ -179,12 +179,16 @@ class Evidence:
         entries.append('<h2>构建、审计与运行日志</h2><nav><a href="Frames.sha256">原图 SHA-256</a>'+''.join(self.links)+'</nav>')
         return '\n'.join(entries)
 
-    def save(self,body):
+    def save(self,body,*,editor_only=False):
         (self.out/'index.html').write_text(HEAD.replace('PHASE_TITLE',f'MobaDemo · Phase {self.phase}')+body+'</main>'+VIEWER+'</html>',encoding='utf8')
-        summary=dict(phase=self.phase,checks=self.counts,images={k:len(v) for k,v in self.frames.items()},
-                     comboGapsSeconds=self.gaps,audioEvents=len(self.voices['events']),soundTypes=len(self.voices['counts']))
+        summary=dict(phase=self.phase,checks=self.counts,images={k:len(v) for k,v in self.frames.items()})
+        if editor_only:
+            summary['scope']='editor'
+        else:
+            summary.update(comboGapsSeconds=self.gaps,audioEvents=len(self.voices['events']),soundTypes=len(self.voices['counts']))
         summary['totalPIEChecks']=sum(self.counts.values())
-        summary['historical10to17AndKeyboard']=sum(self.counts[k] for k in REGRESSIONS)
+        if not editor_only:
+            summary['historical10to17AndKeyboard']=sum(self.counts[k] for k in REGRESSIONS)
         summary['frameCount']=sum(len(group) for group in self.frames.values())
         summary['logSHA256']={k:hashlib.sha256((self.out/(k+'.log')).read_bytes()).hexdigest() for k in self.logs}
         if hasattr(self,'colors'):summary['recoveryPixelsRGB']=self.colors

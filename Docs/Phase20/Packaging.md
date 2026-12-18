@@ -66,3 +66,9 @@ python Scripts/PackagedGate20.py
 Cook 有四条非致命警告。KiteDemo 的 `SM_FieldGrass_01`、`SM_MountainRock_Closed` 在加载时重算碰撞，容器中有两项网格，跨次 Cook 的二进制确定性仍有限。历史 `Orion_Proto_Retarget` 和 `Paragon_Proto_Retarget` 使用已移除的 Rig 类型，均未进入游戏容器。没有为消除这些警告重写第三方素材包原件。
 
 独立无头编辑器服务器载入未烘焙的引擎和项目材质时，UE 5.9 的 `WITH_EDITOR` 路径还会记录丢弃材质表达式的警告。保留完整日志。打包进程逐一排查材质、链接和流式加载警告，并验证实际显示。平台音频设备重采样、着色器预载等待和工具注册提示也保留在对应进程日志中。以上测试限本机 Windows 回环环境，未覆盖源码版 Server 二进制、Shipping、异地公网或跨硬件兼容性。
+
+## 20E 已完成的独立进程对照（编辑器试玩不需要）
+
+- 海诺 W、E 的预测路径修改后，UBT 重新编译两个能力实现和对应模块，重新链接游戏目标。Cook 完成 3,479 个包，保留前述四条警告。Win64 Development 目录共 3,675,372,615 字节。游戏主程序 `Windows/MobaDemo/Binaries/Win64/MobaDemo.exe` 的 SHA-256 为 `5d49f0e4baed91e633e0fe7cebccd0d677b591dbdea5ee9bca634c20b42b8690`。
+- 启动七个独立进程。35 秒人机局中记录 17 次权威动画接触通知、73 次近战兵受击粒子代理创建。监听局两端的 `BattleStart` 同为 5.440387，专服与两个游戏包客户端同为 1.519634。数值是各局的世界时钟。客户端在报告就绪后继续运行至少 23 秒。四张联机原图均有角色、技能及血条。
+- 七个进程的退出码均为 0，测试结束后本机 UDP 7777 无占用。无头 UE 编辑器专服本轮记录 303 条警告，包含前述未 Cook 编辑器载入路径。逐进程日志、平台、时间、退出码和图像摘要见 [PackagedSmoke.json](../../Saved/Phase20_Verification/PackagedSmoke.json)。

@@ -164,7 +164,7 @@ def source_size():
     counts['total']={key:sum(item[key] for item in counts.values()) for key in ('files','lines')}
     return counts
 
-def build(out,logfile,counts=None):
+def build(out,logfile,counts=None,*,scope='release'):
     log=read_log(logfile)
     assert not re.search(BAD,log) and 'when no more RPCs are allowed' not in log
     assert '-AudioMixer' in log and 'P15 VOICE UEDPIE_' in log and 'PHASE20 METRICS PASS' in log
@@ -221,16 +221,16 @@ def build(out,logfile,counts=None):
                 'Full frames additionally require both actors and all six soldiers, five mechs, two camps, '
                 'correct running BTs and recent client mesh render timestamps (<200 ms) on matching engine frames.'),
         fog=fog,combat=matches,fullFrames=all_pairs,source=source_size(),assets=inventory(out),
-        gates=dict(audit9=0,buildErrors=0,deprecated=0,scope='release' if len(counts)>1 else 'metrics only',
+        gates=dict(audit9=0,buildErrors=0,deprecated=0,scope=scope if len(counts)>1 else 'metrics only',
                    checksBySuite=counts,pieChecks=sum(counts.values())),
         rawSha256={p.name:sha(p) for p in rawfiles},frames=data['frames'])
     (out/'MetricsReport.json').write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
     build_timeline(out,result)
     return result
 
-def metrics(report):
+def metrics(report,*,scope='release'):
     report.inspect('Metrics','PHASE20 METRICS PASS',3,78)
-    data=build(report.out,report.out/'Metrics.log',report.counts)
+    data=build(report.out,report.out/'Metrics.log',report.counts,scope=scope)
     report.frames['Metrics']=[report.out/(key+'.png') for key in data['frames']]
     return data
 

@@ -104,6 +104,20 @@ def play20(server,clients,pcs):
         not tagged(a,'State.Combat.Casting') and not combat20(p)['busy'] and not combat20(p)['buffered']
         for a in heroes(server) for p in (a.get_controller(),pcs[side(a)])))
 
+def observed_exit20(step, t, occupied):
+    # Q/E are activated on Completed, sometimes two or more frames after injection.
+    # A long frame before the slot rises is not a dispatch. Never schedule the
+    # next press until this specific request has entered and left the local slot.
+    if occupied:
+        if not step['queued']:
+            step['bufferSeen']=t
+        step['queued']=True
+        return False
+    if not step['queued'] or (step['key']=='F' and t<=step.get('release',t)):
+        return False
+    step['dispatchOrExpiry']=t
+    return True
+
 def combo20(server,clients,pcs,trial=0,lead=.24):
     x,z,b,r=prepare(server,pcs,430,425)
     yield .83
@@ -126,8 +140,12 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
     shotTaken=False
     pending=None
     last=None
+    previous=peak_frame=0.
+    transport=[]
     while stamp20()-start<6:
         t=round(stamp20()-start,4)
+        peak_frame=max(peak_frame,t-previous)
+        previous=t
         local=combat20(b)
         remote=combat20(x.get_controller())
         hits=events(z)
@@ -138,6 +156,8 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
         if summary!=last:
             u.log('P20 COMBO '+str((t,summary,hits)))
             trace.append([t,*summary])
+            up,down=link20(b),link20(x.get_controller())
+            transport.append([t,up['rawMs'],down['rawMs'],int(up['outLost']),int(down['outLost'])])
             last=summary
         if len(hits)>len(stamps):
             stamps.append(t)
@@ -155,14 +175,11 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
                 step['release']=t
             # 'local' was sampled before sending key-up. Allow Enhanced Input to process it in
             # a later frame even when a slow frame straddles the entire key-down interval.
-            if local['buffered']:
-                if not step['queued']:step['bufferSeen']=t
-                step['queued']=True
-            elif (step['queued'] or t-step['press']>.06) and (step['key']!='F' or t>step.get('release',t)):
-                step['dispatchOrExpiry']=t
+            if observed_exit20(step,t,local['buffered']):
                 next_key=t+(.207,.144,.212,.205,.212)[pending]
                 pending=None
         elif sent<len(keys) and t>=next_key:
+            assert not local['buffered'], (t,inputs)
             key=keys[sent]
             assert aim(b,around(x,-240,0) if key=='F' else around(z,240,0))
             if key=='F':key11(b,'F',True)
@@ -179,6 +196,7 @@ def combo20(server,clients,pcs,trial=0,lead=.24):
     starts={k[11:]:v for k,v in u.MobaMetricTools.action_starts(b.get_controlled_pawn(),False).items()
             if k.startswith('AM12_LiuEr_')}
     log20('combo'+(str(trial) if trial else ''),dict(inputs=inputs,trace=trace,hits=hits,
+          peakFrameMs=round(1000*peak_frame,2),ownerLink=transport,
           contactSeconds=stamps,gaps=gaps,animationInstances=counts,montageStarts=starts))
     check('native montage delegates confirm one real start per action',
           starts==dict(Charge=1,Advance=1,Leap=3,Cleave=1,Pillar=1),starts)
