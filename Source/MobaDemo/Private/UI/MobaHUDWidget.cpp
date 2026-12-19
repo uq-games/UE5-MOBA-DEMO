@@ -3,6 +3,8 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Hero/MobaHeroDefinition.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 #include "Framework/MobaPlayerController.h"
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
@@ -197,6 +199,18 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 		DefeatPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (AMobaGameState* MobaGameState = Cast<AMobaGameState>(GameState))
 	{
+		// The catalog is class data. Bind the draft-only portraits once, outside the HUD refresh timer.
+		static const FName ArtSlots[] = {TEXT("Art0"), TEXT("Art1"), TEXT("Art2")};
+		const FString Folder = FPaths::ProjectContentDir() / TEXT("Slate/Selection");
+		for (int32 I = 0; I < UE_ARRAY_COUNT(ArtSlots) && I < MobaGameState->HeroCatalog.Num(); ++I)
+		{
+			const auto* Hero = MobaGameState->HeroCatalog[I].Get();
+			if (!Hero)
+				continue;
+			const FString Path = Folder / (Hero->HeroId.ToString() + TEXT(".png"));
+			if (auto* Portrait = FImageUtils::ImportFileAsTexture2D(Path))
+				Picture(ArtSlots[I], Portrait);
+		}
 		MobaGameState->OnMatchResultChanged.AddUObject(this, &UMobaHUDWidget::RefreshMatchResult);
 		MobaGameState->OnRosterChanged.AddUObject(this, &UMobaHUDWidget::BindRoster);
 	}

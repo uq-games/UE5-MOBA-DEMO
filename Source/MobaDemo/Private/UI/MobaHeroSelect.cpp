@@ -15,6 +15,18 @@
 #include "Character/MobaSummonCharacter.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
 
+namespace
+{
+FString SelectionName(const UMobaHeroDefinition& Hero)
+{
+	static const TMap<FName, FString> Names = {
+	    {TEXT("LiuEr"), TEXT("猴子")}, {TEXT("Hainuo"), TEXT("法师")}, {TEXT("Milady"), TEXT("机械师")}};
+	if (const FString* Name = Names.Find(Hero.HeroId))
+		return *Name;
+	return Hero.DisplayName.ToString();
+}
+}
+
 void UMobaHUDWidget::SelectIndex(int32 Index)
 {
 	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
@@ -65,10 +77,6 @@ void UMobaHUDWidget::RefreshSelection()
 		return;
 	}
 	Panel->SetVisibility(ESlateVisibility::Visible);
-	auto Label = [this](FName Id, const FString& Value) {
-		if (auto* Text = Cast<UTextBlock>(GetWidgetFromName(Id)))
-			Text->SetText(FText::FromString(Value));
-	};
 	int32 Time = FMath::Max(0, FMath::CeilToInt(GS->HeroSelectEndTime - GS->GetServerWorldTimeSeconds()));
 	if (auto* SoloEntry = GetWidgetFromName("SoloButton"))
 		SoloEntry->SetIsEnabled(GS->PlayerArray.Num() == 1);
@@ -76,11 +84,12 @@ void UMobaHUDWidget::RefreshSelection()
 	for (const auto& Player : GS->PlayerArray)
 		if (auto* Other = Cast<AMobaPlayerState>(Player); Other && Other != PS)
 			bOpponent = Other->bHeroLockedIn;
-	Label("SelectClock", FString::Printf(TEXT("%s方    /    %02d 秒    /    对手%s"),
-	                                     PS->GetTeamTag() == MobaTags::Team_Blue ? TEXT("蓝") : TEXT("红"), Time,
-	                                     bOpponent ? TEXT("已锁定") : TEXT("选择中")));
+	Label9("SelectClock", FString::Printf(TEXT("%s方    /    %02d 秒    /    对手%s"),
+	                                      PS->GetTeamTag() == MobaTags::Team_Blue ? TEXT("蓝") : TEXT("红"), Time,
+	                                      bOpponent ? TEXT("已锁定") : TEXT("选择中")));
+	static const FName Titles[] = {TEXT("Title0"), TEXT("Title1"), TEXT("Title2")};
 	int32 N = GS->HeroCatalog.Num();
-	for (int32 I = 0; I < 3; I++)
+	for (int32 I = 0; I < static_cast<int32>(UE_ARRAY_COUNT(Titles)); I++)
 	{
 		auto* Button = Cast<UButton>(GetWidgetFromName(FName(*FString::Printf(TEXT("Hero%d"), I))));
 		if (!Button)
@@ -89,6 +98,7 @@ void UMobaHUDWidget::RefreshSelection()
 		Button->SetVisibility(Def ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		if (!Def)
 			continue;
+		Label9(Titles[I], SelectionName(*Def));
 		Button->SetIsEnabled(!PS->bHeroLockedIn);
 		Button->SetRenderTranslation(FVector2D((3 - N) * 145, 0));
 		Button->SetBackgroundColor(FLinearColor::Transparent);
@@ -98,13 +108,13 @@ void UMobaHUDWidget::RefreshSelection()
 	const auto* Def = GS->Hero(PS->SelectedHeroId);
 	if (auto* Lock = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
 		Lock->SetIsEnabled(Def && !PS->bHeroLockedIn);
-	Label("LockLabel", PS->bHeroLockedIn ? TEXT("已锁定") : TEXT("锁定英雄"));
+	Label9("LockLabel", PS->bHeroLockedIn ? TEXT("已锁定") : TEXT("锁定英雄"));
 	// Preview the first card until a player makes a choice. Only a replicated selection can be locked.
 	const auto* Preview = Def ? Def : (N ? GS->HeroCatalog[0].Get() : nullptr);
 	if (!Preview)
 		return;
 	const FString Passive = Preview->PassiveDescription.ToString();
-	Label("PassiveDetails", Preview->DisplayName.ToString() + TEXT("    /    被动    ") + Passive);
+	Label9("PassiveDetails", SelectionName(*Preview) + TEXT("    /    被动    ") + Passive);
 	FString Details;
 	for (const FGameplayTag& Key : MobaTags::SkillInputs())
 		if (const auto* Info = Preview->AbilityDisplayMap.Find(Key))
@@ -114,7 +124,7 @@ void UMobaHUDWidget::RefreshSelection()
 			Details += Key.ToString().Right(1) + TEXT("    ") + Info->Name.ToString() + TEXT("    ") +
 			           Info->Description.ToString();
 		}
-	Label("HeroDetails", Details);
+	Label9("HeroDetails", Details);
 }
 
 void UMobaHUDWidget::RefreshPassive(const UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC)
