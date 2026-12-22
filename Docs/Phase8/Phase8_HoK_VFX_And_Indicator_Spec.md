@@ -25,9 +25,9 @@
    - `AssembleCombatFX.py` 全场 18 个样式中只挂了 1 个粒子（`P_PrimaryZap_Projectile_Explode`），`Content/Assets/Heroes/ParagonSunWukong/FX/`、`ParagonGideon/FX/`、`ParagonGadget/FX/` 与 `ParagonGreystone/FX/` 里的火焰棒影、筋斗云雾、时空漩涡、黑洞光环、导弹尾迹、电弧爆炸等真实粒子资产几乎全数闲置。
 5. **拖拽前/蓄力中技能指示器极简且存在功能性盲区**（见 [MobaSkillIndicator.h](../../Source/MobaDemo/Public/Presentation/MobaSkillIndicator.h) / [MobaSkillIndicator.cpp](../../Source/MobaDemo/Private/Presentation/MobaSkillIndicator.cpp) / [MobaPlayerController.cpp](../../Source/MobaDemo/Private/Framework/MobaPlayerController.cpp)）：
    - `AMobaSkillIndicator` 仅有 1 个 `RangeDecal`：`Line` 型技能强行拿圆形材质缩放成畸形椭圆（无箭头尖端、无平行轨道、无外圈最大射程）；
-   - `TargetLocationCircle`（六耳 W、米莱狄 W）没有英雄脚下的最大施法范围外圈，也没有落点十字准星与 HERO→落点 引导线；
-   - `SingleTarget`（米莱狄 E）只要光标没精确指中敌人就直接调用 `HidePreview()` 把整个指示器藏掉，玩家按住 E 拖动时根本不知道射程有多远；
-   - 六耳 W 按住蓄力期间，由于正在激活状态导致 `CanActivateAbilityByInputTag` 返回 `false`，指示器直接熄灭或变灰/变冷却橙色，完全没有王者荣耀式的蓄力进度动态视觉反馈。
+   - `TargetLocationCircle`（猴子 W、机械师 W）没有英雄脚下的最大施法范围外圈，也没有落点十字准星与 HERO→落点 引导线；
+   - `SingleTarget`（机械师 E）只要光标没精确指中敌人就直接调用 `HidePreview()` 把整个指示器藏掉，玩家按住 E 拖动时根本不知道射程有多远；
+   - 猴子 W 按住蓄力期间，由于正在激活状态导致 `CanActivateAbilityByInputTag` 返回 `false`，指示器直接熄灭或变灰/变冷却橙色，完全没有王者荣耀式的蓄力进度动态视觉反馈。
 
 ---
 
@@ -43,9 +43,9 @@
      - `CoreColor`：高光锋刃/白金/炽白核心色（仅占 `<= 8%` 极细锋刃高光线或冲击前沿）。
    - `EMISSIVE_COLOR` 乘法系数严格限制在 **`1.15 ~ 2.0`** 之间（不再允许 `2.85 ~ 3.6` 整体过曝），避免触发 ACES 颜色漂移成明黄或荧光粉。
 3. **红线 3 — 三英雄专属王者荣耀配色方案**：
-   - **心魔六耳（墨红炽金 · 齐天心魔）**：`DarkRimColor = (0.10, 0.015, 0.01)`、`PrimaryColor = (0.90, 0.19, 0.04)` 朱砂赤焰、`CoreColor = (1.0, 0.84, 0.42)` 炽金锋刃；筋斗云采用仙雾金白青 `Primary = (0.55, 0.88, 1.0)` + `Core = (1.0, 0.92, 0.65)`（真实云雾粒子为主）。
-   - **海诺（深海星盘 · 宿命流金）**：`DarkRimColor = (0.02, 0.07, 0.16)`、`PrimaryColor = (0.06, 0.62, 0.94)` 命运青蓝、`CoreColor = (1.0, 0.82, 0.38)` 宿命古铜金指针与刻度（**彻底禁止刺眼紫粉**）。
-   - **米莱狄（海都皇室蓝紫 · 精密电弧）**：常规技能 `DarkRimColor = (0.03, 0.04, 0.14)`、`PrimaryColor = (0.24, 0.44, 1.0)` / `(0.48, 0.24, 0.96)` 皇室蓝紫、`CoreColor = (0.76, 0.94, 1.0)` 电弧亮青；大招浩劫磁场危险预警改用 `DarkRimColor = (0.14, 0.01, 0.03)` + `PrimaryColor = (0.86, 0.14, 0.22)` 深绯红 + `CoreColor = (1.0, 0.62, 0.30)` 脉冲刻度（禁止芭比粉）。
+   - **猴子（墨红炽金 · 齐天心魔）**：`DarkRimColor = (0.10, 0.015, 0.01)`、`PrimaryColor = (0.90, 0.19, 0.04)` 朱砂赤焰、`CoreColor = (1.0, 0.84, 0.42)` 炽金锋刃；筋斗云采用仙雾金白青 `Primary = (0.55, 0.88, 1.0)` + `Core = (1.0, 0.92, 0.65)`（真实云雾粒子为主）。
+   - **法师（深海星盘 · 宿命流金）**：`DarkRimColor = (0.02, 0.07, 0.16)`、`PrimaryColor = (0.06, 0.62, 0.94)` 命运青蓝、`CoreColor = (1.0, 0.82, 0.38)` 宿命古铜金指针与刻度（**彻底禁止刺眼紫粉**）。
+   - **机械师（海都皇室蓝紫 · 精密电弧）**：常规技能 `DarkRimColor = (0.03, 0.04, 0.14)`、`PrimaryColor = (0.24, 0.44, 1.0)` / `(0.48, 0.24, 0.96)` 皇室蓝紫、`CoreColor = (0.76, 0.94, 1.0)` 电弧亮青；大招浩劫磁场危险预警改用 `DarkRimColor = (0.14, 0.01, 0.03)` + `PrimaryColor = (0.86, 0.14, 0.22)` 深绯红 + `CoreColor = (1.0, 0.62, 0.30)` 脉冲刻度（禁止芭比粉）。
 4. **红线 4 — 客户端纯表现隔离**：
    - 所有指示器组件、粒子组件、动态材质只在 `GetNetMode() != NM_DedicatedServer` 创建和驱动；服务端不生成纯表现材质或粒子组件。
    - 保持 Phase 4 `IsNetRelevantFor` 视野隔离：敌方角色不可见或入草隐身时，其周身粒子、标记与脚下贴花必须随载体隐藏/停止更新，绝不泄密。
@@ -61,10 +61,10 @@
    - `FVector HeroLocation`（英雄脚下原点，用于绘制最外层最大施法范围圈）；
    - `FVector AimCenter`（目标落点或线性技能几何中心）；
    - `FVector AimDirection`（水平瞄准方向）；
-   - `FMobaAbilityPreviewInfo Preview`（`Shape`、`Radius`、`ForwardOffset`、`Width`、`CastRange`，并新增 `float SecondaryAngleDeg = 0.0f` 专供米莱狄 Q 显示 `±18°` 分裂预览虚线）；
+   - `FMobaAbilityPreviewInfo Preview`（`Shape`、`Radius`、`ForwardOffset`、`Width`、`CastRange`，并新增 `float SecondaryAngleDeg = 0.0f` 专供机械师 Q 显示 `±18°` 分裂预览虚线）；
    - 状态标记：`bool bReady`、`bool bOnCooldown`、`bool bCanAffordCost`、`bool bIsCharging`、`bool bTargetLocked`、`float ChargeProgress`（`0.0f ~ 1.0f`）；
    - 英雄自定义强调色：`bool bUseCustomAccentColor = false`、`FLinearColor CustomAccentColor`；
-   - 次级高亮目标点列表：`TArray<FVector> SecondaryTargetLocations`（供海诺远程 Q 高亮前方所有可见已印记敌人位置）。
+   - 次级高亮目标点列表：`TArray<FVector> SecondaryTargetLocations`（供法师远程 Q 高亮前方所有可见已印记敌人位置）。
 
 2. **多贴花分层架构（取代单个畸形 `RangeDecal`）**：
    在 `AMobaSkillIndicator` 下装配以下专用 Decal 层（并由 `RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("IndicatorRoot"))` 统一管理）：
@@ -72,14 +72,14 @@
      - 永远以 `HeroLocation` 为圆心、半径等于 `Preview.CastRange`（`Circle` 自身圈以 `Radius` 为准）；
      - 专用材质 `M_Indicator_OuterRange`：极细外框高光环 + 柔和暗底衬边 + 极低透明内梯度晕（`<= 0.08`）+ 4 方位精简微刻度，保证看清全场地形细节。
    - **`AimShapeDecal`（核心指向/落点/范围体，按 `Preview.Shape` 自动匹配独立材质）**：
-     - `EMobaAbilityPreviewType::Line` → 专用材质 **`M_Indicator_LineArrow`**：标准王者荣耀指向型矩形箭头，包含：**深底外框 + 锐利亮边平行双轨 + 内部极淡渐变填充（`0.14`）+ 沿前进方向缓慢流动的 3 条轻量脉冲光带 + 前端醒目三角箭头尖端**；当 `Preview.SecondaryAngleDeg > 0`（米莱狄 Q）时，Shader 同步在前段引出两条细虚线预告 `±18°` 分裂飞行器路径！
-     - `EMobaAbilityPreviewType::TargetLocationCircle` → 专用材质 **`M_Indicator_TargetAoE`**：随鼠标在 `OuterRange` 内移动的圆形落点区域，包含：**锐利双层边框 + 中心精致十字菱形准星 + 随 `ChargeProgress` 由内向外平滑扩张并提亮的径向充能进度环**（六耳 W 蓄力时进度环与金色发光丝滑涨满）。
-     - `EMobaAbilityPreviewType::Circle` → 专用材质 **`M_Indicator_SelfAoE`**：以英雄脚下为圆心的近身范围圈（六耳 E 范围、海诺近战 Q 旋击、海诺 E 命运领域），包含高对比边界线、精简刻度与低透明内晕。
+     - `EMobaAbilityPreviewType::Line` → 专用材质 **`M_Indicator_LineArrow`**：标准王者荣耀指向型矩形箭头，包含：**深底外框 + 锐利亮边平行双轨 + 内部极淡渐变填充（`0.14`）+ 沿前进方向缓慢流动的 3 条轻量脉冲光带 + 前端醒目三角箭头尖端**；当 `Preview.SecondaryAngleDeg > 0`（机械师 Q）时，Shader 同步在前段引出两条细虚线预告 `±18°` 分裂飞行器路径！
+     - `EMobaAbilityPreviewType::TargetLocationCircle` → 专用材质 **`M_Indicator_TargetAoE`**：随鼠标在 `OuterRange` 内移动的圆形落点区域，包含：**锐利双层边框 + 中心精致十字菱形准星 + 随 `ChargeProgress` 由内向外平滑扩张并提亮的径向充能进度环**（猴子 W 蓄力时进度环与金色发光丝滑涨满）。
+     - `EMobaAbilityPreviewType::Circle` → 专用材质 **`M_Indicator_SelfAoE`**：以英雄脚下为圆心的近身范围圈（猴子 E 范围、法师近战 Q 旋击、法师 E 命运领域），包含高对比边界线、精简刻度与低透明内晕。
    - **`TetherDecal`（连接虚线）**：
      - 专用材质 **`M_Indicator_Tether`**：仅在 `TargetLocationCircle` 与 `SingleTarget`（已锁定目标）时激活，从 `HeroLocation` 指向 `AimCenter` 拉出一条精致细虚线引导条，清晰建立“起跳点→落点”或“英雄→锁定目标”空间关联。
    - **`TargetLockDecal`（主锁定准星）+ `SecondaryLockDecals` 复用池（最多 6 个）**：
      - 专用材质 **`M_Indicator_LockReticle`**：旋转四角瞄准锁定框（`SingleTarget` 锁中敌方英雄/防御塔时围绕目标脚下旋转，颜色转为高亮锁定红金）；
-     - 海诺远程 Q 拖拽瞄准时，自动用 `SecondaryLockDecals` 在前方所有可见的 `State.Mark.Hainuo` 目标脚下同步亮起小型星标环，松手瞬间“哪些敌人会吃到额外神杖”一目了然。
+     - 法师远程 Q 拖拽瞄准时，自动用 `SecondaryLockDecals` 在前方所有可见的 `State.Mark.Hainuo` 目标脚下同步亮起小型星标环，松手瞬间“哪些敌人会吃到额外神杖”一目了然。
 
 ### 3.2 修复 `AMobaPlayerController::UpdateSkillPreview()` 既有缺陷
 文件：[MobaPlayerController.cpp](../../Source/MobaDemo/Private/Framework/MobaPlayerController.cpp) & 英雄 `PreviewFor` 实现
@@ -87,10 +87,10 @@
 1. **`SingleTarget` 未指中目标时不再整套隐藏**：
    - 在 `UpdateSkillPreview()` 中，当 `Preview.Shape == EMobaAbilityPreviewType::SingleTarget` 时，**永远先保留显示 `OuterRangeDecal`**；
    - 若鼠标正上方未指中敌方单位，支持在光标平面投影点周围 `140 cm` 内按优先英雄、再防御塔/小兵自动寻找最近可见敌方进行预览锁定框展示（只用于前端指示器锁定框提示与传参候选，不改变服务端权威射程与视野校验）。
-2. **修复六耳 W 蓄力时指示器变灰/变冷却橙色 Bug**：
+2. **修复猴子 W 蓄力时指示器变灰/变冷却橙色 Bug**：
    - 当 `bHoldingVault == true` 且英雄持有 `State.Ability.LiuErWCharging` 时，强制向指示器传递 `bReady = true`、`bIsCharging = true`，并将实时蓄力进度（`Elapsed / 1.5f`，Clamp 到 `0~1`）写入 `ChargeProgress`；
    - 蓄力过程中调用 `Ability->PreviewFor(*ASC, Preview)` 实时读取随心能增加而动态扩大的 `CastRange` 与 `Radius`，让外圈、引导线与落点圈随蓄力涨能同步丝滑扩大并呈现炽金高亮！
-3. **海诺 W 形态预判变色提示**：
+3. **法师 W 形态预判变色提示**：
    - 本地 `UMobaGA_Hainuo::PreviewFor` 或控制器预览阶段，实时检测最终落点 `AimCenter` 周围 `550 cm` 是否存在敌方英雄（`UMobaVisionSubsystem::CanSee`）：
      - 有敌方英雄 → `CustomAccentColor` 显示 **近战形态 · 宿命金青 `(0.95, 0.76, 0.25)`**（提示即将突进切近战并提升生命上限）；
      - 无敌方英雄 → 显示 **远程形态 · 命运澄蓝 `(0.12, 0.78, 1.0)`**（提示切远程或加速拉开）。
@@ -108,7 +108,7 @@
 
 ### 4.1 升级公共表现引擎（`MobaCuePalette` / `MobaSkillImpact` / `MobaGCN_*`）
 1. **升级 `FMobaCueStyle`**（[MobaCuePalette.h](../../Source/MobaDemo/Public/Presentation/MobaCuePalette.h) / `.cpp`）：
-   - 为每个 Cue 样式正式支持三色阶（`DarkRimColor`、`PrimaryColor`、`CoreColor`）、地面贴花材质（`Ground`）、持续/爆发 Paragon 粒子（`TObjectPtr<UParticleSystem> LoopParticle`、`TObjectPtr<UParticleSystem> BurstParticle`、`float ParticleScale`、`FVector ParticleOffset`）、以及可选 3D 特效专用网格（`TObjectPtr<UStaticMesh> AccentMesh` + `AccentMeshMaterial`，如海诺锚点旋转星环，**严格禁止传入 `/Engine/BasicShapes/Cylinder`**）。
+   - 为每个 Cue 样式正式支持三色阶（`DarkRimColor`、`PrimaryColor`、`CoreColor`）、地面贴花材质（`Ground`）、持续/爆发 Paragon 粒子（`TObjectPtr<UParticleSystem> LoopParticle`、`TObjectPtr<UParticleSystem> BurstParticle`、`float ParticleScale`、`FVector ParticleOffset`）、以及可选 3D 特效专用网格（`TObjectPtr<UStaticMesh> AccentMesh` + `AccentMeshMaterial`，如法师锚点旋转星环，**严格禁止传入 `/Engine/BasicShapes/Cylinder`**）。
    - 废除原先的 `AddRibbon` 塑料圆柱体生成路径。
 2. **完善 `AMobaGCN_Sigil`、`AMobaSkillImpact` 与受击/武器表现**：
    - `AMobaGCN_Sigil`（持续类状态/领域 Cue）激活时同步生成并挂载 `LoopParticle` 与可选 `AccentMesh`，在 `OnRemove` 与 `EndPlay` 严格关闭并销毁所有动态粒子与辅助组件，确保死亡/失视野/回城中断零残留。
@@ -118,7 +118,7 @@
 
 > **严格约束**：以下列出的每一个 `/Game/...` 粒子和网格路径均已在本工程 `Content/` 目录实测核验存在，装配脚本必须直接加载并断言非空，禁止瞎猜路径。
 
-#### Hero 1「心魔六耳」（墨红炽金 · 火焰棒影 · 腾云驾雾）
+#### Hero 1「猴子」（墨红炽金 · 火焰棒影 · 腾云驾雾）
 1. **普攻 & 被动四连击（第 1~3 击连扫 + 第 4 击突进重劈）**：
    - 挥棍/命中挂接真实粒子：`/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_Primary_Trail` + 命中火花 `.../P_Wukong_GreatSage_Primary_ImpactFirey`；
    - 强化四连击第 4 击突进重砸额外触发：`/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Abilities/Primary/FX/P_Wukong_Impact_Empowered` + 窄长墨红炽金突进地面拖痕贴花。
@@ -136,7 +136,7 @@
 6. **被动 · 筋斗云回城（`GameplayCue.LiuEr.CloudRecall`）**：
    - **完全替代塑料青蓝圆筒**：在角色脚下挂载真实祥云组合粒子 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_DJE_CloudSpawn` + `.../P_Wukong_GreatSage_DJE_CloudStep` + `.../P_Wukong_GreatSage_DJE_CloudExtraFootFX` + 起飞/落地 `.../P_Wukong_GreatSage_DJE_CloudBurst`。
 
-#### Hero 2「海诺」（深海星盘 · 宿命流金 · 时空回溯）
+#### Hero 2「法师」（深海星盘 · 宿命流金 · 时空回溯）
 1. **远程普攻 & 远程 Q（命运神杖 + 印记额外神杖）**：
    - 升级弹道类 `BP_HainuoOrb`、`BP_HainuoSpear`、`BP_HainuoEcho` 的静态/粒子结构：
      - 远程普攻弹道挂载 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Primary/FX/P_Gideon_Primary_Projectile`，命中挂载 `.../P_Gideon_Primary_HitCharacter`；
@@ -154,7 +154,7 @@
    - **领域结算爆裂（`GameplayCue.Hainuo.Shock`）**：挂载 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Skins/Undertow/P_Gideon_MeteorBigImpact_Undertow` + 时空收缩波；
    - **己方防御塔 5 秒回溯/复活（`GameplayCue.Hainuo.TurretRewind`）**：塔座爆发宏伟时光重生粒子 `/Game/Assets/Heroes/ParagonGreystone/FX/Particles/Greystone/Skins/Novaborn/P_Greystone_Novaborn_HToKill_Resurrect` + `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Skins/Undertow/P_Gideon_Meteor_Portal_Undertow` + 青金逆转时空阵地面贴花，演出辨识度拉满。
 
-#### Hero 3「米莱狄」（海都皇室蓝紫 · 精密机械 · 电弧磁场）
+#### Hero 3「机械师」（海都皇室蓝紫 · 精密机械 · 电弧磁场）
 1. **Q · 空中力量（扫射 + 第 3 击追踪导弹 + 分裂双机）**：
    - `BP_MiladyDrone` 主/子飞行器挂载机载核心电光 + 扫射枪口粒子 `/Game/ParagonGadget/FX/Abilities/Primary/FX/P_PrimaryZap_Muzzle`；
    - 第 3 击导弹 `BP_MiladyMissile` 挂载真实弹道拖尾 `/Game/ParagonGadget/FX/Abilities/Primary/FX/P_Gadget_Bullet_Trail_Smoke_Spline` + `.../P_PrimaryZap_Projectile_Trail`，命中爆裂 `.../P_PrimaryZap_Projectile_Explode_Player`；
@@ -189,10 +189,10 @@
    - **技能指示器专项（6 张）**：
      1. `IND_Line_LiuErQ.png`（前尘断灭：英雄外圈最大射程 + 平行指向箭头 + 心能放大对比清晰）；
      2. `IND_TargetAoE_LiuErW_Charging.png`（冲霄撼岳蓄力中：外圈射程 + 引导虚线 + 落点准星 + **炽金蓄力进度环，绝不变灰/不变冷**）；
-     3. `IND_Line_HainuoQ_MarkedEcho.png`（海诺远程 Q：指向箭头 + 前方已标记目标高亮星标）；
-     4. `IND_Line_HainuoW_MeleeVsRanged.png`（海诺 W：落点存在敌方英雄时实时切换近战金青预判指示）；
-     5. `IND_Line_MiladyQ_SplitPreview.png`（米莱狄 Q：指向箭头 + 末端 `±18°` 分裂轨迹虚线）；
-     6. `IND_SingleTarget_MiladyE_Lock.png`（米莱狄 E：即使未指中目标也有外圈射程，锁定敌方英雄/防御塔时出现旋转四角准星 + 连线）。
+     3. `IND_Line_HainuoQ_MarkedEcho.png`（法师远程 Q：指向箭头 + 前方已标记目标高亮星标）；
+     4. `IND_Line_HainuoW_MeleeVsRanged.png`（法师 W：落点存在敌方英雄时实时切换近战金青预判指示）；
+     5. `IND_Line_MiladyQ_SplitPreview.png`（机械师 Q：指向箭头 + 末端 `±18°` 分裂轨迹虚线）；
+     6. `IND_SingleTarget_MiladyE_Lock.png`（机械师 E：即使未指中目标也有外圈射程，锁定敌方英雄/防御塔时出现旋转四角准星 + 连线）。
    - **三英雄实战特效专项（10 张）**：
      7. `VFX_LiuEr_Q_Cleave.png`（墨红炽金裂地斩痕 + 棒影火星粒子）；
      8. `VFX_LiuEr_W_Slam.png`（蓄力火环收拢 + 砸地裂纹冲击粒子）；

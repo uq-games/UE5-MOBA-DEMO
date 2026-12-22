@@ -30,26 +30,26 @@
 
 本阶段需升级 `UMobaHeroAnimInstance` 及 `UMobaAnimTools`（通过 UE Python / C++ 编辑器工具重编译保存 `ABP_MobaHainuo`、`ABP_MobaMilady`、`ABP_MobaLiuEr`）：
 1. **完整 Locomotion 状态机 + 惯性混合（Inertialization）**：
-   - 在 `UMobaHeroAnimInstance` 中暴露平滑计算的状态变量：`Speed`（插值后水平速度）、`bMoving`、`bStarting` / `bStopping`、`bStunned`（`State.CrowdControl.Stun`）、`bAirborne`（`State.CrowdControl.Airborne` 或 `MovementComponent->IsFalling()`）、`bDead`（`State.Dead`）、`bRangedForm`（海诺远程态标识）；
+   - 在 `UMobaHeroAnimInstance` 中暴露平滑计算的状态变量：`Speed`（插值后水平速度）、`bMoving`、`bStarting` / `bStopping`、`bStunned`（`State.CrowdControl.Stun`）、`bAirborne`（`State.CrowdControl.Airborne` 或 `MovementComponent->IsFalling()`）、`bDead`（`State.Dead`）、`bRangedForm`（法师远程态标识）；
    - 在 `AnimGraph` 构建完整 `Locomotion` 状态机：**`Idle` ↔ `JogStart` → `Run`（使用基于速度的 1D BlendSpace 或平滑混合，消除急起急停滑步）→ `JogStop`**；
    - 在最终输出前接入 **`Inertialization`（惯性混合）** 节点（配合蒙太奇与状态切换），保证任意受击/技能打断/停步均丝滑过渡无抽搐跳帧。
-2. **海诺双形态移动姿态区分**：
-   - 海诺在 `bRangedForm == true` 时使用 Paragon Gideon 原库 **`TravelMode_Hover_Idle` / `TravelMode_Hover_Fwd`**（御风悬浮飘逸移动，一眼看清为远程形态）；
+2. **法师双形态移动姿态区分**：
+   - 法师在 `bRangedForm == true` 时使用 Paragon Gideon 原库 **`TravelMode_Hover_Idle` / `TravelMode_Hover_Fwd`**（御风悬浮飘逸移动，一眼看清为远程形态）；
    - 切换为近战双刃形态（`bRangedForm == false`）后使用沉稳踏地的 **`Idle` / `Jog_Fwd_Start` / `Jog_Fwd` / `Jog_Fwd_Stop`**，形成鲜明的远近战动态辨识度。
 3. **完整受控 / 浮空 / 死亡状态分支**：
    - 状态机显式接入三英雄 Paragon 原库动画：
      - **眩晕（`bStunned`）**：进入 `Stun_Start` → `Stun_Loop`；
-     - **浮空/击飞（`bAirborne`）**：进入浮空姿态（如 Wukong `Jump_Apex` / `Q_Fall_Loop`，Gideon `Jump_Idle_Loop`，Gadget `Jump_Loop`）并在落地瞬间平滑过渡回地面；彻底解决被六耳大招击飞时保持站姿垂直升空的尴尬画面；
+     - **浮空/击飞（`bAirborne`）**：进入浮空姿态（如 Wukong `Jump_Apex` / `Q_Fall_Loop`，Gideon `Jump_Idle_Loop`，Gadget `Jump_Loop`）并在落地瞬间平滑过渡回地面；彻底解决被猴子大招击飞时保持站姿垂直升空的尴尬画面；
      - **死亡（`bDead`）**：播放原库 `Death` / `Gadget_Death_A` 倒地并保持最终帧（不循环弹起）。
 4. **上下半身双 Slot 分层融合（`DefaultSlot` + `UpperBody`）**：
    - 在 `AnimGraph` 中加入 **`LayeredBlendPerBone`**（以 `spine_01` 为骨骼分界），新增 **`UpperBody` Slot**；
-   - **分工原则**：重型全身发力技（六耳强化砸击、W 冲锋、E 立巨型金箍棒；海诺 W 跃迁、E 展开领域；米莱狄大招投掷）走全身 `DefaultSlot`；轻量化移动可兼顾施法/辅助动作（如米莱狄 Q 二段分裂指挥、部分技能收招残余动作、普攻衔接过渡）走 `UpperBody`，实现“腿照常流畅走位、上身抬手释放”。
+   - **分工原则**：重型全身发力技（猴子强化砸击、W 冲锋、E 立巨型金箍棒；法师 W 跃迁、E 展开领域；机械师大招投掷）走全身 `DefaultSlot`；轻量化移动可兼顾施法/辅助动作（如机械师 Q 二段分裂指挥、部分技能收招残余动作、普攻衔接过渡）走 `UpperBody`，实现“腿照常流畅走位、上身抬手释放”。
 
 ### 1.2 骨骼物理、布料模拟与贴图材质问题排查与修复
 1. **布料与附属骨骼物理修复**：
-   - **海诺（Gideon）**：排查 `BP_Hero_Hainuo` SkeletalMesh 的布料（Chaos Cloth）与原生 `PostProcessAnimBlueprint` 启用状态及阻尼配置；在 W 位移起落及 E 时空回溯瞬移时，对 `GetMesh()` 显式触发布料瞬移重置（`ETeleportType::TeleportPhysics` / `ForceClothNextUpdateTeleportAndReset()`），彻底避免披风在瞬移瞬间炸裂穿模；同时微调外挂静态网格 `Staff`（`Hainuo_PrototypeStaff`）的左手挂点局部旋转与偏移，避免施法时法杖刺穿胸膛或手臂。
-   - **米莱狄（Gadget）**：启用并验证背部标志性机械臂的骨骼随动（接入原库 `PostProcessAnimBlueprint` / 骨骼控制微动），让机械臂在待机、奔跑和施法时保持机械感呼吸起伏与瞄准展开，不再像死物一样焊死在背上。
-   - **心魔六耳（Wukong Infernal）**：核查头饰飘带、肩甲与尾巴骨骼物理随动正常，且彻底淘汰会导致武器骨骼剧烈异形拉伸捅出屏幕的畸变段。
+   - **法师（Gideon）**：排查 `BP_Hero_Hainuo` SkeletalMesh 的布料（Chaos Cloth）与原生 `PostProcessAnimBlueprint` 启用状态及阻尼配置；在 W 位移起落及 E 时空回溯瞬移时，对 `GetMesh()` 显式触发布料瞬移重置（`ETeleportType::TeleportPhysics` / `ForceClothNextUpdateTeleportAndReset()`），彻底避免披风在瞬移瞬间炸裂穿模；同时微调外挂静态网格 `Staff`（`Hainuo_PrototypeStaff`）的左手挂点局部旋转与偏移，避免施法时法杖刺穿胸膛或手臂。
+   - **机械师（Gadget）**：启用并验证背部标志性机械臂的骨骼随动（接入原库 `PostProcessAnimBlueprint` / 骨骼控制微动），让机械臂在待机、奔跑和施法时保持机械感呼吸起伏与瞄准展开，不再像死物一样焊死在背上。
+   - **猴子（Wukong Infernal）**：核查头饰飘带、肩甲与尾巴骨骼物理随动正常，且彻底淘汰会导致武器骨骼剧烈异形拉伸捅出屏幕的畸变段。
 2. **贴图与材质冲突修复**：
    - 核查 [MobaCharacterBase.cpp](../../Source/MobaDemo/Private/Character/MobaCharacterBase.cpp) 中的 `RefreshBush`（入草半透明）与受击闪白（Hit-Flash）：避免在多材质槽（含皮肤、金属护甲、眼睛、半透明布料）角色上粗暴全槽替换单一材质或破坏 PBR 金属/法线参数（优先使用 `SetOverlayMaterial` 叠加半透明/受击闪白材质并在退出时置空 `nullptr`，或精确安全恢复原材质槽），确保 Paragon 原版高精度皮肤贴图与材质光影层次零损失。
 
@@ -63,18 +63,18 @@
 
 | 英雄 | 技能/状态 | 旧版问题 | 新版重配与节奏目标 |
 | :--- | :--- | :--- | :--- |
-| **心魔六耳**<br>(`Wukong_Infernal`) | **待机/跑动** | `Idle`/`Jog_Fwd` 硬切 | `Idle ↔ Jog_Fwd_Start → Jog_Fwd → Jog_Fwd_Stop` + `Inertialization` |
+| **猴子**<br>(`Wukong_Infernal`) | **待机/跑动** | `Idle`/`Jog_Fwd` 硬切 | `Idle ↔ Jog_Fwd_Start → Jog_Fwd → Jog_Fwd_Stop` + `Inertialization` |
 | | **普攻 A/B/C** | `0.67s` 无收棍动作 | `Primary_Melee_A/B/C_Slow` 放缓至 **`0.78~0.85s`**（前摇 `~0.24s`），接 `_Recovery` 自然收棍 |
 | | **强化普攻** | 共用 `0.44s Q_Slam`，棍子捅出屏幕顶部 | **禁用 `Q_Slam`！** 拆分为：跃起追击段 `Jump_Start` / `Primary_Melee_Air` → 落地重砸 **`Primary_Melee_D_Slow`**（总长 **`~0.78s`**，前摇 `~0.22s`，零穿屏拉伸长棍） |
 | | **Q 技能（矩形劈砍）** | 共用 `0.44s Q_Slam`，`Strike 0.15s` 太急 | 改为 **`Primary_Melee_E_Slow`** 或 **`RMB_Hit`**，放缓至 **`~0.72s`**（前摇 **`~0.24s`** + `AnimNotify` 精确挥砍出伤） |
 | | **W 技能（矩形冲锋）** | 衔接太快像瞬移抽搐 | 蓄力 `RMB_Targeting_Start/Loop` → 突进 `RMB_Push` / `Q_Flip_Fwd` → 横斩收尾 `Primary_Melee_C_Slow`（冲锋段约 `0.65s`） |
 | | **E 大招（巨型金箍棒）** | 共用 `0.44s Q_Slam`，毫无大招仪式感 | 选用厚重施法/砸地 **`Cast`** 或高权重降速重砸剪辑（总长 **`~0.95s`**，前摇蓄势 **`~0.34s`** → 砸地帧同步擎起巨型金箍棒 + `0.07s` 顿帧 + 重震屏） |
-| **海诺**<br>(`ParagonGideon`) | **待机/跑动** | 远程近战同款僵硬走姿 | 远程使用 **`TravelMode_Hover_Idle / Fwd`** 御风漂浮；近战使用 **`Idle / Jog_Fwd_Start / Jog_Fwd / Stop`** 沉稳踏地 |
+| **法师**<br>(`ParagonGideon`) | **待机/跑动** | 远程近战同款僵硬走姿 | 远程使用 **`TravelMode_Hover_Idle / Fwd`** 御风漂浮；近战使用 **`Idle / Jog_Fwd_Start / Jog_Fwd / Stop`** 沉稳踏地 |
 | | **普攻（远/近）** | `0.69s` 法杖偶有穿胸 | 远程 `Primary_Attack_A/B_Medium`（`~0.78s`）；近战 `Primary_Attack_C_Medium` 与 `RMB_Cast` 交替（`~0.76s`）+ 法杖 Socket 角度校准 |
 | | **Q 技能（穿透/环斩）** | 远程 `0.22s` 略急 | 远程改用前推投掷感强烈的 **`PortalBlast`**（总长 **`~0.82s`**，前摇 **`~0.26s`**）；近战保留 **`CosmicRift_Execute`**（`~0.85s`） |
 | | **W 技能（位移切态）** | `Torn_Space` 压成 `0.32s` 抽搐且炸披风 | 放缓至 **`~0.58s`**（前摇 `~0.15s` + 跃迁 `0.28s` + 落势 `0.15s`）+ 布料 `TeleportPhysics` 稳定 |
 | | **E 大招（领域回溯）** | `Blackhole_Start` `0.38s` 偏急 | `Blackhole_Start` 放宽至 **`~0.55s`** 浮空张臂起手 → `BlackHole_Loop` → 回溯 `UnderTow_Recall`（`~0.60s`） |
-| **米莱狄**<br>(`ParagonGadget`) | **待机/跑动** | 背后机械臂死板无呼吸 | `Jog_Fwd_Start → Run_Fwd → Jog_Fwd_Stop` + 背部机械臂呼吸与施法动态驱动 |
+| **机械师**<br>(`ParagonGadget`) | **待机/跑动** | 背后机械臂死板无呼吸 | `Jog_Fwd_Start → Run_Fwd → Jog_Fwd_Stop` + 背部机械臂呼吸与施法动态驱动 |
 | | **普攻** | `LMB_Fire` 抬手略急 | 改用原库 **`LMB_Fire_A/B/C_Slow_V1`**（总长 **`~0.78s`**，前摇 `~0.24s`） |
 | | **Q 技能（空中力量）** | `0.14s` 出手太快 | **`Ability_Q`** 放缓至 **`~0.78s`**（前摇 **`~0.22s`** 抬臂发射）；二段分裂指令走 `UpperBody` 轻手势不打断走位 |
 | | **W 技能（部署仆从）** | `Throw_Ready(Additive转)` + `Cast` 拼接跳帧 | **移除硬拼接！** 单一干净使用 **`Cast`** 或非跳帧舒展投放剪辑（总长 **`~0.65s`**，前摇 **`~0.22s`**） |
@@ -87,7 +87,7 @@
 ### 2.1 俯视角震屏与打击重量感升级（`AMobaCameraRig`）
 - **根因**：当前 [MobaCameraRig.cpp](../../Source/MobaDemo/Private/Camera/MobaCameraRig.cpp) 的 `ImpactKick` 仅在 Z 轴上下震动 `4 ~ 10 cm`，在 `1350~2100 cm` 俯视角下投影位移不足 2 像素，完全感觉不到震动。
 - **改法**：升级 `AMobaCameraRig::ImpactKick` 与 `CalcCamera`：
-  - 改为**俯视角清晰可感的 XY 平面阻尼多频震动**（沿着画面水平/垂直屏幕空间方向高响应衰减：轻击振幅约 `14 ~ 18 cm` 持续 `0.16s`；重击/六耳强化砸击/六耳立棍大招/米莱狄引爆振幅约 `28 ~ 40 cm` 持续 `0.24 ~ 0.30s`）；
+  - 改为**俯视角清晰可感的 XY 平面阻尼多频震动**（沿着画面水平/垂直屏幕空间方向高响应衰减：轻击振幅约 `14 ~ 18 cm` 持续 `0.16s`；重击/猴子强化砸击/猴子立棍大招/机械师引爆振幅约 `28 ~ 40 cm` 持续 `0.24 ~ 0.30s`）；
   - 为重击档位叠加**轻微 FOV 冲击脉冲**（命中瞬间 FOV 短促收缩约 `1.8° ~ 2.5°` 后弹簧般回弹至基准 FOV），与 `0.05s ~ 0.07s` 本地顿帧、受击闪白、沉重低频打击音效精准同帧触发（严格绑定于 `AnimNotify` / 实际命中爆发帧，禁止脱离动作瞎震）。
 
 ### 2.2 初始镜头默认最远视距
@@ -127,9 +127,9 @@
      - 在 `AMobaStructureBase`、`AMobaCharacterBase` 及 [Scripts/build_mojia_1v1_map.py](../../Scripts/build_mojia_1v1_map.py) 中，显式将所有防御塔、底座、水晶、英雄、小兵、野怪、草丛与装饰柱组件的 `bReceivesDecals` 设为 `false`（仅地面可行走 Deck 为 `true`），保证防御塔预警圈、受击贴花等其余地面 Decal 同样绝不爬墙糊塔。
 
 ### 3.2 三英雄全技能指示器逐一精修与对齐
-- **海诺**：Q（远程长箭头 + 宽度标尺；近战圆形环斩范围）、W（位移穿透箭头 + 外圈）、E（680cm 圆形领域圈）；
-- **米莱狄**：Q（宽轨双机分裂航道预览指示器）、W（圆形落点圈 + 牵引线 + 外圈）、E（单体锁定圈 + 牵引线）；
-- **心魔六耳**：Q / W（与服务端 OBB 1:1 严格等长等宽的定向长方形指示器 + 蓄力动态填色进度）、强化普攻（脚下索敌金环 + 锁定准星）、E（圆形巨型金箍棒冲击范围圈）。
+- **法师**：Q（远程长箭头 + 宽度标尺；近战圆形环斩范围）、W（位移穿透箭头 + 外圈）、E（680cm 圆形领域圈）；
+- **机械师**：Q（宽轨双机分裂航道预览指示器）、W（圆形落点圈 + 牵引线 + 外圈）、E（单体锁定圈 + 牵引线）；
+- **猴子**：Q / W（与服务端 OBB 1:1 严格等长等宽的定向长方形指示器 + 蓄力动态填色进度）、强化普攻（脚下索敌金环 + 锁定准星）、E（圆形巨型金箍棒冲击范围圈）。
 - **要求**：所有指示器必须边缘锐利、材质无锯齿、在防御塔旁与英雄脚下遮挡关系 100% 正确。
 
 ---
@@ -144,7 +144,7 @@
    - `T_MapIcon_Tower_Blue` / `T_MapIcon_Tower_Red`（带金属雕纹的防御塔矢量/手绘徽标）；
    - `T_MapIcon_Crystal_Blue` / `T_MapIcon_Crystal_Red`（精致发光水晶核心徽标）；
    - `T_MapIcon_Crab`（河道机关蟹小图标）；
-   - `T_MapIcon_Anchor`（海诺青金时空锚点图标）；
+   - `T_MapIcon_Anchor`（法师青金时空锚点图标）；
    （*仍可在 UI 叠一层简洁动态圆形生命值圆弧与保护盾环，但图标本体必须使用美术贴图而非代码折线*）；
 3. **选人界面全套国风美术贴图**：
    - `T_HeroSelect_BG`：墨家机关道高空国风机关峡谷选人大气背景图（暗调雅致，不抢英雄焦点）；
@@ -191,7 +191,7 @@
    - **`P12_01_HeroSelect_ArtUI.png`**：选人界面加载成功，呈现 GPT Image 绘制的高清国风背景、英雄卡片框与按钮质感；
    - **`P12_02_MinimapArt_LeftQuickBuy_MaxZoom.png`**：进局初始 `TargetArmLength` 处于最远档位（`>= 2000 cm`）；左上角展示高清手绘墨家机关道小地图底图与美术级塔/水晶/河蟹图标且小地图旁无孤立快购球；左侧中部边缘显示竖排快购槽；验证**按住拖动小地图时右键依然成功触发英雄移动指令，松开小地图左键后相机自动平滑回到英雄身上**；
    - **`P12_03_IndicatorUnderTower_Hainuo.png` / `_LiuEr.png` / `_Milady.png`**：让三英雄分别对着防御塔与水晶方向瞄准指示器，**实机断言+肉眼确认：指示器使用水平地面 Mesh 而非 Decal；防御塔、底座与水晶模型 100% 稳稳压在地面指示器上方、底座表面零涂抹变形，且塔身位置隐约可见极淡的方向参考轮廓线**；
-   - **`P12_04_Animations_LiuEr_Hainuo_Milady.png`（及多帧状态图）**：验证三英雄新 `ABP_Moba*` 包含完整状态机/`Inertialization`/双 Slot；六耳强化普攻无穿屏拉伸长棍且 4 技能动画各自独立不抽搐；海诺远程御风漂浮移动 vs 近战踏地且位移后披风正常；米莱狄无拼接跳帧；受击飞呈真实浮空姿态；`AnimNotify_SendGameplayEvent` 正确触发技能判定与 XY+FOV 俯视角震屏；
+   - **`P12_04_Animations_LiuEr_Hainuo_Milady.png`（及多帧状态图）**：验证三英雄新 `ABP_Moba*` 包含完整状态机/`Inertialization`/双 Slot；猴子强化普攻无穿屏拉伸长棍且 4 技能动画各自独立不抽搐；法师远程御风漂浮移动 vs 近战踏地且位移后披风正常；机械师无拼接跳帧；受击飞呈真实浮空姿态；`AnimNotify_SendGameplayEvent` 正确触发技能判定与 XY+FOV 俯视角震屏；
    - **`P12_05_AutoAttack_And_RespawnBanner.png`**：验证待机时自动索敌普攻敌方目标（且入草 `State.InBush` 后停止自动普攻防露视野）；验证英雄死亡后头顶血条上无倒计时，屏幕中上方弹出国风复活倒计时横幅 + 底部头像压暗显示倒计时；
 6. **既有核心回归**：
    - 更新并全量通过 `Test11Overhaul.py`、`Test10Core.py`、`TestKeyboard.py`；

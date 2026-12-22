@@ -38,9 +38,9 @@ verify('Gallery.log',dict(sun8=28,sea8=25,tower8=9,volt8=24,mech8=17),'VisualChe
 spec=(project/'Docs/Phase8/Phase8_HoK_VFX_And_Indicator_Spec.md').read_text(encoding='utf8')
 names=re.findall(r'`((?:IND|VFX)_\w+\.png)`',spec)
 assert len(names)==16 and set(names)=={p.name for p in out.glob('*.png')}
-titles=['六耳 · 满心能劈击','六耳 · 立棍蓄力','海诺 · 印记追芒','海诺 · 近战预判','米莱狄 · 分裂航线','米莱狄 · 锁定',
-        '六耳 · 前尘断灭','六耳 · 冲霄撼岳','六耳 · 十方俱焚','六耳 · 筋斗云','海诺 · 追加神杖','海诺 · 领域与锚点',
-        '海诺 · 防御塔回溯','米莱狄 · 双机扫射','米莱狄 · 强制入侵','米莱狄 · 浩劫磁场']
+titles=['猴子 · 满心能劈击','猴子 · 立棍蓄力','法师 · 印记追芒','法师 · 近战预判','机械师 · 分裂航线','机械师 · 锁定',
+        '猴子 · 前尘断灭','猴子 · 冲霄撼岳','猴子 · 十方俱焚','猴子 · 筋斗云','法师 · 追加神杖','法师 · 领域与锚点',
+        '法师 · 防御塔回溯','机械师 · 双机扫射','机械师 · 强制入侵','机械师 · 浩劫磁场']
 html="""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>MobaDemo · Phase 8</title><style>
 body{background:#0e1925;color:#e3ebf6;font:16px system-ui;max-width:1450px;margin:auto;padding:4vw}

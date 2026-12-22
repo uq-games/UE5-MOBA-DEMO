@@ -1,9 +1,9 @@
-# 海诺与米莱狄资产接入计划
+# 法师与机械师资产接入计划
 
 ## 参考与取舍
 
-- **海诺**盯住长柄环首神杖、蓝金色远程投掷、近身环扫，以及能在俯视角认出的回溯记录点。以工程已有的 Gideon 做法师本体，沿用其施法动作和传送表现作参考。法杖独立装配，后续再换成蓝金色环首武器和近战刃。 [腾讯英雄页](https://pvp.qq.com/web201605/herodetail/563.shtml) · [Fab · Gideon](https://www.fab.com/listings/51935254-f70f-400a-8ca5-91a3e1b83e3b)
-- **米莱狄**盯住机械臂、飞行器与地面仆从三个能从高处区分的轮廓。用带机械臂和施法动作的 Gadget 做本体。飞行器用高悬浮的圆形机体和扫射尾迹，地面仆从用矮小双足轮廓，落地点与大招标记各用一种形状。 [腾讯英雄页](https://pvp.qq.com/web201605/herodetail/504.shtml) · [Fab · Gadget](https://www.fab.com/listings/52a621fd-28bb-4898-a2e7-93229a40e3f4)
+- **法师**盯住长柄环首神杖、蓝金色远程投掷、近身环扫，以及能在俯视角认出的回溯记录点。以工程已有的 Gideon 做法师本体，沿用其施法动作和传送表现作参考。法杖独立装配，后续再换成蓝金色环首武器和近战刃。 [腾讯英雄页](https://pvp.qq.com/web201605/herodetail/563.shtml) · [Fab · Gideon](https://www.fab.com/listings/51935254-f70f-400a-8ca5-91a3e1b83e3b)
+- **机械师**盯住机械臂、飞行器与地面仆从三个能从高处区分的轮廓。用带机械臂和施法动作的 Gadget 做本体。飞行器用高悬浮的圆形机体和扫射尾迹，地面仆从用矮小双足轮廓，落地点与大招标记各用一种形状。 [腾讯英雄页](https://pvp.qq.com/web201605/herodetail/504.shtml) · [Fab · Gadget](https://www.fab.com/listings/52a621fd-28bb-4898-a2e7-93229a40e3f4)
 
 ## 资产与来源
 
@@ -13,7 +13,7 @@ Fab 的 Gadget 整包已加到 `/Game/ParagonGadget`。安装选取 Fab 提供�
 
 | 用途 | UE 里从哪里打开 | 来源 |
 | --- | --- | --- |
-| 海诺法杖 | `Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff`，同目录树包含材质和三张贴图 | TCCDev，CC0。[Stylized Wizard Staff](https://opengameart.org/content/stylized-wizard-staff) |
+| 法师法杖 | `Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff`，同目录树包含材质和三张贴图 | TCCDev，CC0。[Stylized Wizard Staff](https://opengameart.org/content/stylized-wizard-staff) |
 | 地面机械仆从 | `Milady/GroundRobot/OriginalFBX/Quaternius_GroundAttendant`，同目录有 Idle、Running、Punch、Death 等 14 段动画。`GroundRobot/Quaternius_AnimatedRobot` 为可参考或取零件的拆件版 | Quaternius，CC0。[作者包](https://quaternius.com/packs/animatedrobot) · [原始 FBX 下载页](https://opengameart.org/node/89467) · [GLB 下载页](https://poly.pizza/m/QCm7qe9uNJ) |
 | 空中飞行器备选 | `Milady/Drone/Quaternius_RobotEnemyFlying/SkeletalMeshes`，机体分成 `Sphere_001`、`Cube_000`，带 Idle、Shoot、Dead 等 6 段动画 | Quaternius，CC0。[Robot Enemy Flying](https://poly.pizza/m/lF3jeRJwiH) |
 
@@ -21,9 +21,9 @@ Gideon 本体用 `/Game/Assets/Heroes/ParagonGideon/Characters/Heroes/Gideon/Mes
 
 ## 后续进入工程的顺序
 
-1. **先做纯表现预览。** 在独立预览中按实际 MOBA 镜头高度比较两名英雄、仆从和飞行器的尺寸。海诺试持杖手骨插槽、法杖朝向、远近姿势和记录点。米莱狄试施法动作、仆从的跑动与攻击、飞行器悬浮和射击。地面仆从用 FBX 整体网格，飞行器首选 Gadget 自带机体。采用 Quaternius 备选时，先核对两个网格的相对位置、绑定姿势和 Shoot 的变形。验证俯视角轮廓后再做角色材质配色和特效定稿。
-2. **先接能在当前 1v1 里验证的机制。** 海诺先做远程直线投掷与命中印记，再做近战环扫和位移切形态，最后做只针对自身的位置回溯。米莱狄先验证地面召唤、仆从索敌、攻击与到期清理，再验证飞行器扫射、分裂和大招集火标记。第一轮用简单的预警环、拖尾、命中闪光和爆炸组织表现，所需 Niagara 可从 [Epic Niagara Examples Pack](https://www.fab.com/listings/0e188eca-4e54-4fb2-a9ed-d8b8a565e600) 挑选。
-3. **随对线系统接入建筑互动。** 防御塔具备服务端权威血量、死亡状态和目标筛选后，再验证米莱狄标塔和仆从集火。海诺的塔回溯排在塔状态记录之后。需要同时测试目标销毁、重生、仆从到期和双方客户端的表现。
+1. **先做纯表现预览。** 在独立预览中按实际 MOBA 镜头高度比较两名英雄、仆从和飞行器的尺寸。法师试持杖手骨插槽、法杖朝向、远近姿势和记录点。机械师试施法动作、仆从的跑动与攻击、飞行器悬浮和射击。地面仆从用 FBX 整体网格，飞行器首选 Gadget 自带机体。采用 Quaternius 备选时，先核对两个网格的相对位置、绑定姿势和 Shoot 的变形。验证俯视角轮廓后再做角色材质配色和特效定稿。
+2. **先接能在当前 1v1 里验证的机制。** 法师先做远程直线投掷与命中印记，再做近战环扫和位移切形态，最后做只针对自身的位置回溯。机械师先验证地面召唤、仆从索敌、攻击与到期清理，再验证飞行器扫射、分裂和大招集火标记。第一轮用简单的预警环、拖尾、命中闪光和爆炸组织表现，所需 Niagara 可从 [Epic Niagara Examples Pack](https://www.fab.com/listings/0e188eca-4e54-4fb2-a9ed-d8b8a565e600) 挑选。
+3. **随对线系统接入建筑互动。** 防御塔具备服务端权威血量、死亡状态和目标筛选后，再验证机械师标塔和仆从集火。法师的塔回溯排在塔状态记录之后。需要同时测试目标销毁、重生、仆从到期和双方客户端的表现。
 
 ### 未来与现有 GAS 的接点
 

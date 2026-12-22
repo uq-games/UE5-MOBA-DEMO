@@ -24,7 +24,7 @@ TITLES = {
     "Craft": "合成、恢复与机器人",
     "Layout": "界面布局",
     "AI": "行为树与碰撞",
-    "Action": "六耳动作",
+    "Action": "猴子动作",
     "Audio": "战斗音效与布料",
     "Combat": "连招与防御",
     "Feel": "打击反馈",
@@ -60,13 +60,13 @@ HEROES = [
     "E 内爆",
 ]
 WEAK_CAPTIONS = [
-    "六耳连招",
+    "猴子连招",
     "预瞄后穿兵跃砸",
     "D 恢复 · 主控",
     "D 恢复 · 对手",
     "受击后预览清空",
-    "海诺回溯",
-    "米莱狄仆从狂暴",
+    "法师回溯",
+    "机械师仆从狂暴",
     "六格背包查看差价",
     "扣除材料，三双鞋各占一格",
 ]
@@ -141,7 +141,7 @@ def opening(r, d):
     <p>单路 1v1 · 本机封版验证　{d["metrics"]["environment"]["engine"]}</p>
     {nav(sections)}</header>
     <div class="figures">{numbers}</div>
-    <div class="featured">{r.gallery("Visual", [("海诺" if i < 9 else "心魔六耳" if i < 17 else "米莱狄") + "　/　" + v for i, v in enumerate(HEROES)], order=[11, 7, 17])}</div>
+    <div class="featured">{r.gallery("Visual", [("法师" if i < 9 else "猴子" if i < 17 else "机械师") + "　/　" + v for i, v in enumerate(HEROES)], order=[11, 7, 17])}</div>
     <p class="fine">点击图片看原图，左右键切换。封版数字仅统计各组最终通过的检查，原始失败与修复过程见各专题记录。</p>"""
 
 
@@ -232,8 +232,8 @@ def network(r, d):
     另开六局连续施放 {b["combos"]} 套，{b["hits"]} 次命中，最长间隔 {b["maxGapSeconds"]:.3f} 秒，实测丢包 {b["lossPct"]:.2f}%。</p>
     </div><div><h3>按键、治疗和交易走各自的权威路径</h3>
     <p>提前输入窗口保持 220 ms。只对已入队且能关联上次预测动作的输入等待服务器确认。压力样本中有 {b["waitsOver550ms"]} 次等待超过旧上限 550 ms。主控动作开始次数、逐帧队列和双方生命一起核对。</p>
-    <p>海诺两次 W 和两次 E，主控 / 专服分别记录到 {starts["owner"]["Traverse"]} / {starts["authority"]["Traverse"]} 次穿行和 {starts["owner"]["Domain"]} / {starts["authority"]["Domain"]} 次领域。两次回溯各播一次，按激活预测键核对起手。</p>
-    <p>敌方攻击打断 D，{heal["bothClearedMs"]:.1f} ms 后观测到两端虚血预览均已消失。米莱狄满级 W 的充能周期只同步给拥有者。
+    <p>法师两次 W 和两次 E，主控 / 专服分别记录到 {starts["owner"]["Traverse"]} / {starts["authority"]["Traverse"]} 次穿行和 {starts["owner"]["Domain"]} / {starts["authority"]["Domain"]} 次领域。两次回溯各播一次，按激活预测键核对起手。</p>
+    <p>敌方攻击打断 D，{heal["bothClearedMs"]:.1f} ms 后观测到两端虚血预览均已消失。机械师满级 W 的充能周期只同步给拥有者。
     满包分别合成三双鞋，每次扣 150 金。非法购买和第七件均被拒绝。</p></div></div>
     {gap_table(**d["gaps"])}
     <p class="fine">每套只统计五个相邻命中间隔。最长的一段以上次权威命中为起点，按本地缓冲槽清空的观测帧分段。
@@ -323,7 +323,7 @@ def timing(r, d):
     def pair(frame, key):
         return f"{frame[key]['mean']:.2f} / {frame[key]['p95']:.2f}"
 
-    for label, key in [("米莱狄 × 六耳", "staff20"), ("米莱狄 × 海诺", "fate20"), ("合并样本", None)]:
+    for label, key in [("机械师 × 猴子", "staff20"), ("机械师 × 法师", "fate20"), ("合并样本", None)]:
         data = m["combat"].get(key)
         sample = data["full"] if key else full
         table_time.append(
@@ -359,7 +359,7 @@ def timing(r, d):
         "P20_Fog_lit": "同一组目标可见",
         **{
             f"P20_{case}_{i}": label + " · 样本 " + str(i + 1)
-            for case, label in [("staff20", "米莱狄对六耳"), ("fate20", "米莱狄对海诺")]
+            for case, label in [("staff20", "机械师对猴子"), ("fate20", "机械师对法师")]
             for i in range(3)
         },
     }
@@ -387,7 +387,7 @@ def timing(r, d):
 def visuals(r, d):
     measurements = d["visual"]["measures"]
     rows = []
-    for key, label in [("ocean19", "海诺"), ("queen19", "米莱狄")]:
+    for key, label in [("ocean19", "法师"), ("queen19", "机械师")]:
         group = measurements[key]
         a, b = (group["grip"][side] for side in ("owner", "observer"))
         rows.append(
@@ -419,7 +419,7 @@ def visuals(r, d):
     if (r.out.parent / "Phase18_Verification/index.html").exists():
         compare.append(("合成与恢复初验", "../Phase18_Verification/index.html"))
     captions = [
-        ("海诺" if i < 9 else "心魔六耳" if i < 17 else "米莱狄") + " · " + v for i, v in enumerate(HEROES)
+        ("法师" if i < 9 else "猴子" if i < 17 else "机械师") + " · " + v for i, v in enumerate(HEROES)
     ]
     active = [n for n in range(24) if n not in (11, 7, 17)]
     details = panel("三英雄核心动作 · 页首三张以外的 21 张", r.gallery("Visual", captions, active))
@@ -446,7 +446,7 @@ def visuals(r, d):
     <div class="pair"><div><h3>封版构建 · 双端实测</h3>
     {table(["英雄", "主控帧", "观察帧", "最大握点距离 cm", "峰值偏差 ms"], rows)}
     <p>握点距离按腕骨到武器握点测量。观察端仅统计目标可见时段。动作使用 0.32 倍游戏时钟，
-    16 段动作中有 14 段按实战通知、两段按手势节点计时。未注入延迟的六耳连招共六次命中，相邻最大间隔为 {max(r.gaps):.3f} 秒。</p>
+    16 段动作中有 14 段按实战通知、两段按手势节点计时。未注入延迟的猴子连招共六次命中，相邻最大间隔为 {max(r.gaps):.3f} 秒。</p>
     <p>复核 177 个原始波形，最大峰值 {d["waves"]["peak"]:.2f} dBFS。音频专项客户端实际请求 {len(r.voices["counts"])} 种声音，共 {len(r.voices["events"])} 次。</p>
     </div><div><h3>Phase 19 · 同机位视觉自评</h3>{table(["维度", "满分", "基线", "首轮", "终评"], scores)}
     <p class="fine">自评分沿用 Phase 19 逐图检查记录。此页展示重新编译后的实拍，未把回归测试折算为新评分。</p></div></div>
@@ -481,7 +481,7 @@ def design(r, d):
     连续三次锚点测试采样 {guide_samples} 帧，两次回溯和一次死亡都清空指引。对手仅能看见视野里的场景标记。</p>
     </div></div>
     {nav([("架构审查", "../../Docs/Phase20/Architecture_Audit_Report.md"), ("逐文件索引", "../../Docs/Phase20/Architecture_Sources.md"), ("字段与句柄", "Architecture.json"), ("蓝图回读", "ArchitectureBindings.json"), ("兵线记录", "LaneReport.json")])}
-    {panel("海诺锚点 · 接近、远离与回溯", r.gallery("Guide", ["回溯后清除", "220 cm 内隐藏", "拥有者视角", "移出半径后重新指向锚点", "对手视角"], [2, 4, 1, 3, 0]))}
+    {panel("法师锚点 · 接近、远离与回溯", r.gallery("Guide", ["回溯后清除", "220 cm 内隐藏", "拥有者视角", "移出半径后重新指向锚点", "对手视角"], [2, 4, 1, 3, 0]))}
     {panel("仆从与兵线 · 六局分别见证塔和水晶扣血", r.gallery("Lane", order=[i for j in range(6) for i in (2 * j + 1, 2 * j)]))}"""
     )
 

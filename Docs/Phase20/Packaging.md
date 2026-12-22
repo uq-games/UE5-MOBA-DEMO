@@ -28,7 +28,7 @@ python Scripts/PackagedGate20.py
 
 ## 验收口径
 
-`Smoke20.ps1` 为各进程分配独立用户目录，只绑定本机回环地址。脚本先检查端口归属，再连接客户端。监听主机使用六耳，远端客户端使用米莱狄。专服对局使用海诺和六耳。为稳定验证跨进程复制，选角利用现有的 `SkipHeroSelect`、`BlueHero`、`RedHero` 地图选项。手动锁定和丢包场景由 [弱网测试](Weak_Network.md) 单独覆盖。
+`Smoke20.ps1` 为各进程分配独立用户目录，只绑定本机回环地址。脚本先检查端口归属，再连接客户端。监听主机使用猴子，远端客户端使用机械师。专服对局使用法师和猴子。为稳定验证跨进程复制，选角利用现有的 `SkipHeroSelect`、`BlueHero`、`RedHero` 地图选项。手动锁定和丢包场景由 [弱网测试](Weak_Network.md) 单独覆盖。
 
 `-MobaPackageSmoke` 仅在 Development 构建的打包游戏或独立专服中启用。检查器观察网络世界和对象，不发起 RPC、不创建英雄、不补载媒体。验收依据包括以下项目。
 
@@ -45,7 +45,7 @@ python Scripts/PackagedGate20.py
 
 首个可运行包的 SHA-256 前缀为 `8f4782b1dfa2`。监听主机和客户端都成功进入对局，第一轮截图中血条下方却没有角色。第二次启动的专服联机图中模型出现了。随后一名客户端在小兵交锋时触发 `PSOPrecache.cpp:297`。两类故障都可能通过进程退出码检查。原始失败现场保存在本机 `Saved/ReleaseWork/Phase20History/FirstStage/`。
 
-使用同一个游戏程序进行三个 35 秒的 SoloBot 对照。六耳对海诺，记录 LogSkinnedMeshComp 和 LogParticles，限制 PSO 预编译线程池上限为 1 以便观察编译期间的组件注册。下表统计日志事件，包括同一个组件的多次代理重建。次数不能当作伤害次数。
+使用同一个游戏程序进行三个 35 秒的 SoloBot 对照。猴子对法师，记录 LogSkinnedMeshComp 和 LogParticles，限制 PSO 预编译线程池上限为 1 以便观察编译期间的组件注册。下表统计日志事件，包括同一个组件的多次代理重建。次数不能当作伤害次数。
 
 | 粒子池 | 代理策略 | 跳过英雄网格代理创建 | 近战兵受击粒子代理创建 | 预缓存断言 |
 | --- | --- | ---: | ---: | ---: |
@@ -56,7 +56,7 @@ python Scripts/PackagedGate20.py
 - `USkinnedMeshComponent::CreateSceneProxy` 在仍有 PSO 请求且策略为 1 时可直接返回空。Windows 使用 UE 5.9 的 `r.PSOPrecache.ProxyCreationStrategy=0` 保留首次绘制。仍允许组件预缓存。冷驱动需要的管线可能阻塞首次绘制，本测试没有跨显卡或清空系统驱动缓存。
 - `FPSCPool::Reclaim` 注销组件，`UPrimitiveComponent::OnUnregister` 清理图元预缓存状态。UE 5.9 的 `UFXSystemComponent` 保有另一份已经请求的标记。复用后创建渲染代理可能跳过重新登记。对照日志可追踪同一组件地址先注销、再于 12.35 秒重新注册并触发断言。
 - 在 `UMobaCuePalette::BurstAt` 统一处理命中、升级与退场的一次性粒子。仅开启组件预缓存时使用新实例与完成后自动销毁，保留其余场景的池化。项目没有关闭全局粒子池或 PSO 预缓存，也没有修改引擎。原始对照在 `Saved/ReleaseWork/Phase20History/PSO/{Before,Unpooled,Eager}/Game.log`。
-- 额外用普通打包游戏执行 35 秒 SoloBot，检查全局粒子池开启、两处营地出怪、海诺 AI 实际施法、权威蒙太奇通知与 12 秒之后仍有小兵受击粒子。该项没有加载测试计时器。
+- 额外用普通打包游戏执行 35 秒 SoloBot，检查全局粒子池开启、两处营地出怪、法师 AI 实际施法、权威蒙太奇通知与 12 秒之后仍有小兵受击粒子。该项没有加载测试计时器。
 
 
 ## 发行版限制与警告
@@ -69,6 +69,6 @@ Cook 有四条非致命警告。KiteDemo 的 `SM_FieldGrass_01`、`SM_MountainRo
 
 ## 20E 已完成的独立进程对照（编辑器试玩不需要）
 
-- 海诺 W、E 的预测路径修改后，UBT 重新编译两个能力实现和对应模块，重新链接游戏目标。Cook 完成 3,479 个包，保留前述四条警告。Win64 Development 目录共 3,675,372,615 字节。游戏主程序 `Windows/MobaDemo/Binaries/Win64/MobaDemo.exe` 的 SHA-256 为 `5d49f0e4baed91e633e0fe7cebccd0d677b591dbdea5ee9bca634c20b42b8690`。
+- 法师 W、E 的预测路径修改后，UBT 重新编译两个能力实现和对应模块，重新链接游戏目标。Cook 完成 3,479 个包，保留前述四条警告。Win64 Development 目录共 3,675,372,615 字节。游戏主程序 `Windows/MobaDemo/Binaries/Win64/MobaDemo.exe` 的 SHA-256 为 `5d49f0e4baed91e633e0fe7cebccd0d677b591dbdea5ee9bca634c20b42b8690`。
 - 启动七个独立进程。35 秒人机局中记录 17 次权威动画接触通知、73 次近战兵受击粒子代理创建。监听局两端的 `BattleStart` 同为 5.440387，专服与两个游戏包客户端同为 1.519634。数值是各局的世界时钟。客户端在报告就绪后继续运行至少 23 秒。四张联机原图均有角色、技能及血条。
 - 七个进程的退出码均为 0，测试结束后本机 UDP 7777 无占用。无头 UE 编辑器专服本轮记录 303 条警告，包含前述未 Cook 编辑器载入路径。逐进程日志、平台、时间、退出码和图像摘要见 [PackagedSmoke.json](../../Saved/Phase20_Verification/PackagedSmoke.json)。

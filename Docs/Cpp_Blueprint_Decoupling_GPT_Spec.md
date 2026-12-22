@@ -9,7 +9,7 @@
 
 ## 1. 文档定位、目标与重构红线
 
-当前 `MobaDemo` 已经跑通 Phase 1（移动、俯视角相机、阵营分配）与 Phase 2A/2B（GAS 普攻/Q 技能、护甲结算、死亡与泉水复活、本地 HUD、追击普攻、飘字与范围指示器）。为了支撑后续 Phase 3 演进（多英雄如海诺/米莱狄、W/E/R 多技能、小兵、野怪、防御塔、商店装备），需要先解决当前源码中积累的两类架构债务：
+当前 `MobaDemo` 已经跑通 Phase 1（移动、俯视角相机、阵营分配）与 Phase 2A/2B（GAS 普攻/Q 技能、护甲结算、死亡与泉水复活、本地 HUD、追击普攻、飘字与范围指示器）。为了支撑后续 Phase 3 演进（多英雄如法师/机械师、W/E/R 多技能、小兵、野怪、防御塔、商店装备），需要先解决当前源码中积累的两类架构债务：
 
 1. **大量适合放在蓝图 / UMG / DataAsset / GameplayCueNotify 资产中的内容被硬塞进了 C++**：包括手写 Slate 控件树、UWidget 布局、字体颜色与中文文案、`ConstructorHelpers` 硬编码特效/材质路径、运行时 `NewObject` 硬编码按键、相机/技能/视觉调优常量、纯数据型复活恢复 GE。
 2. **类与模块之间存在过度耦合与上帝类膨胀**：`AMobaPlayerController` 承担 6 类职责且直接 `Cast` 具体技能子类；`UMobaGameplayAbility` 反向依赖 `AMobaPlayerController` 并把单一施法模型写死在基类；`AMobaCharacterBase` 截胡单个技能的 `GameplayCue` 并直接写入英雄 K/D 计分；`HeroCharacter` ↔ `GameMode` ↔ `PlayerState` ↔ `CharacterBase` 形成四向互相 `#include` 与回调环。
@@ -175,7 +175,7 @@
 
 ## 4. 阶段 R2（P0）— 技能系统与 PlayerController 架构解耦（多英雄/多技能底座）
 
-> 本阶段解决核心战斗层与控制器层的反向耦合与上帝类膨胀，为后续 W/E/R 技能与多英雄（如海诺/米莱狄）扩展铺平道路。
+> 本阶段解决核心战斗层与控制器层的反向耦合与上帝类膨胀，为后续 W/E/R 技能与多英雄（如法师/机械师）扩展铺平道路。
 
 ### Task R2-1：拆分 `UMobaGameplayAbility` 臃肿基类，解除对 `AMobaPlayerController` 的反向依赖
 
@@ -183,7 +183,7 @@
   - [MobaGameplayAbility.h#L18-L85](../Source/MobaDemo/Public/AbilitySystem/Abilities/MobaGameplayAbility.h#L18-L85)
   - [MobaGameplayAbility.cpp#L13,L31-L253](../Source/MobaDemo/Private/AbilitySystem/Abilities/MobaGameplayAbility.cpp#L31-L253)
 - **问题分析**：
-  1. `UMobaGameplayAbility` 作为所有技能的根基类，却在 `ActivateAbility` 里写死了单一流程：**停步 -> 客户端发送瞄准方向 `TargetData` -> 转向 -> 播蒙太奇 -> `WaitGameplayEvent` -> 球体 `Overlap`**。未来开发瞬发 Buff、移动施法（不打断移动）、地面定点召唤（如米莱狄机械仆从）、多段投射物（如海诺远程法球）或 AI 小兵技能时，不得不绕开甚至推翻基类。
+  1. `UMobaGameplayAbility` 作为所有技能的根基类，却在 `ActivateAbility` 里写死了单一流程：**停步 -> 客户端发送瞄准方向 `TargetData` -> 转向 -> 播蒙太奇 -> `WaitGameplayEvent` -> 球体 `Overlap`**。未来开发瞬发 Buff、移动施法（不打断移动）、地面定点召唤（如机械师机械仆从）、多段投射物（如法师远程法球）或 AI 小兵技能时，不得不绕开甚至推翻基类。
   2. `MobaGameplayAbility.cpp#L13,L63-L65` 直接 `#include "Framework/MobaPlayerController.h"` 并 `Cast<AMobaPlayerController>` 调用 `GetCombatAimDirection`，使 GAS 技能层强耦合具体玩家控制器类。
   3. `ApplyDamageToTarget`、`FindPawnOverlaps` 等核心辅助方法未暴露为 `BlueprintCallable`，`ResolveHit` 不是 `BlueprintNativeEvent`，导致蓝图技能很难复用 C++ 权威伤害通道。
 - **改造方案**：

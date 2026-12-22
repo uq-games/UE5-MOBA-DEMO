@@ -44,8 +44,8 @@ report.inspect('Layout','MOBA UI LAYOUT PASS 10/10',1,64)
 report.images('Layout','UI',10)
 regression=report.regressions()+report.counts['Craft']
 
-titles=["海诺 · 远程握杖","海诺 · 御风悬停","海诺 · 星盘发射","海诺 · 远程 Q 光矛","海诺 · W 折跃","海诺 · 近战命刃","海诺 · 近战反扫","海诺 · 近战 Q 旋击","海诺 · E 时空穹顶","六耳 · 普攻 A","六耳 · 普攻 B","六耳 · 普攻 C","六耳 · 强化跃砸","六耳 · Q 棍气与石脊","六耳 · W 立棍","六耳 · W 十字落击","六耳 · E 擎天巨棒","米莱狄 · 紫金权杖","米莱狄 · 普攻脉冲","米莱狄 · Q 飞行器扫描","米莱狄 · W 空投","米莱狄 · 仆从狂暴","米莱狄 · E 磁场蓄力","米莱狄 · E 奇点内爆"]
-extra={"D_Traverse":"海诺 · 折跃末段","D_Run":"海诺 · 近战跑动","D_Critical":"海诺 · 顺扫暴击","D_SpearHit":"海诺 · 远程 B 命中","D_Leap":"六耳 · 强普腾跃","D_Advance":"六耳 · W 下落","D_Heat0":"六耳 · 0 心能","D_Heat30":"六耳 · 30 心能","D_Heat60":"六耳 · 60 心能","D_Pulse":"米莱狄 · 脉冲中段","D_Split":"米莱狄 · 子机分离","D_Merge":"米莱狄 · 机翼合并","D_Release":"米莱狄 · 奇点释放","D_CommandC":"米莱狄 · 第三次号令"}
+titles=["法师 · 远程握杖","法师 · 御风悬停","法师 · 星盘发射","法师 · 远程 Q 光矛","法师 · W 折跃","法师 · 近战命刃","法师 · 近战反扫","法师 · 近战 Q 旋击","法师 · E 时空穹顶","猴子 · 普攻 A","猴子 · 普攻 B","猴子 · 普攻 C","猴子 · 强化跃砸","猴子 · Q 棍气与石脊","猴子 · W 立棍","猴子 · W 十字落击","猴子 · E 擎天巨棒","机械师 · 紫金权杖","机械师 · 普攻脉冲","机械师 · Q 飞行器扫描","机械师 · W 空投","机械师 · 仆从狂暴","机械师 · E 磁场蓄力","机械师 · E 奇点内爆"]
+extra={"D_Traverse":"法师 · 折跃末段","D_Run":"法师 · 近战跑动","D_Critical":"法师 · 顺扫暴击","D_SpearHit":"法师 · 远程 B 命中","D_Leap":"猴子 · 强普腾跃","D_Advance":"猴子 · W 下落","D_Heat0":"猴子 · 0 心能","D_Heat30":"猴子 · 30 心能","D_Heat60":"猴子 · 60 心能","D_Pulse":"机械师 · 脉冲中段","D_Split":"机械师 · 子机分离","D_Merge":"机械师 · 机翼合并","D_Release":"机械师 · 奇点释放","D_CommandC":"机械师 · 第三次号令"}
 sheet=(ROOT/'Docs/Phase19/Visual_Reference_And_Scorecard.md').read_text(encoding='utf8')
 def notes19(heading):
     block=sheet.split(heading,1)[1].split('\n##',1)[0]
@@ -87,14 +87,14 @@ tbody tr:last-child{{color:#ffdf9f;font-weight:700}}table td:not(:first-child),t
 </style>
 <header><small>MOBADEMO　/　19　　UE 5.9　<span>专服 · 双客户端</span></small>
 <h1>同一场地，三种出手</h1>
-<nav><a href="#ocean">海诺</a><a href="#staff">心魔六耳</a><a href="#queen">米莱狄</a><a href="#extra">动作细节</a><a href="#review">首轮记录</a><a href="#checks">复测</a></nav></header>
+<nav><a href="#ocean">法师</a><a href="#staff">猴子</a><a href="#queen">机械师</a><a href="#extra">动作细节</a><a href="#review">首轮记录</a><a href="#checks">复测</a></nav></header>
 <div class="report"><div>
 <h2>从 {totals[1]:g} 到 {totals[3]:g} 分</h2>
 <p>两轮评分来自逐张对照。沿用基线的场景、镜头角度和臂长，按同一动作节点触发。角色的位移、手势、飘字与命中振动会造成帧间差异。点击可查看 1920 × 1080 原图，用左右键切换。</p>
-<p>终测的 16 种动作中，平台压缩采样偏差最大 <strong>{mark:.3f} ms</strong>，实机播放最大 <strong>{maximum:.3f} ms</strong>。主控与观察两端，腕骨到握点至多为海诺 <span class="measure">{grip[0]:.2f} cm</span>、米莱狄 <span class="measure">{grip[1]:.2f} cm</span>。</p>
+<p>终测的 16 种动作中，平台压缩采样偏差最大 <strong>{mark:.3f} ms</strong>，实机播放最大 <strong>{maximum:.3f} ms</strong>。主控与观察两端，腕骨到握点至多为法师 <span class="measure">{grip[0]:.2f} cm</span>、机械师 <span class="measure">{grip[1]:.2f} cm</span>。</p>
 <a href="../../Docs/Phase19/Visual_Reference_And_Scorecard.md">评分依据及返工记录 ↗</a></div>
 <div><h2>六项逐轮自评</h2>{scoretable}</div></div>"""
-for anchor,title,group in [('ocean','海诺 · 神杖与星轨',range(9)),('staff','心魔六耳 · 棍影与震地',range(9,17)),('queen','米莱狄 · 号令与电弧',range(17,24))]:
+for anchor,title,group in [('ocean','法师 · 神杖与星轨',range(9)),('staff','猴子 · 棍影与震地',range(9,17)),('queen','机械师 · 号令与电弧',range(17,24))]:
     body+=f'<h2 id="{anchor}">{title}</h2><section class="comparison">'
     for i in group:
         body+=f'<h3 id="shot{i+1:02d}">{i+1:02d}　{titles[i]}</h3>'

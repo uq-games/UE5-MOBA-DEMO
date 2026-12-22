@@ -86,7 +86,7 @@ html.append(f'<p>专项 {counts["Special"]} 项　历史回归 {sum(counts.value
 html.append(f'<p>2A1A3A 间隔 {gaps} 秒　音频组件创建请求 {len(voices["events"])} 次</p>')
 html.append(f'<p>客户端 {sounds} 种音效　专服 {ds} 次音频组件检查均为零</p>')
 html.append(f'<p>兵线首次造成外塔掉血 {damage[0]:.1f}，水晶掉血 {damage[1]:.1f}。清兵和外塔补刀由测试脚本完成，清兵后没有传送单位。</p>')
-html.append(f'<p>河蟹满血归位时距初始出生点 {dist:.1f} cm。六耳穿过六只小兵，强化普攻和 W 对目标各命中一次，伤害为 {hits[0]} 和 {hits[1]}。</p>')
+html.append(f'<p>河蟹满血归位时距初始出生点 {dist:.1f} cm。猴子穿过六只小兵，强化普攻和 W 对目标各命中一次，伤害为 {hits[0]} 和 {hits[1]}。</p>')
 html.append('<nav>'+ '　'.join(f'<a href="#phase{i}">Phase {i}</a>' for i in range(17,10,-1))+'</nav>')
 html.append('<details open><summary>清兵后沿中路推进的 X 坐标，单位为厘米</summary>')
 for k,v in paths.items():

@@ -109,7 +109,7 @@ def render(r, d, m):
     gaps = d["intervals"]["weak"]
     n = d["architecture"]["totals"]
     captions = [
-        ("海诺" if i < 9 else "心魔六耳" if i < 17 else "米莱狄") + " · " + v for i, v in enumerate(HEROES)
+        ("法师" if i < 9 else "猴子" if i < 17 else "机械师") + " · " + v for i, v in enumerate(HEROES)
     ]
     featured = [11, 7, 17]
     figures = [
@@ -131,7 +131,7 @@ def render(r, d, m):
         rows.append((TITLES[key], key + ".log", d["worlds"][key], r.counts[key], count))
     rows.append(("本轮合计", "", total, d["pieChecks"], d["captures"]))
     measured = []
-    for key, title in [("ocean19", "海诺"), ("queen19", "米莱狄")]:
+    for key, title in [("ocean19", "法师"), ("queen19", "机械师")]:
         a = d["visual"][key]
         measured.append(
             (
@@ -161,7 +161,7 @@ def render(r, d, m):
     <div class="pair"><div><h3>双端实拍</h3>
     {table(["英雄", "主控帧", "观察帧", "最大握距 cm", "峰值偏差 ms"], measured)}
     <p class="fine">0.32 倍游戏时钟，按 14 个实战通知和两个手势节点核对 16 段动作。观察端仅统计目标可见帧。</p></div>
-    <div><h3>海诺 · 领域与回溯</h3>
+    <div><h3>法师 · 领域与回溯</h3>
     <p>先解决主控端重复播放，再修回溯的抬手轨迹。计入混合首帧，领域峰值落在 {peaks["Domain"]["at"]:.5f} 秒，目标 1.50 秒。回溯峰值落在 {peaks["Rewind"]["at"]:.5f} 秒，目标 0.18 秒。</p>
     <p>Phase 19 同机位自评为 37 → 79.5 → 89.5。本轮直接报告实机测量，不重复打分。</p></div></div>
     {nav(pages)}
@@ -170,8 +170,8 @@ def render(r, d, m):
     {timing(r, dict(metrics=m))}
     {band("04", "弱网下的输入与命中", "network")}
     <div class="pair"><div><h3>四条实际出站连接</h3><p>选人前设置单向 90 ± 15 ms，随机丢包 2%。本机 PIE 共报丢失 {w["outLost"]:,} / {w["outPackets"]:,} 包。RTT 中位数 {w["medianRttMs"]:.2f} ms，P95 为 {w["p95RttMs"]:.2f} ms。</p>
-    <p>六耳 W → F → Q → F → E → F 共六套，{w["impacts"]} 次命中，每套 1,246 点。相邻命中间隔中位数 {gaps["p50"]:.4f} 秒，最长 {gaps["longest"]:.4f} 秒。</p></div>
-    <div><h3>主控预测与服务端结算</h3><p>两次 W 和两次 E，海诺的穿行、领域和回溯在主控和专服各播放两次。满级米莱狄 W 充能时间只同步给主控。验证六次磁场脉冲和最终引爆。</p>
+    <p>猴子 W → F → Q → F → E → F 共六套，{w["impacts"]} 次命中，每套 1,246 点。相邻命中间隔中位数 {gaps["p50"]:.4f} 秒，最长 {gaps["longest"]:.4f} 秒。</p></div>
+    <div><h3>主控预测与服务端结算</h3><p>两次 W 和两次 E，法师的穿行、领域和回溯在主控和专服各播放两次。满级机械师 W 充能时间只同步给主控。验证六次磁场脉冲和最终引爆。</p>
     <p>敌方命中后 {d["recovery"]["bothClearedMs"]:.1f} ms 观测到双方的恢复预览均清空。满包合鞋三次，每次扣 150 金。</p></div></div>
     {nav([("按键时序 ↗", "WeakNet.html"), ("原始报告", "WeakNetReport.json"), ("复现与限制", "../../Docs/Phase20/Weak_Network.md")])}
     {panel("选人、技能和交易 · 9 张", r.gallery("Weak"))}

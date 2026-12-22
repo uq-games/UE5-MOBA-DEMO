@@ -6,8 +6,8 @@
 > 3. **支柱三（18C · 敌方 1v1 英雄 AI 迁入 UE5 `BehaviorTree + Blackboard`）**：将现有 296 行单函数定时器 [MobaHeroAIController.cpp](../../Source/MobaDemo/Private/AI/MobaHeroAIController.cpp) 升级为可视化 UE5 `BB_MobaHeroBot` + `BT_MobaHeroBot`，实现全项目三类 AI（兵线/仆从、野怪、敌方英雄）100% Behavior Tree 统一；补齐避开敌方水晶射程、残血优先按 D 恢复或吃己方塔后血包、自动合成高级鞋、远程走 A 拉扯；同时顺手修掉 Phase 17 遗留的 2 个微瑕（水晶背后仆从找建筑兜底、外塔血条避开顶部比分栏）；
 > 4. **支柱四（18D · 编译审计、专项实机截图验收与全量历史回归门禁）**。
 >
-> **后续安排声明**：三英雄视觉/刀光/武器握持与海诺米莱狄动作大改留至紧随其后的 **Phase 19（美术表现巅峰大改）**，独立无头专服/客户端打包、弱网验真与 `README.md` 留至 **Phase 20（1.0 正式封版）**。本阶段聚焦玩法收口，不做海诺/米莱狄动画序列与刀光材质改动，保持职责高度内聚。
-> **增量保留声明**：严禁执行 `git reset --hard` 或 `git clean`；严格保留 Phase 11~17 已验证的 12 GA 架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 15 纯 SFX 音效、Phase 16 六耳重塑动作与朱漆金箍棒、Phase 17 兵线/野怪 BT 与 MOBA 2-通道碰撞矩阵。
+> **后续安排声明**：三英雄视觉/刀光/武器握持与法师机械师动作大改留至紧随其后的 **Phase 19（美术表现巅峰大改）**，独立无头专服/客户端打包、弱网验真与 `README.md` 留至 **Phase 20（1.0 正式封版）**。本阶段聚焦玩法收口，不做法师/机械师动画序列与刀光材质改动，保持职责高度内聚。
+> **增量保留声明**：严禁执行 `git reset --hard` 或 `git clean`；严格保留 Phase 11~17 已验证的 12 GA 架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 15 纯 SFX 音效、Phase 16 猴子重塑动作与朱漆金箍棒、Phase 17 兵线/野怪 BT 与 MOBA 2-通道碰撞矩阵。
 
 ---
 
@@ -55,8 +55,8 @@
      - 原子移除所有被消耗小件的 `FActiveGameplayEffectHandle` 与 `EquippedItems` 槽位，应用高级鞋的永久 GE 并将高级鞋放回首个被替换小件的原槽位（或末尾），扣减差价金币，调用 `OnRep_Wallet()` 与 `OnRep_Inventory()`；
      - 出售高级鞋（`Sell(Index)`）按高级鞋总价 × `SellRefundRatio (0.7f)` 退款。
    - **更新 `Recommended()` 推荐逻辑**：
-     - 物理英雄（六耳）推荐路径：`Item_IronSword` → `Item_SwiftBoots` → 合成 `Item_WarBoots` → 补核心基础装；
-     - 法术英雄（海诺/米莱狄）推荐路径：`Item_SpellBook` → `Item_SwiftBoots` → 合成 `Item_ArcaneBoots` → 补核心基础装；
+     - 物理英雄（猴子）推荐路径：`Item_IronSword` → `Item_SwiftBoots` → 合成 `Item_WarBoots` → 补核心基础装；
+     - 法术英雄（法师/机械师）推荐路径：`Item_SpellBook` → `Item_SwiftBoots` → 合成 `Item_ArcaneBoots` → 补核心基础装；
      - 商店槽位（`UMobaShopSlot`）与左中快购（`UMobaHUDWidget`）统一读取 `EffectiveCost(Id)` 显示实际应付金币（合成件可清晰标注合成差价与配方提示）。
 
 ---
@@ -114,8 +114,8 @@
         - 安全位置血量 `< 65%` 且 D 键「恢复」就绪 → 主动施放 `Ability.Utility.Recovery`（并尽量拉开与敌方英雄距离避免被打断）；
         - 血量 `< 50%` 且己方塔后 `AMobaHealPackActor` 可用 → 优先走过去吃血包；
         - 血量 `< 32%` 且无血包/无恢复 → 退至安全处施放回城或走回泉水；
-     4. **目标选择与远程拉扯**：保留残血小兵补刀权重 + 敌方英雄压制 + 敌方建筑推进；远程英雄（海诺远程态/米莱狄）在普攻冷却间隔或被近战贴脸时自动向安全侧微幅拉扯走位，不再原地站桩对撸；
-     5. **保留并规整三英雄技能释放**：六耳 `Q/W(蓄力释放)/E/强普`、海诺 `Q/W/安全锚点 E`、米莱狄 `Q(自动二段分裂)/W/E` 均通过统一 `UMobaBTT_HeroBotCombat` 任务清晰调度。
+     4. **目标选择与远程拉扯**：保留残血小兵补刀权重 + 敌方英雄压制 + 敌方建筑推进；远程英雄（法师远程态/机械师）在普攻冷却间隔或被近战贴脸时自动向安全侧微幅拉扯走位，不再原地站桩对撸；
+     5. **保留并规整三英雄技能释放**：猴子 `Q/W(蓄力释放)/E/强普`、法师 `Q/W/安全锚点 E`、机械师 `Q(自动二段分裂)/W/E` 均通过统一 `UMobaBTT_HeroBotCombat` 任务清晰调度。
    - **行为树分支结构（`BT_MobaHeroBot`）**：
      - `Root`（挂 `UMobaBTS_HeroBotEvaluate`）→ `Selector`：
        1. `Blocked`（死亡/硬控/比赛结束停步）
@@ -124,7 +124,7 @@
        4. `CombatAndPush`（`UMobaBTT_HeroBotCombat`：按射程放技能/普攻/走 A 推进）
 
 ### 3.2 顺手修复 Phase 17 验收记录的 2 个微瑕
-1. **[MobaMinionAIController.cpp](../../Source/MobaDemo/Private/AI/MobaMinionAIController.cpp#L95-L101) `NextGoal()` 水晶背后兜底**：若沿 `Forward` 方向找不到任何存活敌方建筑（例如米莱狄把仆从空投在敌方水晶背后），自动回退选取场上距离最近的存活敌方建筑，绝不发呆。
+1. **[MobaMinionAIController.cpp](../../Source/MobaDemo/Private/AI/MobaMinionAIController.cpp#L95-L101) `NextGoal()` 水晶背后兜底**：若沿 `Forward` 方向找不到任何存活敌方建筑（例如机械师把仆从空投在敌方水晶背后），自动回退选取场上距离最近的存活敌方建筑，绝不发呆。
 2. **外塔头顶血条防顶部比分栏遮挡**：在 [MobaHealthBarWidget.cpp](../../Source/MobaDemo/Private/UI/MobaHealthBarWidget.cpp) 中，对屏幕投影后落入顶部比分栏矩形禁区（如屏幕顶部 `Y < 76px` 且靠近水平中轴）的建筑血条做轻量向下夹紧（Clamp），消除 [P17_01](../../Saved/Phase17_Verification/P17_01_MidWaveCleared_PushToTower.png) 中外塔血条左端被顶部比分栏微压的视觉瑕疵。
 
 ---
@@ -154,7 +154,7 @@
    - **场景 3 · 敌方 1v1 英雄 `BT_MobaHeroBot` 实战验收（SoloBot 专服模式）**：
      - 启动 SoloBot 对局，硬断言敌方英雄控制器 `BrainComponent` 为运行中的 `UBehaviorTreeComponent` 且加载了 `BT_MobaHeroBot`；
      - 验证 AI 英雄能：自动购买基础装并合成高级鞋、在血量偏低时主动施放 D 键恢复或走去吃己方塔后血包、识别敌方水晶射程主动后撤不白送、正常对线补刀/施放技能与玩家交锋；
-     - 验证米莱狄把 W 仆从丢在敌方水晶背后也能掉头打水晶；
+     - 验证机械师把 W 仆从丢在敌方水晶背后也能掉头打水晶；
      - 抓取实机图：**`P18_04_HeroBot_BT_CombatAndRecovery.png`**、**`P18_05_TowerBar_ClearOfScoreboard.png`**。
 3. **全量历史回归（零回退硬门禁）**：
    - 完整跑通并全过：`Test17AIBTPatienceCollision.py`（47）、`Test16LiuErAnim.py`（43）、`Test15AudioAndCloth.py`（45 + `Verify15Voices.py`）、`Test14ComboAINexus.py`（47）、`Test13FeelAndVFX.py`（71）、`Test12Polish.py`（121）、`Test11Overhaul.py`（70）、`Test10Core.py`（149）、`TestKeyboard.py`（58，含新增 D 键校验）。

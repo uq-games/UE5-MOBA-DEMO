@@ -77,7 +77,7 @@ def build_trace(out,data,logname='Weak.log'):
                     f'<td>{rtt:.1f}</td><td>{sum(t["outBytes"] for t in q)/1024:.1f}</td></tr>')
     critical=cases['expire20']['expiry']['visibleSeconds']*1000
     page="""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1"><title>六耳输入时序 · MobaDemo 1.0</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1"><title>猴子输入时序 · MobaDemo 1.0</title>
     <style>
     *{box-sizing:border-box}body{margin:0;color:#d4e2e9;background:#0a151e;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif}
     main{max-width:1110px;margin:auto;padding:40px 24px 68px}h1{font-size:clamp(29px,4.8vw,46px);line-height:1.25;margin:.4em 0;color:white}

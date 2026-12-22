@@ -1,12 +1,12 @@
 # Phase 17 兵线/野怪 UE5 Behavior Tree 重构、野怪耐心条与 MOBA 碰撞轨道矩阵规范
 
 > **文档定位**：本规范一次性彻底根治实机暴露的三大核心玩法底层问题，并按商业级 UE 5.9 MOBA 架构标准完成工程化升级：
-> 1. **支柱一（17A · MOBA 2-通道碰撞轨道矩阵 & 技能位移防撞兵丢伤）**：建立清晰的 UE5 碰撞轨道体系（地形/建筑 Block 一切；小兵/仆从/野怪互 Block；英雄与所有活体单位 Overlap 零阻挡），并让英雄位移/跃击扫掠严格只检测地形与建筑，彻底根除六耳浮空跃砸撞小兵胶囊体导致伤害丢失；
-> 2. **支柱二（17B · 兵线小兵与米莱狄仆从 UE5 `BehaviorTree + Blackboard` 架构升级）**：淘汰易触发左右振荡的旧 `Think()` 定时器，改用标准 UE5 `UBehaviorTree` + `UBlackboardData` + 自定义 C++ `UBTService` / `UBTDecorator` / `UBTTaskNode` 实现确定性中路推进、活体目标刷新、塔边自适应投影与前向防卡死，彻底根治“中路清完敌兵后我方小兵/仆从原地巡逻不动”；
+> 1. **支柱一（17A · MOBA 2-通道碰撞轨道矩阵 & 技能位移防撞兵丢伤）**：建立清晰的 UE5 碰撞轨道体系（地形/建筑 Block 一切；小兵/仆从/野怪互 Block；英雄与所有活体单位 Overlap 零阻挡），并让英雄位移/跃击扫掠严格只检测地形与建筑，彻底根除猴子浮空跃砸撞小兵胶囊体导致伤害丢失；
+> 2. **支柱二（17B · 兵线小兵与机械师仆从 UE5 `BehaviorTree + Blackboard` 架构升级）**：淘汰易触发左右振荡的旧 `Think()` 定时器，改用标准 UE5 `UBehaviorTree` + `UBlackboardData` + 自定义 C++ `UBTService` / `UBTDecorator` / `UBTTaskNode` 实现确定性中路推进、活体目标刷新、塔边自适应投影与前向防卡死，彻底根治“中路清完敌兵后我方小兵/仆从原地巡逻不动”；
 > 3. **支柱三（17C · 野怪 `BehaviorTree`、巡逻/追击范围限定、血条下“耐心条”与归零直返初始出生点）**：永久锁定野怪初始出生坐标 `SpawnHome`（绝不被巡逻受击覆写），基于 `BT_MobaNeutralCreep` 实现有界巡逻、超范围/丢视野耐心快速衰减、头顶血条正下方实时显示琥珀色 `PatienceProgressBar`，耐心归零后免疫打断、高速回血并沿 NavMesh 径直返回初始出生点 `SpawnHome`；
 > 4. **支柱四（17D · 全场景专项 PIE 实机验收、编译审计与全量历史回归门禁）**。
 >
-> **增量保留声明**：严格保留 Phase 11~16 已验证的 12 GA 拆分架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 14 `2A1A3A` 连招与水晶反击、Phase 15 纯 SFX 分层音效与六耳立棍披风、Phase 16 六耳 7 招重塑与朱漆鎏金棒；**严禁**执行 `git reset --hard` 或 `git clean`。
+> **增量保留声明**：严格保留 Phase 11~16 已验证的 12 GA 拆分架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 14 `2A1A3A` 连招与水晶反击、Phase 15 纯 SFX 分层音效与猴子立棍披风、Phase 16 猴子 7 招重塑与朱漆鎏金棒；**严禁**执行 `git reset --hard` 或 `git clean`。
 
 ---
 
@@ -43,7 +43,7 @@
 | **地形 / 墙体 / 护栏** | `WorldStatic` | Block | Block | **Block** | **Block** |
 | **防御塔 / 水晶**（`AMobaStructureBase`） | `WorldDynamic` | Block | Block | **Block** | **Block** |
 | **玩家英雄**（`AMobaHeroCharacter` 胶囊体） | `ECC_Pawn` | **Block** | **Block** | **Overlap** | **Overlap** |
-| **兵线小兵 / 米莱狄仆从 / 中立野怪**（`AMobaMinionCharacter` 及子类胶囊体） | `ECC_MobaCreep` | **Block** | **Block** | **Overlap** | **Block** |
+| **兵线小兵 / 机械师仆从 / 中立野怪**（`AMobaMinionCharacter` 及子类胶囊体） | `ECC_MobaCreep` | **Block** | **Block** | **Overlap** | **Block** |
 | **草丛区域**（`AMobaBushVolume`） | QueryOnly | Ignore | Ignore | **Overlap** | **Overlap** |
 | **血包拾取区**（`AMobaHealPackActor`） | QueryOnly | Ignore | Ignore | **Overlap** | Ignore（仅英雄拾取） |
 
@@ -70,7 +70,7 @@
 
 ---
 
-## 2. 支柱二 · 兵线小兵与米莱狄仆从 UE5 `BehaviorTree + Blackboard` 重构（Phase 17B）
+## 2. 支柱二 · 兵线小兵与机械师仆从 UE5 `BehaviorTree + Blackboard` 重构（Phase 17B）
 
 ### 2.1 架构设计（标准 UE5 `AIModule`：C++ 节点内核 + 编辑器可调试 BT/BB 资产）
 1. **模块依赖更新**：在 `Source/MobaTools/MobaTools.Build.cs` 中添加 `"AIModule"`（如构建图表可视化节点需要，可按需引入 `"BehaviorTreeEditor"` / `"AIGraph"`，确保 Editor 编译 0 警告且 runtime 模块零编辑器依赖）。
@@ -81,12 +81,12 @@
    - `bBlocked`（`Bool`）：硬控、死亡、比赛结束或召唤物落地激活中（`State.Summon.Activating`）；
    - `bInAttackRange`（`Bool`）：当前 `CombatTarget` 是否处于自身普攻射程内。
 3. **自定义 C++ 行为树节点**（置于 `Source/MobaDemo/Public/AI/` & `Private/AI/`，纯服务端权威运行）：
-   - **`UMobaBTS_MinionEvaluate : public UBTService`**（默认刷新间隔 `0.15s`，米莱狄仆从/小兵共用，通过虚方法或 Controller 接口解耦）：
+   - **`UMobaBTS_MinionEvaluate : public UBTService`**（默认刷新间隔 `0.15s`，机械师仆从/小兵共用，通过虚方法或 Controller 接口解耦）：
      1. **状态门禁**：若单位死亡、`IsMoveCommandBlocked()` 或持有 `State.Summon.Activating`，写 `bBlocked = true`、清空 `CombatTarget` 并返回；
      2. **彻底修复死目标与 `EngagementOrigin` 锁死 Bug**：
         - 检查当前 `Target`：若 `!IMobaCombatUnitInterface::CanAttack(Unit, Target)`（**注意：死亡尸体 `IsTargetableForCombat() == false`，立刻视为失效！**）或丢失视野或超距，**必须立即清空 `Target` 并重置 `EngagementOrigin`**，绝不允许拿旧战点的 `EngagementOrigin` 去拒绝中路之后的敌方防御塔与下一波兵线！
         - 仅对**追击敌方英雄**应用 `LeashDistance` 拉扯上限（防止小兵被英雄引去满图绕圈）；对**沿兵线前方的敌方小兵与敌方建筑**永不因旧战点 `LeashDistance` 丢仇恨！
-     3. **目标优先级**：调用 Controller 的 `SelectPriorityTarget()`（米莱狄仆从优先打带 `State.Mark.MiladyUlt` 的标记目标，其次最近非建筑敌方单位）→ 协防攻击己方英雄的敌方英雄（`AssistUntil`）→ `IMobaCombatUnitInterface::FindTarget(*Unit, AggroRadius, false)`（小兵 > 建筑 > 英雄）；
+     3. **目标优先级**：调用 Controller 的 `SelectPriorityTarget()`（机械师仆从优先打带 `State.Mark.MiladyUlt` 的标记目标，其次最近非建筑敌方单位）→ 协防攻击己方英雄的敌方英雄（`AssistUntil`）→ `IMobaCombatUnitInterface::FindTarget(*Unit, AggroRadius, false)`（小兵 > 建筑 > 英雄）；
      4. **确定性中路推进链（根治“清完中路兵线后原地巡逻”）**：
         - 计算沿己方推进方向 `Forward = (Blue ? +1 : -1)` 的有效下一目标：
           - 遍历 `Route` 时，自动跳过：无效指针、**已摧毁的 `AMobaStructureBase`（`IsUnitDead()`）**、已越过（`(Goal.X - Self.X) * Forward <= 60.f`）或已抵达验收半径内的中间纯路标；
@@ -96,7 +96,7 @@
      - 实时响应 `bBlocked` 变化自动中止移动/攻击分支；
      - 实时响应 `bInAttackRange` 与 `CombatTarget` 变化，进射程秒停步开打、目标死亡或出射程秒切推进/追击！
    - **`UMobaBTT_MinionAttack : public UBTTaskNode`**：
-     - 停止移动、面向 `CombatTarget`、按 `AttackInterval`（含米莱狄狂暴 `State.Buff.MechFrenzy` 0.5× 攻速）触发 `Ability.Attack.Basic` 并播攻击动画，同步累加 `AttackCount`（**严格保持 `GetAttackCount()` 与 `IsBetweenAttacks()` 接口行为与 Phase 14 兼容**）。
+     - 停止移动、面向 `CombatTarget`、按 `AttackInterval`（含机械师狂暴 `State.Buff.MechFrenzy` 0.5× 攻速）触发 `Ability.Attack.Basic` 并播攻击动画，同步累加 `AttackCount`（**严格保持 `GetAttackCount()` 与 `IsBetweenAttacks()` 接口行为与 Phase 14 兼容**）。
    - **`UMobaBTT_MinionAdvance : public UBTTaskNode`**：
      - 朝 `CombatTarget`（追击）或 `LaneGoalActor`（中路推塔）平滑推进：
      - **自适应塔边/建筑投影**：若目标是 `AMobaStructureBase`，不再写死可能落进 `NavBlocker` 边缘的单一小半径，而是按扇形角度（结合 `Unit.GetUniqueID()` 分散站位）从 `CombatRadius + CapsuleRadius + 30` 到 `+95 cm` 逐档投影到合法 NavMesh 点，确保每只近战兵/远程兵/仆从都能找到建筑外圈可走且在普攻射程内的攻击点；
@@ -174,22 +174,22 @@
    - `python Scripts\AuditPhase.py 9` → **`Violations = 0`**；
    - `Scripts/TestEditorStartup.py` 全通过。
 2. **Phase 17 专项双端专服 PIE 验收（`Scripts/Test17AIBTPatienceCollision.py`）**：
-   - **场景 1 · 中路清兵后无停滞无缝推塔（BT 兵线 + 米莱狄仆从）**：
-     - 蓝红双方各刷出一波真实兵线在中路 `X ≈ 0` 正面交锋（另召唤米莱狄机械仆从参战）；
+   - **场景 1 · 中路清兵后无停滞无缝推塔（BT 兵线 + 机械师仆从）**：
+     - 蓝红双方各刷出一波真实兵线在中路 `X ≈ 0` 正面交锋（另召唤机械师机械仆从参战）；
      - 确认小兵与仆从的 `BrainComponent` 均为运行中的 `UBehaviorTreeComponent` 且加载了 `BT_MobaLaneMinion`；
-     - 清掉红方全部中路小兵后，**不做任何人工传送**，连续追踪蓝方全部存活小兵与米莱狄仆从：硬断言在清兵后持续朝红方外塔前进（`X` 单调增长、无原地左右巡逻停滞），并成功推进至红方外塔射程内对红方外塔造成真实伤害；摧毁红方外塔后继续无缝推进攻击红方水晶！
+     - 清掉红方全部中路小兵后，**不做任何人工传送**，连续追踪蓝方全部存活小兵与机械师仆从：硬断言在清兵后持续朝红方外塔前进（`X` 单调增长、无原地左右巡逻停滞），并成功推进至红方外塔射程内对红方外塔造成真实伤害；摧毁红方外塔后继续无缝推进攻击红方水晶！
      - 截取实机图：`P17_01_MidWaveCleared_PushToTower.png`、`P17_02_TowerDown_PushToNexus.png`。
    - **场景 2 · 野怪 BT 巡逻限界、血条下“耐心条”衰减与归零直返初始点**：
      - 确认河蟹与精英怪运行 `BT_MobaNeutralCreep`；记录初始出生点 `SpawnHome`；
      - 河蟹先正常巡逻离开 `SpawnHome` 一段距离后（确保 `Dist2D(Loc, SpawnHome) > 80 cm`），英雄攻击河蟹并将其持续风筝引出领地范围：
        - 硬断言客户端头顶 `PatienceProgressBar` 变为可见且百分比随追击超出范围从 `~1.0` 连续快速下降至 `< 0.5` 再到 `0.0`（抓取衰减中截图 **`P17_03_Neutral_PatienceDraining.png`**，清晰拍到血条正下方可见的琥珀色耐心条！）；
        - 耐心归零后，硬断言进入返航状态（忽略中途补刀拉扯、血量快速回复），并**最终回到初始出生点 `SpawnHome`（`Dist2D < 70 cm`，而非挨打位置！）**，血量 100% 回满且 `PatienceProgressBar` 重新折叠隐藏（抓取归位截图 **`P17_04_Neutral_ReturnedToSpawnHome.png`**）。
-   - **场景 3 · MOBA 碰撞轨道矩阵 + 六耳浮空跃砸穿兵零丢伤**：
+   - **场景 3 · MOBA 碰撞轨道矩阵 + 猴子浮空跃砸穿兵零丢伤**：
      - 硬校验实机运行态碰撞通道：
        - 英雄胶囊体：`ObjectType == ECC_Pawn`，对 `WorldStatic / WorldDynamic == Block`，对 `ECC_Pawn / ECC_MobaCreep == Overlap`；
        - 小兵/仆从/野怪胶囊体：`ObjectType == ECC_MobaCreep`，对 `WorldStatic / WorldDynamic / ECC_MobaCreep == Block`，对 `ECC_Pawn == Overlap`；
        - 英雄可直接无阻挡穿过己方与敌方小兵堆/敌方英雄，但仍被防御塔与桥面边缘阻挡；
-       - **六耳浮空穿兵重砸硬验收**：在六耳与敌方海诺之间的路径及落点处密集摆放 4~6 只敌方/己方小兵，分别释放 **六耳强化普攻跃击（Leap）** 与 **W 立棍冲霄撼岳跃砸（Advance）** 从小兵头顶直砸目标：硬断言 `AdvanceKinetic` 全程不因小兵碰撞中断、落地精准到达目标点、**伤害 100% 稳定结算（零吞伤害！）**，同时贴塔施放 W 仍被防御塔合法截停不穿塔！
+       - **猴子浮空穿兵重砸硬验收**：在猴子与敌方法师之间的路径及落点处密集摆放 4~6 只敌方/己方小兵，分别释放 **猴子强化普攻跃击（Leap）** 与 **W 立棍冲霄撼岳跃砸（Advance）** 从小兵头顶直砸目标：硬断言 `AdvanceKinetic` 全程不因小兵碰撞中断、落地精准到达目标点、**伤害 100% 稳定结算（零吞伤害！）**，同时贴塔施放 W 仍被防御塔合法截停不穿塔！
        - 抓取实机图：**`P17_05_LiuEr_LeapOverMinions_FullHit.png`**、**`P17_06_LiuEr_W_OverMinions_FullHit.png`**。
 3. **全量历史回归（零回退硬门禁）**：
    - 完整跑通并全过：`Test16LiuErAnim.py`（43）、`Test15AudioAndCloth.py`（45 + `Verify15Voices.py`）、`Test14ComboAINexus.py`（47）、`Test13FeelAndVFX.py`（71）、`Test12Polish.py`（121）、`Test11Overhaul.py`（70）、`Test10Core.py`（149）、`TestKeyboard.py`（58）。

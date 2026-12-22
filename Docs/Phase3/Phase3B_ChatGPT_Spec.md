@@ -23,7 +23,7 @@
    - `Shield` 抵消伤害与 `IncomingDamage` 清零必须统一收敛在 `UMobaAttributeSet::PostGameplayEffectExecute`（`PreAttributeChange` 仅做 Clamp）；
    - 严禁在 C++ 使用 `ConstructorHelpers` 或 `SNew(...)`，所有图标、GE、粒子与商店面板排版均由蓝图/DataAsset/UMG 承担。
 2. **可拓展性与容错要求**：
-   - 护盾吸收后暴露可扩展钩子（如 `NotifyShieldAbsorbedDamage` 或多播委托，供 Phase 5A「心魔六耳」Q 护盾触发反击效果复用）；
+   - 护盾吸收后暴露可扩展钩子（如 `NotifyShieldAbsorbedDamage` 或多播委托，供 Phase 5A「猴子」Q 护盾触发反击效果复用）；
    - 外部 `MonsterForSurvivalGame` 资产在挂载前先验证网格与骨骼动画序列加载无报错；若某段动画在 UE 5.9 存在异常，安全替换同包已验证序列或启用简明基础状态机并在 `Progress_Ledger.md` 记明。
 
 ---
@@ -140,7 +140,7 @@
 ## 6. 明确排除范围（留到 Phase 4 / 5 / 6）
 
 - 草丛隐身、视野半径、战争迷雾与 `IsNetRelevantFor` 网络断流（Phase 4）
-- 英雄选择界面与钟无艳/心魔六耳/海诺/米莱狄技能（Phase 5）
+- 英雄选择界面与钟无艳/猴子/法师/机械师技能（Phase 5）
 - 装备合成配方树（Phase 3B 只做单件直购与出售）
 - 小地图 UI（Phase 6）
 

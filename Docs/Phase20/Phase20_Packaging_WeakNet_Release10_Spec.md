@@ -23,10 +23,10 @@
    - 在双客户端 Dedicated Server PIE 中注入引擎原生网络模拟参数：**`Net PktLag=90`、`Net PktLagVariance=15`、`Net PktLoss=2`**（往返约 180~210ms、2% 随机丢包，模拟真实国内跨省公网弱网）；
    - 实测并硬断言以下核心高频场景在弱网下**无死锁、无吞键、无永久脱同步**：
      1. 英雄选人锁定与进局同步；
-     2. 六耳 `W → F → Q → F → E` 连招与输入缓冲（验证 `0.22s` 缓冲窗口在 90ms 单向延迟下仍能顺畅触发并正确结算伤害，无丢伤、无卡死在 `State.Combat.Casting`）；
+     2. 猴子 `W → F → Q → F → E` 连招与输入缓冲（验证 `0.22s` 缓冲窗口在 90ms 单向延迟下仍能顺畅触发并正确结算伤害，无丢伤、无卡死在 `State.Combat.Casting`）；
      3. D 键「恢复」触发、虚血条显示与受敌方英雄攻击立即打断收敛；
-     4. 海诺远程 Q 穿透、W 切态立锚点、E 领域回溯；
-     5. 米莱狄 Q 分裂飞行器、W 空投机械仆从、E 磁场引爆；
+     4. 法师远程 Q 穿透、W 切态立锚点、E 领域回溯；
+     5. 机械师 Q 分裂飞行器、W 空投机械仆从、E 磁场引爆；
      6. 商店 4+3 合成购买高级鞋（Reliable RPC 扣差价无重复扣款、无丢包卡交易锁 `bTrading`）。
 2. **针对性韧性修补**：
    - 若在弱网测试中暴露任何因 RTT 导致的预测动画双播、目标数据超时过短（如 `AimDataTimeoutSeconds`）、或客户端临时状态未及时清理的问题，做最小侵入、干净的权威修复并复测通过。
@@ -52,11 +52,11 @@
 
 ## 3. 支柱三 · Dedicated Server 性能与战争迷雾带宽量化剖析（Phase 20C）
 
-编写自动化采样脚本（`Scripts/Test20Metrics.py`），在标准 1v1 中路兵线 + 野怪 + 米莱狄 5 仆从 + 三英雄交锋场景下采集**真实、可复现的量化工程指标**并输出至 `Saved/Phase20_Verification/MetricsReport.json`：
+编写自动化采样脚本（`Scripts/Test20Metrics.py`），在标准 1v1 中路兵线 + 野怪 + 机械师 5 仆从 + 三英雄交锋场景下采集**真实、可复现的量化工程指标**并输出至 `Saved/Phase20_Verification/MetricsReport.json`：
 1. **战争迷雾 `IsNetRelevantFor` 视野裁剪有效性量化**：
    - 统计敌方英雄/小兵/野怪在**视野外（草丛/远端迷雾） vs 视野内**时，Dedicated Server 对客户端复制的 Actor 相关数量对比（验证视野外零泄露、零冗余同步）；
 2. **同屏战斗服务端/客户端帧时基线**：
-   - 记录中路两波兵（6~12 兵）+ 5 只米莱狄仆从 + 2 只野怪（三套 Behavior Tree 全开）+ 双英雄放技能混战期间的平均帧时、P95 帧时及 UObject/Actor/AudioComponent 稳态计数（确认长时间战斗无内存/组件泄漏）；
+   - 记录中路两波兵（6~12 兵）+ 5 只机械师仆从 + 2 只野怪（三套 Behavior Tree 全开）+ 双英雄放技能混战期间的平均帧时、P95 帧时及 UObject/Actor/AudioComponent 稳态计数（确认长时间战斗无内存/组件泄漏）；
 3. **资产与质量门禁总计**：
    - 汇总最终源码规模、GA/BT/SFX/VFX 资产数量、`AuditPhase.py 9` 违规数（`0`）、全量自动化 PIE 检查总项数。
 
@@ -87,7 +87,7 @@
 1. **撰写高质量根目录 `README.md`**（面向游戏研发工程师与面试官，专业、精炼、真实可核验，严禁夸大未实测指标）：
    - **项目简介与核心对标**：UE 5.9 C++ + GAS + Dedicated Server 1v1 MOBA Demo（对标《王者荣耀·墨家机关道》）；
    - **系统架构总览（Mermaid 架构图）**：Hero ASC 在 `PlayerState` vs 非玩家 ASC 在自身、`IncomingDamage` Meta Attribute 闭环、Dedicated Server 权威与表现彻底分离、三套 UE5 Behavior Tree（兵线/野怪/敌方英雄）、MOBA 2-通道碰撞矩阵；
-   - **三英雄核心玩法与视听特色**：心魔六耳（2A1A3A 互消 + 150Hz 重塑动作 + 立棍/巨棒 + 赤金棍影）、海诺（远近同持神杖形态质变 + 穿透印记 + 3D 穹顶外塔回溯 + 300° 青金旋击刀光）、米莱狄（权杖指挥 + 分裂无人机连续激光 + 5 仆从军团 + 浩劫磁场内爆）；
+   - **三英雄核心玩法与视听特色**：猴子（2A1A3A 互消 + 150Hz 重塑动作 + 立棍/巨棒 + 赤金棍影）、法师（远近同持神杖形态质变 + 穿透印记 + 3D 穹顶外塔回溯 + 300° 青金旋击刀光）、机械师（权杖指挥 + 分裂无人机连续激光 + 5 仆从军团 + 浩劫磁场内爆）；
    - **关键工程难点与解决方案**：`IsNetRelevantFor` 战争迷雾真裁剪、C++ `OnRep_` 手动衔接、MOBA 碰撞防撞兵丢伤、150Hz 单调对拍与曲面刀光材质、70 组 CC0 纯 SFX 音频管线、装备合成差价抵扣、D 键恢复虚血预览、弱网联机韧性及 20D 架构解耦总结；
    - **量化验收与性能实测汇总**：直接引用 `Saved/Phase20_Verification/MetricsReport.json`、`Docs/Phase19/Visual_Reference_And_Scorecard.md` 与全量 PIE 回归实测数据；
    - **一键运行、打包与自动化验收命令指南**（注明 `Scripts/OpenMobaArena.ps1`、`AuditPhase.py 9`、SoloBot 与双端联机步骤）。

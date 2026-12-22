@@ -15,7 +15,7 @@ def build_timeline(out,data):
             <div class="bar"><i style="background:{colors[i]};width:{100*g['bytesPerSecond']/groups['lit']['bytesPerSecond']:.2f}%"></i></div>
             <span>{g['bytesPerSecond']/1000:.2f} kB/s</span><small>{g['bytesPerPacket']:.1f} B/包 · {g["frames"]} 帧 · {sum(g['relevant'])} 个相关目标</small></div>''')
     tabs,panels=[],[]
-    for i,(key,opponent) in enumerate([('staff20','六耳'),('fate20','海诺')]):
+    for i,(key,opponent) in enumerate([('staff20','猴子'),('fate20','法师')]):
         g=data['combat'][key]
         with (out/g['raw']['server']).open(encoding='utf8',newline='') as f:sv=list(csv.DictReader(f))
         with (out/g['raw']['client']).open(encoding='utf8',newline='') as f:cl=list(csv.DictReader(f))
@@ -33,7 +33,7 @@ def build_timeline(out,data):
                    max(int(s['onScreen']) for r,s in bin)]
             point.extend([[round(statistics.mean(v),3),round(max(v),3)] for v in values])
             series.append(point)
-        tabs.append(f'<button aria-pressed="{str(i==0).lower()}" aria-controls="{key}">米莱狄 × {opponent}</button>')
+        tabs.append(f'<button aria-pressed="{str(i==0).lower()}" aria-controls="{key}">机械师 × {opponent}</button>')
         rows=[]
         for section,label in [('full','全员同屏'),('sustained','持续交战')]:
             d=g[section]
@@ -61,7 +61,7 @@ def build_timeline(out,data):
         panels.append(f'''<section id="{key}" {"" if i==0 else "hidden"}>
           <div class="shots">{shots}</div>
           <h2>三套行为树同时运行</h2><p>共 {g["totalFrames"]:,} 帧 · {g["seconds"]:.1f} 秒 ·
-          满编同屏 {g["full"]["frames"]:,} 帧 · 受到伤害的次数为米莱狄 {g["heroHits"][0]}、{opponent} {g["heroHits"][1]}。</p>
+          满编同屏 {g["full"]["frames"]:,} 帧 · 受到伤害的次数为机械师 {g["heroHits"][0]}、{opponent} {g["heroHits"][1]}。</p>
           <div class="scroll"><table><thead><tr><th>窗口</th><th>测量项</th><th>帧数</th>
           <th>平均 ms</th><th>P95</th><th>P99</th><th>最大值</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
           <h2>逐秒均值</h2><p>包含开场和最后停止补充仆从的区间。拖动下方滑块或点击曲线可查看每一秒的峰值。</p>

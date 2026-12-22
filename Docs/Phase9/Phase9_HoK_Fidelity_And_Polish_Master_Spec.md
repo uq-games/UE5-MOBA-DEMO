@@ -13,13 +13,13 @@
 
 ### 1.2 三英雄官方资料与演示视频参考（必读说明）
 以下是三名英雄在《王者荣耀》中的官方详情页与 B 站演示/实战视频基准链接：
-- **心魔六耳（ID: `549`）**
+- **猴子（ID: `549`）**
   - 官网原文页：https://pvp.qq.com/web201605/herodetail/m/xinmoliuer.html
   - B 站演示视频：https://www.bilibili.com/video/BV1KC736sEcQ
-- **海诺（ID: `563`）**
+- **法师（ID: `563`）**
   - 官网原文页：https://pvp.qq.com/web201605/herodetail/m/563.html
   - B 站演示视频：https://www.bilibili.com/video/BV1kc411z7x6/ ｜ https://www.bilibili.com/video/BV1d84y1f7DB/
-- **米莱狄（ID: `504`）**
+- **机械师（ID: `504`）**
   - 官网原文页：https://pvp.qq.com/web201605/herodetail/m/504.html
   - B 站演示视频：https://www.bilibili.com/video/BV1KKNSeDE4h/
 
@@ -28,29 +28,29 @@
 ### 1.3 已冻结契约保护（严禁回退）
 1. **GAS & 网络权威红线**：英雄 ASC/AttributeSet 挂载于 `AMobaPlayerState`（`Mixed`），非玩家单位与召唤物/飞行器/锚点挂载于自身 Actor（`Minimal`）；伤害严格走 `Data.Damage` `SetByCaller` → `IncomingDamage` Meta Attribute → `PostGameplayEffectExecute`。
 2. **真视野隔离红线**：`IsNetRelevantFor` 真实通道裁决、草丛隐身（`State.InBush` / `State.Revealed`）与战争迷雾不得破坏；**9C 新增的 1v1 英雄 AI 在服务端索敌时必须严格调用 `UMobaVisionSubsystem::CanSee`，严禁无视野草丛透视作弊**。
-3. **2P Dedicated Server 联机零破坏**：现有 2P 真人选人双锁、`B` 键商店、`T` 键回城（含六耳二次 `T` 筋斗云）、`ServerTravel` 再来一局必须保持 100% 兼容。
+3. **2P Dedicated Server 联机零破坏**：现有 2P 真人选人双锁、`B` 键商店、`T` 键回城（含猴子二次 `T` 筋斗云）、`ServerTravel` 再来一局必须保持 100% 兼容。
 
 ---
 
 ## 2. 子阶段 9A：三英雄动作、平滑动力学位移与技能演出深度还原
 
 ### 2.0 现状违和硬伤诊断（全部必须在本子阶段根治）
-- `MobaHeroArt.py` / `MobaAssemble5B.py` / `MobaAssemble5C.py` 给三英雄绑错了大量动作（六耳 Q 播 `Cast`、W 蓄力 0.46s 后切回站立 `Idle`、米莱狄普攻回退成 `Cast`、米莱狄大招 E 播换弹 `Ability_Reload`、海诺大招播 `Recall`）。
-- 所有位移类技能（六耳强化 4 击突进、W 冲霄撼岳跃砸、E 终结冲刺、海诺 W 命途行游）目前均使用 **1 帧 `SetActorLocation` 瞬移**，毫无击飞抛物线或高速冲刺手感。
-- 海诺远程 Q 神杖使用的是压扁的 `/Engine/BasicShapes/Sphere`，而工程里已有真正的高精法杖模型 `Hainuo_PrototypeStaff`；海诺近战 Q 没有实体回旋刃往返飞行；六耳大招第一段没有金猴分身挥棍残影。
+- `MobaHeroArt.py` / `MobaAssemble5B.py` / `MobaAssemble5C.py` 给三英雄绑错了大量动作（猴子 Q 播 `Cast`、W 蓄力 0.46s 后切回站立 `Idle`、机械师普攻回退成 `Cast`、机械师大招 E 播换弹 `Ability_Reload`、法师大招播 `Recall`）。
+- 所有位移类技能（猴子强化 4 击突进、W 冲霄撼岳跃砸、E 终结冲刺、法师 W 命途行游）目前均使用 **1 帧 `SetActorLocation` 瞬移**，毫无击飞抛物线或高速冲刺手感。
+- 法师远程 Q 神杖使用的是压扁的 `/Engine/BasicShapes/Sphere`，而工程里已有真正的高精法杖模型 `Hainuo_PrototypeStaff`；法师近战 Q 没有实体回旋刃往返飞行；猴子大招第一段没有金猴分身挥棍残影。
 
 ### 2.1 通用服务端平滑动力学位移器（告别 1 帧瞬移）
 文件：[MobaHeroCharacter.h](../../Source/MobaDemo/Public/Character/MobaHeroCharacter.h) / [MobaHeroCharacter.cpp](../../Source/MobaDemo/Private/Character/MobaHeroCharacter.cpp)、[MobaHeroSkill.h](../../Source/MobaDemo/Public/Hero/MobaHeroSkill.h) / [MobaHeroSkill.cpp](../../Source/MobaDemo/Private/Hero/MobaHeroSkill.cpp)
 
 在 `AMobaHeroCharacter`（仅服务端权威步进，利用 `SetReplicateMovement(true)` + 高频 `ForceNetUpdate()` 与胶囊体 NavMesh 安全推进）实现统一动力学位移组件/方法，保留既有 `SafeDash` 路径安全采样算法并替换为分帧插值运动：
 1. **`StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds, TFunction<void()> OnComplete, TFunction<void()> OnInterrupted)`**：
-   - 用于直线高速突进（六耳强化普攻第 4 击 `0.14s`、六耳 E 蓄势冲刺 `0.18s`、海诺 W 命途行游 `0.18s`）。
+   - 用于直线高速突进（猴子强化普攻第 4 击 `0.14s`、猴子 E 蓄势冲刺 `0.18s`、法师 W 命途行游 `0.18s`）。
    - 每帧按 `Alpha = FMath::Clamp(Elapsed / Duration, 0.f, 1.f)`（平滑曲线 `FMath::InterpEaseOut(0.f, 1.f, Alpha, 1.8f)`）沿 NavMesh 预检合法终点推进；途中遇到墙体或触发 `Root` / `Stun` / `Airborne` / `Dead` 立即中止并调用 `OnInterrupted`。
 2. **`StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight, TFunction<void()> OnLanded, TFunction<void()> OnInterrupted)`**：
-   - 用于抛物线腾空跃砸（六耳 W 冲霄撼岳 `0.24s`，`ApexHeight = 190.0f`）。
+   - 用于抛物线腾空跃砸（猴子 W 冲霄撼岳 `0.24s`，`ApexHeight = 190.0f`）。
    - 水平 XY 平滑插值至 NavMesh 合法落点，Z 轴叠加正弦抛物线偏移 `FMath::Sin(Alpha * PI) * ApexHeight`（客户端视觉 Mesh 或角色安全抬升同步），抵达 `Alpha >= 1.0f` 落地瞬间触发 `OnLanded()` 完成砸地伤害、0.5s 晕眩、陷地减速与地面冲击特效！
 
-### 2.2 Hero 1「心魔六耳」帧级动作与演出还原
+### 2.2 Hero 1「猴子」帧级动作与演出还原
 > 已核验资产根目录：`/Game/Assets/Heroes/ParagonSunWukong/Characters/Heroes/Wukong/Animations/`
 
 1. **三段轮播普攻**：
@@ -65,13 +65,13 @@
    - **释放抛物线跃击**：松手或满蓄力后立刻执行 `StartKineticArcLeap(..., 0.24f, 190.0f)`，同时先播翻腾腾空片段 **`Q_Flip_Fwd`**，在落地一刹那切换为 **`Q_Slam`** 重砸地面并触发裂地波纹与轻微相机震动。
 5. **三技能 · 十方俱焚（`Ability.Skill.E`）**：
    - **阶段 1（身外化身四连击 · 无法选中）**：
-     - 4 次打击期间，客户端隐藏六耳本体（`GetMesh()->SetVisibility(false, true)`），并在每次打击时于当前受击目标的左/右/前/后四个方向各生成一个瞬态客户端骨骼残影 Actor/组件（`UPoseableMeshComponent` 或瞬态 `USkeletalMeshComponent`，加载 Wukong 网格并赋予炽金半透明发光材质，播放 `Primary_Melee_A/B/C/D_Slow` 挥棍定格/高速动作并叠加 `P_Wukong_GreatSage_ULT_CloneSpawn` 粒子，持续 `0.26s` 淡出销毁），真正做出“满屏金猴化身穿梭连打”的效果！
+     - 4 次打击期间，客户端隐藏猴子本体（`GetMesh()->SetVisibility(false, true)`），并在每次打击时于当前受击目标的左/右/前/后四个方向各生成一个瞬态客户端骨骼残影 Actor/组件（`UPoseableMeshComponent` 或瞬态 `USkeletalMeshComponent`，加载 Wukong 网格并赋予炽金半透明发光材质，播放 `Primary_Melee_A/B/C/D_Slow` 挥棍定格/高速动作并叠加 `P_Wukong_GreatSage_ULT_CloneSpawn` 粒子，持续 `0.26s` 淡出销毁），真正做出“满屏金猴化身穿梭连打”的效果！
    - **阶段 2（蓄势冲刺）**：
      - 4 击结束显形本体并恢复可见性，立刻播 **`RMB_Targeting_Loop`** 蓄势 `0.45s`；不被打断则播 **`RMB_Push`** 并执行 **`StartKineticDash(..., 0.18s)`** 高速冲刺终结（60 能量满击飞时同步触发强化震屏）。
-6. **筋斗云回城（`GA_Recall` 对六耳专属表现）**：
+6. **筋斗云回城（`GA_Recall` 对猴子专属表现）**：
    - 常规回城播原生 **`Recall_GreatSageSkin`**；二次按键进入筋斗云阶段时切换为原生御风循环 **`RMB_Evade_Start_Loop_CC`**（解决站立硬滑与背部穿模），配合仙雾金白调祥云粒子高速飞回泉水。
 
-### 2.3 Hero 2「海诺」帧级动作与演出还原
+### 2.3 Hero 2「法师」帧级动作与演出还原
 > 已核验动画目录：`/Game/Assets/Heroes/ParagonGideon/Characters/Heroes/Gideon/Animations/`
 > 已核验神杖网格：`/Game/Assets/HeroPrototypes/Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff`
 
@@ -83,13 +83,13 @@
    - **彻底淘汰压扁的 `/Engine/BasicShapes/Sphere`**：修改 `BP_HainuoSpear` 与 `BP_HainuoEcho`，将 `Body` 静态网格改为 **`/Game/Assets/HeroPrototypes/Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff`**，调整前向朝向旋转与缩放（使其杖尖朝前如标枪高速飞驰），赋予发光青金能量材质并保留长拖尾粒子！
 3. **近战 Q（命刃·旋击 · 真回旋飞行刃演出）**：
    - 播 `CosmicRift_Execute` / `PortalBlast`；
-   - 客户端同时生成一枚**半月形青金光刃特效实体**（绕外圆飞出约 `320 cm` 环扫一圈后高速折返回海诺手心，总时长 `0.42s`），配清脆青金破空拖尾，使「掷出回旋飞行的命刃」有真回旋感。
+   - 客户端同时生成一枚**半月形青金光刃特效实体**（绕外圆飞出约 `320 cm` 环扫一圈后高速折返回法师手心，总时长 `0.42s`），配清脆青金破空拖尾，使「掷出回旋飞行的命刃」有真回旋感。
 4. **二技能 · 命途行游（`Ability.Skill.W`）**：
    - 播 **`Torn_Space`**（穿行前冲动作）配合 **`StartKineticDash(..., 0.18s)`** 平滑穿梭；起点与路径留下 2 个短暂半透明青蓝残影或时空折跃粒子。
 5. **三技能 · 命运回溯（`Ability.Skill.E`）**：
    - 彻底淘汰普通 `Recall` 动画，改为播原生 Gideon 浮空张臂大招动作 **`Blackhole_Start` → `BlackHole_Loop`** 引导 1.5s 命运领域，回溯传送瞬间播 **`UnderTow_Recall`** 收招，霸气感立现。
 
-### 2.4 Hero 3「米莱狄」帧级动作与演出还原
+### 2.4 Hero 3「机械师」帧级动作与演出还原
 > 已核验动画目录：`/Game/ParagonGadget/Characters/Heroes/Gadget/Animations/`
 
 1. **普攻动作修复**：
@@ -142,9 +142,9 @@
 
 1. **底部居中主操作台（Hero Dock）**：
    - 左侧：**大号英雄圆形头像**（使用遮罩材质或圆形框裁切 `HeroPortrait`）+ **金边圆形等级角标**（`Lv.1~15`）+ 环绕经验弧线/进度条；
-   - 中上：**4 个方形技能图标槽（`Q` / `W` / `E` / `T`）**：显示真实技能图标；冷却中覆半透明暗幕并居中显示**大号白色加粗倒计时**（如 `6.8`）；右上角蓝耗提示（缺蓝变蓝红闪烁）；左下角键位角标（`Q/W/E/T`）；米莱狄 `W` 右下角额外亮出储备层数（`0~3`）与 `Q` 二段分裂激活金框；
+   - 中上：**4 个方形技能图标槽（`Q` / `W` / `E` / `T`）**：显示真实技能图标；冷却中覆半透明暗幕并居中显示**大号白色加粗倒计时**（如 `6.8`）；右上角蓝耗提示（缺蓝变蓝红闪烁）；左下角键位角标（`Q/W/E/T`）；机械师 `W` 右下角额外亮出储备层数（`0~3`）与 `Q` 二段分裂激活金框；
    - 中下：**厚实双数值资源条**：绿色渐变 `HealthBar` 居中叠字 `600 / 600`；蓝色渐变 `ManaBar` 居中叠字 `300 / 300`；
-   - 上方轻量英雄机制条：六耳展示 **金红分段心能条（`心能 45/60 · 范围 +18.8% · 强化普攻就绪`）**；海诺展示 **当前形态徽章（`远程·命运神杖` / `近战·命刃`）+ `锚点已记录`**；米莱狄展示 **`机械仆从 3/5`**。
+   - 上方轻量英雄机制条：猴子展示 **金红分段心能条（`心能 45/60 · 范围 +18.8% · 强化普攻就绪`）**；法师展示 **当前形态徽章（`远程·命运神杖` / `近战·命刃`）+ `锚点已记录`**；机械师展示 **`机械仆从 3/5`**。
 2. **顶部居中对局记分板（Top Match Bar）**：
    - 左右对称显示**蓝方 / 红方英雄小头像 + 实时微缩血条 + 阵亡灰态复活倒计时**；
    - 中间为高对比度 **蓝方击杀数 `·` 比赛计时 `02:35` `·` 红方击杀数**。
@@ -152,11 +152,11 @@
    - 紧凑单行/双行玻璃拟态小条：显示 **`击杀/死亡/助攻`（K/D/A）+ `补刀 CS` + `河蟹倒计时` + `精英野怪倒计时`**（直接读取 `AMobaNeutralCampSpawner` 状态）。
 4. **右上角击杀播报 & 屏幕中上方大事横幅**：
    - 右上角滚动展示最近 3 条击杀播报（带双方英雄小头像）；
-   - 屏幕中上方弹出高质感金色/绯红对撞横幅（如 `一血诞生`、`心魔六耳 击败 海诺`、`摧毁敌方防御塔`），持续 `2.4s` 自动淡出。
+   - 屏幕中上方弹出高质感金色/绯红对撞横幅（如 `一血诞生`、`猴子 击败 法师`、`摧毁敌方防御塔`），持续 `2.4s` 自动淡出。
 5. **左下角经济、6 格图标背包与「一键快捷推荐出装」**：
    - 保留 `B` 键打开完整 9 件套图标商店（每件均带真实 `Item_*` 图标、名字、价格与属性摘要）；
    - 6 格背包槽直接渲染已购装备的真实 `Item_*` 图标（点击背包格弹出/直接出售返 70%）；
-   - **快捷推荐出装浮窗**：在商店旁/背包上方常驻最多 1 件**当前最优推荐可买装备卡片**（根据 Hero 预设推荐路线，例如六耳：`铁剑 → 疾行靴 → 影刃 → 泰坦甲 → 红晶 → 影刃`；海诺/米莱狄：`秘典 → 疾行靴 → 蓝坠 → 奥术杖 → 泰坦甲 → 奥术杖`），**金币一够立即亮起金边高亮并支持鼠标点击或按 `[G]` 键直接走 `Server_PurchaseItem` 一键购买**！
+   - **快捷推荐出装浮窗**：在商店旁/背包上方常驻最多 1 件**当前最优推荐可买装备卡片**（根据 Hero 预设推荐路线，例如猴子：`铁剑 → 疾行靴 → 影刃 → 泰坦甲 → 红晶 → 影刃`；法师/机械师：`秘典 → 疾行靴 → 蓝坠 → 奥术杖 → 泰坦甲 → 奥术杖`），**金币一够立即亮起金边高亮并支持鼠标点击或按 `[G]` 键直接走 `Server_PurchaseItem` 一键购买**！
 6. **右下角小地图（经典 MOBA 布局）**：
    - 将既有 `WBP_Minimap` 移至标准 **右下角** 经典 MOBA 位置（腾出左上角给 KDA 与野怪计时），保留 Phase 6 镜像投射与迷雾过滤。
 7. **选人界面（`MobaHeroSelect`）商业化重排**：
@@ -175,7 +175,7 @@
 2. **触发模式判定（绝不干扰既有 2P 真联机回归）**：
    - **2P 真人联机**：依然沿用 `PostLogin` 两名人类双锁流程，**绝不生成 AI**；
    - **单人 1v1 人机**：满足以下任一条件且当前仅 1 名人类玩家时触发：
-     1. 玩家在选人界面点击「单人 1v1 人机对战」（调用 `AMobaPlayerController::Server_StartSoloBotMatch(FName DesiredEnemyHeroId)`，可选默认或指定敌方英雄，默认挑选与玩家不同的另一名英雄，如玩家选六耳→AI 选海诺/米莱狄）；
+     1. 玩家在选人界面点击「单人 1v1 人机对战」（调用 `AMobaPlayerController::Server_StartSoloBotMatch(FName DesiredEnemyHeroId)`，可选默认或指定敌方英雄，默认挑选与玩家不同的另一名英雄，如玩家选猴子→AI 选法师/机械师）；
      2. 启动地图 URL 带有 `?Bot=1`（或 `-SoloBot` 命令行参数），`AMobaGameMode` 自动锁定玩家所选或默认英雄，并在红方/另一方出生点生成 AI 对手直接开启 `InProgress`。
 
 ### 4.2 遵守真实视野的智能战斗状态机（每 `0.25s` 决策）
@@ -183,12 +183,12 @@
    - AI 扫描敌方单位时 **必须先调用 `UMobaVisionSubsystem::CanSee(AIPawn, Candidate)`**——人类玩家进草隐身且未显形时，AI 立刻丢失视野目标（可在最后目击位置巡查或撤回兵线，严禁草丛透视追踪！）。
 2. **经济出装与状态机优先级**：
    - **状态 1（出装）**：金币足够己方英雄推荐表下一件装备且有空位时，直接通过服务端 `PS->Inventory->Purchase(NextRecommendedItem)` 自动出装；
-   - **状态 2（血量危机撤退 & 回城）**：HP `< 28%` 时向己方血包或安全防御塔后方撤退；若周围 `1200 cm` 无可见敌人且 HP `< 40%`，触发 `Ability.Utility.Recall` 按 T 回城（海诺 AI 在有安全锚点且 HP `< 35%` 时优先开 E 命运回溯保命！）；
+   - **状态 2（血量危机撤退 & 回城）**：HP `< 28%` 时向己方血包或安全防御塔后方撤退；若周围 `1200 cm` 无可见敌人且 HP `< 40%`，触发 `Ability.Utility.Recall` 按 T 回城（法师 AI 在有安全锚点且 HP `< 35%` 时优先开 E 命运回溯保命！）；
    - **状态 3（防越塔保护）**：若敌方防御塔攻击范围内无己方小兵扛塔（或己方仅 1 残血小兵且 AI HP `< 75%`），立即停步于塔射程（`880 cm`）外安全清线，不无脑越塔送头；
    - **状态 4（英雄专属技能连招与走位）**：
-     - **心魔六耳 AI**：保持攻击距离；有目标进入 `Q` 射程先打 Q 晕眩 → 有强化普攻立刻连续平 A 打完四连击 → 敌方残血或远距离用 W 短蓄力（`0.4s`）跃击 → 心能 `>= 30` 且对拼开 E 十方俱焚；
-     - **海诺 AI**：优先在安全远程距离用 Q 命刃·追芒挂印记与追加神杖；当自身血量 `> 60%` 且敌方英雄贴脸/低血时用 W 穿行进近战并打近战 Q 旋击回血；HP `< 35%` 触发 E 命运回溯；
-     - **米莱狄 AI**：W 有储备层数优先空投 2 只仆从；沿着兵线/英雄方向放 Q 并于飞过前段后调用 `Server_SplitDrone` 分裂减速；场上存在己方仆从且目标为敌方英雄或敌方防御塔时优先交 E 浩劫磁场集火；
+     - **猴子 AI**：保持攻击距离；有目标进入 `Q` 射程先打 Q 晕眩 → 有强化普攻立刻连续平 A 打完四连击 → 敌方残血或远距离用 W 短蓄力（`0.4s`）跃击 → 心能 `>= 30` 且对拼开 E 十方俱焚；
+     - **法师 AI**：优先在安全远程距离用 Q 命刃·追芒挂印记与追加神杖；当自身血量 `> 60%` 且敌方英雄贴脸/低血时用 W 穿行进近战并打近战 Q 旋击回血；HP `< 35%` 触发 E 命运回溯；
+     - **机械师 AI**：W 有储备层数优先空投 2 只仆从；沿着兵线/英雄方向放 Q 并于飞过前段后调用 `Server_SplitDrone` 分裂减速；场上存在己方仆从且目标为敌方英雄或敌方防御塔时优先交 E 浩劫磁场集火；
    - **状态 5（对线推塔）**：优先补刀残血小兵、其次消耗敌方英雄、兵线进塔后主动推塔并最终拆水晶结束胜负（支持胜利后点「再来一局」重新选人与 AI 交手）。
 
 ---
@@ -197,11 +197,11 @@
 
 ### 5.1 接入仓库现成 Epic Paragon 原版高精度音频（纯客户端播放）
 在 `UMobaGameplayAbility::ActivationSound` / `ImpactSound`、`AMobaHeroCharacter`、`AMobaStructureBase`、`AMobaPlayerController` 上通过装配脚本接入真实存在音频（加载前必须以 `does_asset_exist` 核验）：
-- **心魔六耳**：
+- **猴子**：
   - 普攻 / 技能：`Wukong_Ability_LMB_Engage`、`Wukong_Ability_Q_Engage`、`Wukong_Ability_RMB_Engage`、`Wukong_Ability_E_Engage`、`Wukong_Ability_Ultimate_Self`、`Wukong_Effort_Swing`、`Wukong_Ability_ScoredCrit`、`Wukong_Death`；
-- **海诺**：
+- **法师**：
   - 普攻 / 技能：`Gideon_Ability_LMB_Engage`、`Gideon_Ability_Q_Engage`、`Gideon_Ability_RMB_Engage`、`Gideon_Ability_E_Engage`、`Gideon_Ability_Ultimate_Self`、`Gideon_Ability_ScoredCrit`、`Gideon_Death`；
-- **米莱狄 & 公共战斗/推塔**：
+- **机械师 & 公共战斗/推塔**：
   - 扫描 `Content/ParagonGadget/Audio/`、`Content/Assets/Heroes/ParagonGreystone/Audio/`、`Content/Assets/Heroes/ParagonSparrow/Audio/` 下存在的枪火/技能/爆炸/受击 SoundCue（如无 `ParagonGadget/Audio`，从已存在于磁盘的 `ParagonGreystone` / `ParagonGideon` / `ParagonSparrow` 或引擎通用音效库挑选最贴合的金属电击与爆破音效并打印核验清单），确保三英雄施法、命中、暴击、阵亡、推塔都有清晰反馈，且 **Dedicated Server 绝不加载或播放音效**。
 
 ### 5.2 防御塔王者荣耀式攻击警戒范围圈
@@ -212,12 +212,12 @@
 ### 5.3 打击感强化与 Phase 8 四处视觉细节精修
 1. **立体飘字与克制震屏（纯客户端）**：
    - 暴击伤害飘字（读取 `Data.Damage.Crit`）放大 `1.35x` 并使用炽金带描边样式；回血显示翠绿 `+HP`；击杀小兵/野怪/英雄脚下弹出金色 `+45 G`；升级时英雄脚下触发升格光环提示。
-   - 对**大招级重击**（六耳 W 跃砸、六耳 60 能 E 击飞、海诺防塔复活、米莱狄 E 终爆）增加极其克制的局部相机微震（持续 `0.14s`、瞬时偏移 `<= 8 cm`，绝不眩晕玩家）。
+   - 对**大招级重击**（猴子 W 跃砸、猴子 60 能 E 击飞、法师防塔复活、机械师 E 终爆）增加极其克制的局部相机微震（持续 `0.14s`、瞬时偏移 `<= 8 cm`，绝不眩晕玩家）。
 2. **收尾上一轮 Phase 8 核验指出的 4 处细节瑕疵**：
    - **修复 1（草丛染色）**：将 `L_Mojia1v1` 所有草丛静态网格实例或蓝图关闭 `bReceivesDecals = false`，确保技能指示器外圈只投影在地面而不给蕨草叶片染色；
-   - **修复 2（海诺锚点贴脸遮挡）**：当 `AMobaHainuoAnchor` 距离当前客户端观看的海诺本体 `< 120 cm` 时，将其星环 `SM_Gideon_Ring_Outer` 平放至地面（Pitch `0`）、缩放降至 `0.45x` 并压低不透明度至 `0.30`；海诺走出 `120 cm` 或切换至近战后恢复正常高度、大小与旋转；
-   - **修复 3（米莱狄 Q 分裂 Y 字指示器）**：调整 `M_Indicator_LineArrow` 的 `SecondaryAngleDeg` 算法，使两条分裂虚线从箭身中段中心向前以 `±18°` 分叉呈标准“Y”字形，并严格裁切于 `CastRange` 外圈之内（不再在箭身中交叉成“X”并超出外圈）；
-   - **修复 4（米莱狄飞行器尺寸与六耳筋斗云调色）**：`BP_MiladyDrone` 实体尺寸提升至 `1.45x` 并加粗分裂电弧拖尾；六耳筋斗云粒子缩放调柔和并将材质偏色向清透白金青调整，消除过重黄色火团感。
+   - **修复 2（法师锚点贴脸遮挡）**：当 `AMobaHainuoAnchor` 距离当前客户端观看的法师本体 `< 120 cm` 时，将其星环 `SM_Gideon_Ring_Outer` 平放至地面（Pitch `0`）、缩放降至 `0.45x` 并压低不透明度至 `0.30`；法师走出 `120 cm` 或切换至近战后恢复正常高度、大小与旋转；
+   - **修复 3（机械师 Q 分裂 Y 字指示器）**：调整 `M_Indicator_LineArrow` 的 `SecondaryAngleDeg` 算法，使两条分裂虚线从箭身中段中心向前以 `±18°` 分叉呈标准“Y”字形，并严格裁切于 `CastRange` 外圈之内（不再在箭身中交叉成“X”并超出外圈）；
+   - **修复 4（机械师飞行器尺寸与猴子筋斗云调色）**：`BP_MiladyDrone` 实体尺寸提升至 `1.45x` 并加粗分裂电弧拖尾；猴子筋斗云粒子缩放调柔和并将材质偏色向清透白金青调整，消除过重黄色火团感。
 
 ### 5.4 纯全屏无边框单人演示一键启动脚本
 - 新增 **`Scripts/PlayMobaSolo.ps1`**：使用已编译的 `UnrealEditor.exe` 以 Standalone 游戏模式（`-game -fullscreen -ResX=1920 -ResY=1080` 或无边框窗口模式参数，直接打开 `/Game/Assets/Maps/L_Mojia1v1?Bot=1`）一键拉起，无任何编辑器大纲/细节面板边框，打开即可直接选人、1v1 对战与录制商业级演示视频。
@@ -235,21 +235,21 @@
    - 程序化硬断言必须覆盖：
      - 22 张 PNG 图标全部导入 `/Game/Blueprints/UI/Icons/` 并正确写入 `DA_Hero_*` 与 `DA_Economy`；
      - `WBP_BattleHUD` 具备头像、等级、4 个真实图标技能槽、数值血蓝条、KDA/计时、6 格图标背包、一键推荐出装触发 `Server_PurchaseItem`；
-     - 三英雄新动作蒙太奇与海诺真实 `Hainuo_PrototypeStaff` 网格已生效，`StartKineticDash` / `StartKineticArcLeap` 实测非单帧瞬移；
+     - 三英雄新动作蒙太奇与法师真实 `Hainuo_PrototypeStaff` 网格已生效，`StartKineticDash` / `StartKineticArcLeap` 实测非单帧瞬移；
      - 4 处 Phase 8 细节瑕疵已修复（草丛 `bReceivesDecals == false` 等）；
      - 1v1 AI 实机跑测通过：单人进图生成 AI 英雄，AI 能正常购买推荐装、推进清兵、遵守草丛隐身视野不透视、并真实释放三英雄各自技能。
    - **必拍 12 张演示截图（重点检验“商业成品卖相 + 还原动作”）**：
      1. `UI_HeroSelect_Showcase.png`（新版三英雄立绘卡牌选人界面 + 单人/双人入口）；
      2. `UI_BattleHUD_FullLayout.png`（纯净无编辑器遮挡视角：完整展示头像、图标技能栏、血蓝数值、顶部比分计时、左上角 KDA/野怪计时、左下角一键推荐出装与右下角小地图）；
-     3. `ACT_LiuEr_Combo_4Hit.png`（心魔六耳强化普攻 4 连击挥棍与平滑突进）；
-     4. `ACT_LiuEr_W_PoleStanceAndLeap.png`（六耳 W 原生立棍蓄力循环与抛物线跃砸）；
-     5. `ACT_LiuEr_E_GoldenClones.png`（六耳 E 化身期间真实炽金骨骼残影围绕挥棍）；
+     3. `ACT_LiuEr_Combo_4Hit.png`（猴子强化普攻 4 连击挥棍与平滑突进）；
+     4. `ACT_LiuEr_W_PoleStanceAndLeap.png`（猴子 W 原生立棍蓄力循环与抛物线跃砸）；
+     5. `ACT_LiuEr_E_GoldenClones.png`（猴子 E 化身期间真实炽金骨骼残影围绕挥棍）；
      6. `ACT_LiuEr_CloudRecall_Clean.png`（清透白金青筋斗云御风动作回城）；
-     7. `ACT_Hainuo_RealStaff_And_SpinBlade.png`（海诺真实 `Hainuo_PrototypeStaff` 神杖飞行 + 近战青金回旋命刃）；
-     8. `ACT_Hainuo_W_Dash_And_E_Float.png`（海诺 W 平滑穿行残影 + E `BlackHole_Loop` 浮空张臂命运领域）；
-     9. `ACT_Milady_DroneBeam_And_Airdrop.png`（米莱狄放大飞行器激光扫射 + 机甲高空俯冲空投）；
-     10. `ACT_Milady_E_Command_And_Frenzy.png`（米莱狄指敌投掷信号装置 + 狂暴电弧集火）；
-     11. `IND_Y_Split_And_NoBushBleed.png`（修复草丛不染色 + 米莱狄 Q 标准 Y 字不越界分裂线）；
+     7. `ACT_Hainuo_RealStaff_And_SpinBlade.png`（法师真实 `Hainuo_PrototypeStaff` 神杖飞行 + 近战青金回旋命刃）；
+     8. `ACT_Hainuo_W_Dash_And_E_Float.png`（法师 W 平滑穿行残影 + E `BlackHole_Loop` 浮空张臂命运领域）；
+     9. `ACT_Milady_DroneBeam_And_Airdrop.png`（机械师放大飞行器激光扫射 + 机甲高空俯冲空投）；
+     10. `ACT_Milady_E_Command_And_Frenzy.png`（机械师指敌投掷信号装置 + 狂暴电弧集火）；
+     11. `IND_Y_Split_And_NoBushBleed.png`（修复草丛不染色 + 机械师 Q 标准 Y 字不越界分裂线）；
      12. `GAME_SoloBot_And_TurretRedRing.png`（1v1 AI 实战交火 + 越塔红圈警戒高亮 + 快捷推荐出装弹出）。
 4. **门禁 4：完整零回归 + 台账更新 + 本地 Git 提交**
    - 重新运行 `Scripts/PIE7.py`（16 组 343 项）与 `Scripts/Test8VFX.py`（5 组 103 项），确认 2P Dedicated Server 全部机制、视野与特效 `100% PASS`；

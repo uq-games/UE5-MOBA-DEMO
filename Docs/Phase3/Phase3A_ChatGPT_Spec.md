@@ -30,10 +30,10 @@
 
 ### 1.2 Phase 3A 的核心目标
 打通 1v1 MOBA **对线与拆塔推基地** 核心玩法闭环：
-1. **多单位统一战斗接口升级**：让英雄、小兵、防御塔、基地水晶（以及未来 Phase 3B/4 的米莱狄仆从、野怪）走同一套阵营、受击、边缘距离与死亡结算管道，无硬编码类型分支。
+1. **多单位统一战斗接口升级**：让英雄、小兵、防御塔、基地水晶（以及未来 Phase 3B/4 的机械师仆从、野怪）走同一套阵营、受击、边缘距离与死亡结算管道，无硬编码类型分支。
 2. **兵线小兵系统**：双方波次刷兵 → 沿中路寻路推进 → 自动索敌交战（近战 + 远程投射物）→ 死亡清理。
 3. **防御塔与基地水晶系统**：独立 `AActor` 建筑承载 GAS → 塔后水晶受前置外塔保护（`State.Structure.Protected`）→ 防御塔经典仇恨优先级与远程投射物攻击 → 推掉外塔解锁水晶 → 摧毁水晶触发对局胜负结算。
-4. **可扩展性预留**：为后续 **Phase 3B（经济金币/商店装备）** 与 **海诺/米莱狄多英雄接入** 预留清晰事件钩子（如击杀奖励钩子、通用投射物载体、伤害通知事件），做到**后续接经济或新英雄时无需回头重构小兵与防御塔源码**。
+4. **可扩展性预留**：为后续 **Phase 3B（经济金币/商店装备）** 与 **法师/机械师多英雄接入** 预留清晰事件钩子（如击杀奖励钩子、通用投射物载体、伤害通知事件），做到**后续接经济或新英雄时无需回头重构小兵与防御塔源码**。
 
 ---
 
@@ -104,12 +104,12 @@
 
 ### 3.3 新增通用投射物载体 `AMobaProjectileBase`
 - **位置**：`Source/MobaDemo/Public/Combat/MobaProjectileBase.h` / `Private/Combat/MobaProjectileBase.cpp`
-- **设计定位**：同时服务 Phase 3A 的**远程小兵普攻**、**防御塔炮弹**，以及未来 Phase 3B/4 的**海诺远程飞弹 / 英雄指向性投射物**。
+- **设计定位**：同时服务 Phase 3A 的**远程小兵普攻**、**防御塔炮弹**，以及未来 Phase 3B/4 的**法师远程飞弹 / 英雄指向性投射物**。
 - **关键机制（C++ 仅管运动与权威碰撞，表现全放蓝图）**：
   1. 网络同步：`bReplicates = true`、`SetReplicateMovement(true)`（或由服务器推算位置同步给客户端；对于 `HomingTarget` 可同步轻量状态 `HomingTargetActor` + `Speed` 让客户端平滑插值）。
   2. 支持两种飞行模式（`EMobaProjectileMode`）：
      - `HomingTarget`：追踪锁定目标（防御塔炮弹、远程小兵普攻），目标在飞行途中死亡/失效时优雅销毁。
-     - `LinearDirection`（为海诺/米莱狄预留）：沿水平方向定速飞行，按 `MaxRange` 自动销毁，命中首个有效敌方单位。
+     - `LinearDirection`（为法师/机械师预留）：沿水平方向定速飞行，按 `MaxRange` 自动销毁，命中首个有效敌方单位。
   3. **权威命中结算**：
      - 仅在 `HasAuthority()` 下判定命中（距离阈值命中或碰撞 Overlap）；
      - 校验目标存活、敌我关系（`IMobaTeamAgentInterface::AreHostile(InstigatorActor, Target)`）与 `IsTargetableForCombat()`；
@@ -159,7 +159,7 @@
 
 ### 4.2 远程小兵投射物攻击技能 `UMobaGA_RangedProjectileAttack : public UMobaTargetedMontageAbility`
 - **位置**：`Public/AbilitySystem/Abilities/MobaGA_RangedProjectileAttack.h` / `Private/AbilitySystem/Abilities/MobaGA_RangedProjectileAttack.cpp`
-- **设计定位**：通用远程普攻技能原型（远程小兵用，未来也能直接给远程英雄/米莱狄无人机复用）。
+- **设计定位**：通用远程普攻技能原型（远程小兵用，未来也能直接给远程英雄/机械师无人机复用）。
 - **核心逻辑**：
   - 暴露属性：`ProjectileClass`（`TSubclassOf<AMobaProjectileBase>`）、`AttackRange`、`ProjectileSpeed`、`MuzzleOffset`；
   - `GetCastRange()` 返回 `AttackRange`；
@@ -291,7 +291,7 @@
 
 - 金币数值同步、补刀跳钱飘字、经济面板与商店购买装备（仅保留 `HandleCombatReward` / 委托钩子）。
 - 野区野怪刷新与 Buff 效果、塔后回血包（`Trigger_HealPack_*`）、草丛隐身/视野战争迷雾。
-- 多英雄选择界面、海诺 / 米莱狄技能与资产接入（但投射物 `AMobaProjectileBase` 必须按本规范保留其扩展性）。
+- 多英雄选择界面、法师 / 机械师技能与资产接入（但投射物 `AMobaProjectileBase` 必须按本规范保留其扩展性）。
 - 对局结束后的“再来一局 / 返回大厅”无缝切图流程（本阶段停留在胜利/失败结算状态即可）。
 
 ---

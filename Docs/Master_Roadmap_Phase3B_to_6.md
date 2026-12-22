@@ -13,9 +13,9 @@
 | :--- | :--- | :--- | :--- |
 | **Phase 3B** | [Phase3B_ChatGPT_Spec.md](./Phase3/Phase3B_ChatGPT_Spec.md) | `Shield` / `AbilityPower` 属性、泉水回血与塔后血包、补刀金币/等级经验/6 格装备商店 RPC、中立野怪（河蟹/精英怪）与 Buff | Phase 3A `OnCombatReward` / `OnUnitDamaged` |
 | **Phase 4** | [Phase4_ChatGPT_Spec.md](./Phase4/Phase4_ChatGPT_Spec.md) | 中路 4 段草丛隐身与攻击显形、Dedicated Server `10 Hz` 视野系统 + `IsNetRelevantFor` 真断流防透视、客户端战争迷雾 RenderTarget | Phase 3A/3B 全部单位接通 `IMobaCombatUnitInterface` |
-| **Phase 5A** | [Phase5A_ChatGPT_Spec.md](./Phase5/Phase5A_ChatGPT_Spec.md) | `UMobaHeroDefinition` 多英雄数据底座、1v1 选人阶段、通用召唤物基类 `AMobaSummonCharacter`、**英雄 1：心魔六耳（`Wukong_Infernal`）** | Phase 3B `Shield` 吸收钩子、Phase 4 视野注册 |
-| **Phase 5B** | [Phase5B_ChatGPT_Spec.md](./Phase5/Phase5B_ChatGPT_Spec.md) | **英雄 2：海诺（`Gideon` + 法杖）**——远程/近战双形态切换、命运印记联动飞矛、时空锚点记录与命运回溯 | Phase 3B `AbilityPower`、Phase 5A 选人与技能预览扩展 |
-| **Phase 5C** | [Phase5C_ChatGPT_Spec.md](./Phase5/Phase5C_ChatGPT_Spec.md) | **英雄 3：米莱狄（`Gadget` + 地面仆从 + 飞行器）**——5 只上限机械仆从军团、Q 二段分裂飞行器、W 3 层充能、E 锁人/锁塔累计引爆 | Phase 5A `AMobaSummonCharacter` 与上限管理器 |
+| **Phase 5A** | [Phase5A_ChatGPT_Spec.md](./Phase5/Phase5A_ChatGPT_Spec.md) | `UMobaHeroDefinition` 多英雄数据底座、1v1 选人阶段、通用召唤物基类 `AMobaSummonCharacter`、**英雄 1：猴子（`Wukong_Infernal`）** | Phase 3B `Shield` 吸收钩子、Phase 4 视野注册 |
+| **Phase 5B** | [Phase5B_ChatGPT_Spec.md](./Phase5/Phase5B_ChatGPT_Spec.md) | **英雄 2：法师（`Gideon` + 法杖）**——远程/近战双形态切换、命运印记联动飞矛、时空锚点记录与命运回溯 | Phase 3B `AbilityPower`、Phase 5A 选人与技能预览扩展 |
+| **Phase 5C** | [Phase5C_ChatGPT_Spec.md](./Phase5/Phase5C_ChatGPT_Spec.md) | **英雄 3：机械师（`Gadget` + 地面仆从 + 飞行器）**——5 只上限机械仆从军团、Q 二段分裂飞行器、W 3 层充能、E 锁人/锁塔累计引爆 | Phase 5A `AMobaSummonCharacter` 与上限管理器 |
 | **Phase 6** | [Phase6_ChatGPT_Spec.md](./Phase6/Phase6_ChatGPT_Spec.md) | 实时小地图（对接 Phase 4 视野断流）、胜负后“再来一局/返回选人”闭环、音效插槽整理、调试作弊命令、全流程双局 2P PIE 总验收 | 全部系统完备 |
 
 ---

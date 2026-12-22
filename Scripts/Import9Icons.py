@@ -39,7 +39,8 @@ for hero in ('LiuEr','Hainuo','Milady'):
         info=next(v for t,v in labels.items() if 'Ability.Skill.'+k in t.export_text())
         info.set_editor_property('icon',textures['Skill_'+hero+'_'+k])
     info=u.MobaAbilityDisplayInfo()
-    info.set_editor_properties(dict(name='回城',description='引导回城，六耳再次按 T 乘云',icon=textures['Skill_Recall']))
+    recall = '引导回城，猴子可再次按 T 乘云' if hero == 'LiuEr' else '引导回城'
+    info.set_editor_properties(dict(name='回城',description=recall,icon=textures['Skill_Recall']))
     labels[tag('Ability.Utility.Recall')]=info
     obj.set_editor_properties(dict(hero_portrait=textures['Portrait_'+hero],ability_display_map=labels))
     save(obj)

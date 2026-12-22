@@ -17,7 +17,7 @@ links=[]
 galleries=[]
 notes={
     '01_AutoAttack_And_AttackMove':'走 A 命中。画面捕捉到目标受击闪白和两种伤害飘字，停步延迟及重新寻路见日志。',
-    '02_Anchor':'海诺 W 位移后，原地保留双层旋转星盘和晶体。锚点视野半径为零。',
+    '02_Anchor':'法师 W 位移后，原地保留双层旋转星盘和晶体。锚点视野半径为零。',
     '02_Hainuo_HorizontalSpear_3DDomain':'领域已展开。淡青色罩壁可见，中心透明度较高，下缘部分被 HUD 挡住。',
     '02_Pierce':'金色矛尖朝向前方，蓝金拖尾穿过小兵。近身碎晶与小兵、飘字有少量重叠。',
     '03_LiuEr_PoleStandW_OffsetRect':'血条上移，角色立在红金棍上。俯视角下披风遮住部分脚部，脚掌高度另有骨骼采样。',
@@ -27,9 +27,9 @@ notes={
     '05_Airdrop':'光束下降中，画面上沿截去高空部分。此帧未捕捉到触地火花。',
     '05_Field':'目标右上方可见悬浮核心、三环和连接躯干的电弧。浅地面上紫色电弧较淡。',
     '05_Implosion':'紫金球体收缩时，仍可透过球壳看见目标。伤害飘字集中在上沿。',
-    '05_Milady_SimpleQIndicator_3DDrop_UltCore':'米莱狄 Q 只有一个箭头，主体贴地，角色遮住中段。',
+    '05_Milady_SimpleQIndicator_3DDrop_UltCore':'机械师 Q 只有一个箭头，主体贴地，角色遮住中段。',
     '06_LeapGuide_Stats':'细金色虚线圈和目标准星。中控台左侧依次为物攻、法攻、护甲、移速和暴击。',
-    '06_StatIcons_And_HeroSelectText':'六耳选人卡与下方详情均已更新，五枚属性图标见战斗画面。'
+    '06_StatIcons_And_HeroSelectText':'猴子选人卡与下方详情均已更新，五枚属性图标见战斗画面。'
 }
 def gallery(directory,names):
     result=[]

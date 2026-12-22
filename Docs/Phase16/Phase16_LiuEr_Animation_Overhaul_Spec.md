@@ -1,16 +1,16 @@
-# Phase 16 心魔六耳（Paragon 悟空）动作重塑、关键帧对拍与播放链路修复规范
+# Phase 16 猴子（Paragon 悟空）动作重塑、关键帧对拍与播放链路修复规范
 
-> **文档定位**：本规范用于彻底解决当前心魔六耳（Paragon SunWukong）普攻与技能动作**观感凌乱、挥击感弱、像没做完整动作**的核心痛点。通过**客观骨骼轨迹扫描 → 招牌动作重选片与精准起止裁剪/单调变速对拍 → 低延迟 BlendIn 节奏重调 → 跃击本地预测与落地 `Airborne` 闪切修复 → 动作三连帧剪影验收画廊**，让六耳的每一次平 A、强化跃击、Q 劈砍、W 立棍跃砸、E 擎天金箍在俯视角下都具备一眼可读的霸气剪影与拳拳到肉的同帧打击感。
+> **文档定位**：本规范用于彻底解决当前猴子（Paragon SunWukong）普攻与技能动作**观感凌乱、挥击感弱、像没做完整动作**的核心痛点。通过**客观骨骼轨迹扫描 → 招牌动作重选片与精准起止裁剪/单调变速对拍 → 低延迟 BlendIn 节奏重调 → 跃击本地预测与落地 `Airborne` 闪切修复 → 动作三连帧剪影验收画廊**，让猴子的每一次平 A、强化跃击、Q 劈砍、W 立棍跃砸、E 擎天金箍在俯视角下都具备一眼可读的霸气剪影与拳拳到肉的同帧打击感。
 >
 > **范围边界与增量保留声明**：
-> - 本阶段聚焦 **心魔六耳（LiuEr）动作体系与通用 Montage/位移衔接底座**；**不修改**海诺与米莱狄的既有技能逻辑与动作分配（通用 `FitAction` 扩展参数须保持向后兼容）。
-> - 严格保留 Phase 11~15 已验证的 12 GA 拆分架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 14 `2A1A3A` 连招节奏与伤害数值、水晶反击、小兵/仆从防卡死、全 3D 特效、Phase 15 纯 SFX 分层音效与六耳立棍披风修复（`AS13_RMB_Evade_Pose_C` + `RestorePoleCloth()`）；**严禁**执行 `git reset --hard` 或 `git clean`。
+> - 本阶段聚焦 **猴子（LiuEr）动作体系与通用 Montage/位移衔接底座**；**不修改**法师与机械师的既有技能逻辑与动作分配（通用 `FitAction` 扩展参数须保持向后兼容）。
+> - 严格保留 Phase 11~15 已验证的 12 GA 拆分架构、`MobaPlayerController.cpp` 零英雄硬编码、Phase 14 `2A1A3A` 连招节奏与伤害数值、水晶反击、小兵/仆从防卡死、全 3D 特效、Phase 15 纯 SFX 分层音效与猴子立棍披风修复（`AS13_RMB_Evade_Pose_C` + `RestorePoleCloth()`）；**严禁**执行 `git reset --hard` 或 `git clean`。
 
 ---
 
 ## 0. 全自动执行授权与硬性工程红线
 
-1. **Zero-Confirmation 全自动执行**：按 **16A（Paragon 悟空原库骨骼轨迹与剪影全量扫描） → 16B（六耳全套动作重选片、关键帧精准对拍与 BlendIn 节奏改造） → 16C（C++ 跃击客户端零延迟预测与落地 `Airborne` 闪切根治） → 16D（专项三连帧剪影验收、编译审计与全量回归门禁）** 顺序全自动推进，**全程无需向用户请求确认**；**严禁 `git push`**。
+1. **Zero-Confirmation 全自动执行**：按 **16A（Paragon 悟空原库骨骼轨迹与剪影全量扫描） → 16B（猴子全套动作重选片、关键帧精准对拍与 BlendIn 节奏改造） → 16C（C++ 跃击客户端零延迟预测与落地 `Airborne` 闪切根治） → 16D（专项三连帧剪影验收、编译审计与全量回归门禁）** 顺序全自动推进，**全程无需向用户请求确认**；**严禁 `git push`**。
 2. **UE 5.9 与 MOBA 架构红线（全部修改后 `python Scripts/AuditPhase.py 9` 必须保持 `Violations = 0`）**：
    - 严禁在 `Tick` 路径调用任何 `Reliable` RPC；
    - 严禁使用 `ConstructorHelpers`、`SNew`、`RebuildWidget`、`NetMulticast`、已弃用的 `AbilityTags` / `DynamicAbilityTags`、裸指针 `UObject*` `UPROPERTY`、`/Engine/BasicShapes/Cylinder`；
@@ -53,12 +53,12 @@
 
 ---
 
-## 3. 支柱二 · 六耳全套动作重塑、关键帧精准对拍与节奏升级（Phase 16B）
+## 3. 支柱二 · 猴子全套动作重塑、关键帧精准对拍与节奏升级（Phase 16B）
 
 ### 3.1 扩展 `UMobaAnimTools`（`Source/MobaTools/MobaAnimTools.h` & `MobaHeroGraph.cpp`）
 1. **支持精细 `BlendIn` / `BlendOut` 与保留单段顺滑**：
-   - 扩展 `FitAction`（保持旧调用默认参数兼容，不破坏海诺/米莱狄），允许按动作指定 `BlendIn`、`BlendOut`：
-     - 六耳所有近战挥击与重砸技能 `BlendIn` 压缩至 **`0.035f ~ 0.045f`**（消除 `0.09s` 粘滞起手，瞬间亮出清晰大剪影）；
+   - 扩展 `FitAction`（保持旧调用默认参数兼容，不破坏法师/机械师），允许按动作指定 `BlendIn`、`BlendOut`：
+     - 猴子所有近战挥击与重砸技能 `BlendIn` 压缩至 **`0.035f ~ 0.045f`**（消除 `0.09s` 粘滞起手，瞬间亮出清晰大剪影）；
      - `BlendOut` 设为 **`0.14f ~ 0.18f`**（惯性混出顺滑但不过度拖泥带水）。
 2. **可选平滑单调时间重映射（`AS16_*` 本地序列副本）**：
    - 当一条优秀原片（如 `Q_Slam` 或 `RMB_Hit_Down`）的天然“蓄势→砸下→随动”时间比例与技能 `StrikeTime`（`0.24s / 0.32s / 0.38s / 0.34s`）不完全一致时，**禁止**硬切两段不连贯动画制造跳帧，也**禁止**把整段连同漫长收棍匀速快放到 1.7× 变成抽搐；
@@ -69,7 +69,7 @@
        - 后段 `[StrikeTime, TargetDuration]`：保留清晰有力的随动展满（Follow-through）与自然收势，确保即使 `0.045s` 顿帧后也有完整收尾动作；
      - 若某些原片（如 `RMB_Push_Down` / `RMB_Hit_Down`）存在夸张的望远镜伸棍骨骼位移导致 `max_reach >= 390 cm`，则自动对该副本的 `weapon_B_r / weapon_C_r / weapon_D_r` 位移做平滑限幅（保持在 `<= 330 cm` 内），既保留挥劈魄力又不穿出屏幕。
 
-### 3.2 六耳各槽位动作重新定案（严格依据 16A 实测数据拍板）
+### 3.2 猴子各槽位动作重新定案（严格依据 16A 实测数据拍板）
 保持全部既有伤害判定时间与 Phase 14 `2A1A3A` 连招窗口不变，逐槽位重塑动作辨识度：
 
 | 槽位 | Montage | 打击帧 `StrikeTime` | 总时长建议 | 目标动作选片与俯视角剪影要求 |
@@ -85,7 +85,7 @@
 
 > **关键约束**：
 > - 所有 Montage 名称与路径（`AM12_LiuEr_AttackA/B/C`、`AM12_LiuEr_Leap`、`AM12_LiuEr_Cleave`、`AM12_LiuEr_Charge`、`AM12_LiuEr_Advance`、`AM12_LiuEr_Pillar`）及 `AnimNotify_SendGameplayEvent`（`Event.Combat.BasicAttackHit / SkillQHit / SkillWHit / SkillEHit`）保持完全一致，确保 Phase 12~15 既有测试与服务端权威接触日志（`Authoritative montage contact AM12_...`）无缝兼容。
-> - `MobaAnimTools` 校验每条重构后的六耳攻击/技能序列：在 `StrikeTime ± 0.03s` 内确实达到明显的挥击/下砸运动峰值，且全程 `max_reach < 380 cm`（严格满足 `Test12Scenes.py` `< 400 cm` 红线）。
+> - `MobaAnimTools` 校验每条重构后的猴子攻击/技能序列：在 `StrikeTime ± 0.03s` 内确实达到明显的挥击/下砸运动峰值，且全程 `max_reach < 380 cm`（严格满足 `Test12Scenes.py` `< 400 cm` 红线）。
 
 ---
 
@@ -93,7 +93,7 @@
 
 ### 4.1 强化普攻客户端零延迟预测起播（消除滞后半拍）
 检查 [MobaTargetedMontageAbility.cpp](../../Source/MobaDemo/Private/AbilitySystem/Abilities/MobaTargetedMontageAbility.cpp#L215-L225) 与 [MobaHeroCharacter.cpp](../../Source/MobaDemo/Private/Character/MobaHeroCharacter.cpp#L169-L196)：
-- 当主控客户端（`IsLocallyControlled() && !bAuthority`）激活 `UsesStagedMotion() == true` 且非蓄力型技能（如六耳强化普攻 `AM12_LiuEr_Leap`，`Montage != nullptr`）时：
+- 当主控客户端（`IsLocallyControlled() && !bAuthority`）激活 `UsesStagedMotion() == true` 且非蓄力型技能（如猴子强化普攻 `AM12_LiuEr_Leap`，`Montage != nullptr`）时：
   - 允许主控客户端立即本地播放 `Montage`（`Anim->Montage_Play(Montage)`），不再白白干等服务器 RTT 后才开始举棍；
   - 在 `AMobaHeroCharacter::OnRep_Stage(UAnimMontage* Previous)` 中加入去重保护：若 `IsLocallyControlled()` 且 `StageClip` 已经正在本地播放（`Anim->Montage_IsPlaying(StageClip)`），则**不重新从 0 重播**（防止二次起手抽搐）；模拟代理客户端（敌方视角）仍正常由 `OnRep_Stage` 驱动播放；
   - 若服务端拒绝或取消技能导致 `StageClip` 变为 `nullptr`，仍正常调用 `Montage_Stop` 清理，保证状态严格收敛。
@@ -123,8 +123,8 @@
    - `powershell -ExecutionPolicy Bypass -File Scripts\RunPhase.ps1 16 Build` → **0 Error、0 弃用警告**；
    - `python Scripts\AuditPhase.py 9` → **`Violations = 0`**；
    - `Scripts/TestEditorStartup.py` 全通过。
-3. **Phase 16 六耳动作专项验收（`Scripts/Test16LiuErAnim.py`）**：
-   - 在 `/Game/Assets/Maps/L_Mojia1v1` 双客户端 Dedicated Server PIE 中，对六耳全部 7 个动作（**普攻 A、普攻 B、普攻 C、强化普攻 Leap、Q 劈砍、W 立棍跃砸、E 擎天金箍**）逐一实测并断言：
+3. **Phase 16 猴子动作专项验收（`Scripts/Test16LiuErAnim.py`）**：
+   - 在 `/Game/Assets/Maps/L_Mojia1v1` 双客户端 Dedicated Server PIE 中，对猴子全部 7 个动作（**普攻 A、普攻 B、普攻 C、强化普攻 Leap、Q 劈砍、W 立棍跃砸、E 擎天金箍**）逐一实测并断言：
      - **零落地 `Airborne` 闪切**：强化普攻与 W 落地后的 10 帧采样中，施法者 `bAirborne` 严格为 `False`；
      - **客户端零延迟起播**：主控端触发强化普攻后首帧（`< 0.06s`）即处于 `AM12_LiuEr_Leap` 播放态且无二次重播跳回；
      - **峰值对拍与棍长安全**：每招在 `StrikeTime` 附近实测棍身有效挥幅达标且全程 `max_reach < 380 cm`；

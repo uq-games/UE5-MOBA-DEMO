@@ -71,7 +71,7 @@ def picture(file,label):
     pngs.add(path)
     return f'<figure><a href="{path.name}"><img src="{path.name}" alt="{label}"></a><figcaption>{label}</figcaption></figure>'
 historical=sum(counts.values())-counts['Action']
-html=["""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>六耳动作验收 · 16</title>
+html=["""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>猴子动作验收 · 16</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 body{background:#081421;color:#ecf1f7;font:16px/1.65 system-ui;margin:3% auto;width:min(94%,1660px)}
@@ -82,7 +82,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:5px 12px;border-bottom:1
 article{overflow:auto}details{margin-top:2em}summary{cursor:pointer}p{max-width:95ch}
 @media(max-width:900px){section{grid-template-columns:1fr}ul{columns:1}}
 </style><body><header>MOBA DEMO　 /　 UE 5.9　 /　 墨家机关道　 /　 PHASE 16</header>
-<h1>六耳动作验收</h1>""",
+<h1>猴子动作验收</h1>""",
 f"""<p>单进程 Dedicated Server 与两个客户端。七招专项 <strong>{counts['Action']} 项</strong>，历史回归 <strong>{historical} 项</strong>。
 强化普攻输入至首次观察播放为 {live['Leap']['first']*1000:.1f} ms，确认后时间轴回跳 0 次。
 跃击和 W 各取落地后连续 10 帧，三端 Airborne 均为假。</p>

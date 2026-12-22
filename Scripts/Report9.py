@@ -35,9 +35,9 @@ if (root/'Keyboard.log').exists():
     assert 'INPUT ASSET valid keys 16' in keys and 'MOBA3 CHECK FAIL' not in keys
     lines.append('Keyboard  50/50  16 valid IMC entries')
 
-titles = ['三英雄选人', '对战界面', '心魔六耳 · 强化四连击', '冲霄撼岳 · 腾空',
-          '十方俱焚 · 化身', '筋斗云回城', '海诺 · 命运神杖', '命运回溯 · 领域',
-          '米莱狄 · 飞行器与空投', '浩劫磁场 · 集火', '分裂轨迹与草丛', '人机交锋与防御塔警戒']
+titles = ['三英雄选人', '对战界面', '猴子 · 强化四连击', '冲霄撼岳 · 腾空',
+          '十方俱焚 · 化身', '筋斗云回城', '法师 · 命运神杖', '命运回溯 · 领域',
+          '机械师 · 飞行器与空投', '浩劫磁场 · 集火', '分裂轨迹与草丛', '人机交锋与防御塔警戒']
 extras = {'PoleLoop':'立棍蓄势','FinalRush':'终结突进','PhaseStep':'命途行游','ReturningBlade':'命刃旋击'}
 source = (Path(__file__).parent/'Test9.py').read_text(encoding='utf8')
 names = source.split('names="""')[1].split('"""')[0].split()

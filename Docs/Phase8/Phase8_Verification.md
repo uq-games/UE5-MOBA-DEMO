@@ -26,7 +26,7 @@ python Scripts/Archive8.py
 
 ### 键盘与鼠标
 
-双端选人锁定后，点击要控制的客户端画面。鼠标指向战场，按住 Q、W 或 E 可预览，松开施放。六耳 W 在按下时开始蓄力，期间右键可取消。米莱狄 E 需要锁定有效目标。底部技能栏用于显示状态。
+双端选人锁定后，点击要控制的客户端画面。鼠标指向战场，按住 Q、W 或 E 可预览，松开施放。猴子 W 在按下时开始蓄力，期间右键可取消。机械师 E 需要锁定有效目标。底部技能栏用于显示状态。
 
 | 键位 | 操作 |
 | --- | --- |
@@ -40,13 +40,13 @@ python Scripts/Archive8.py
 
 ### 表现层
 
-- `BP_SkillIndicator` 在每个本地控制器下实例化。四个主层和六个复用标记均在 BeginPlay 创建。材质来自 `/Game/Blueprints/Presentation/Indicators/`。旧 ShowPreview 转发到 ShowPreviewState。六耳 Q 的箭头只修改 PreviewFor 返回的副本，伤害继续取原技能的偏移球体。海诺 W 色彩基于理论终点附近可见英雄，障碍物或目标移动可能使实际停点与提示不同。
-- 米莱狄 E 的直接命中优先，其次在光标附近 140 cm 内按英雄优先再按距离选取候选。松手时在原本的 TargetData 生成期间再筛一次。客户端沿用动态单位网络相关性和建筑血条可见性。服务端仍检查敌对、可命中、可见和施法距离。
-- `BP_MobaGameState.CombatEffects` 仍指向 `/Game/Blueprints/Presentation/CombatFX/DA_CombatEffects`。源粒子完整路径见 [Moba8Assets.py](../../Scripts/Moba8Assets.py)，每种样式使用的粒子、时长、偏移、缩放和 GE 入口见 [AssembleCombatFX.py](../../Scripts/AssembleCombatFX.py)。45 个粒子模板都通过 UParticleSystem 类型检查。海诺使用 Characters 下的 SM_Gideon_Ring_Outer，入口粒子位于 Skins/Undertow，米莱狄的电门侧弧位于 ElectroGate/FX。
+- `BP_SkillIndicator` 在每个本地控制器下实例化。四个主层和六个复用标记均在 BeginPlay 创建。材质来自 `/Game/Blueprints/Presentation/Indicators/`。旧 ShowPreview 转发到 ShowPreviewState。猴子 Q 的箭头只修改 PreviewFor 返回的副本，伤害继续取原技能的偏移球体。法师 W 色彩基于理论终点附近可见英雄，障碍物或目标移动可能使实际停点与提示不同。
+- 机械师 E 的直接命中优先，其次在光标附近 140 cm 内按英雄优先再按距离选取候选。松手时在原本的 TargetData 生成期间再筛一次。客户端沿用动态单位网络相关性和建筑血条可见性。服务端仍检查敌对、可命中、可见和施法距离。
+- `BP_MobaGameState.CombatEffects` 仍指向 `/Game/Blueprints/Presentation/CombatFX/DA_CombatEffects`。源粒子完整路径见 [Moba8Assets.py](../../Scripts/Moba8Assets.py)，每种样式使用的粒子、时长、偏移、缩放和 GE 入口见 [AssembleCombatFX.py](../../Scripts/AssembleCombatFX.py)。45 个粒子模板都通过 UParticleSystem 类型检查。法师使用 Characters 下的 SM_Gideon_Ring_Outer，入口粒子位于 Skins/Undertow，机械师的电门侧弧位于 ElectroGate/FX。
 - `MobaFXMaterial.py`、`Moba8Patterns.py` 分开计算暗衬、主色笔触、细亮线与透明度。20 份贴花的 Gain 默认值为 1.40，内填参数为 0.10 至 0.20，外圈为 0.065。领域时钟按 1.5 秒倒转一周，磁场按 3 秒六格计时。原三份 Ribbon 材质已通过编辑器检查引用后移除。
-- 新增的五个持续通知分别挂到六耳强化与陷地、米莱狄双机减速、仆从激活和狂暴的现有 GE。仅追加 GameplayCue。其余五个新标签用于六耳劈击、普攻、第四击、海诺传送起点和终点。持续通知在 OnRemove、Recycle、EndPlay 共用清理路径。瞬发效果由本地 Impact Actor 持有，随 Actor 生命周期释放。
-- 海诺三种神杖、米莱狄导弹和信号装置通过 `TrailTemplate`、`SecondaryTrail`、`TrailScale` 和 `ImpactParticles` 配置。小兵和塔也使用同一 C++ 基类，迁移到客户端创建粒子后保留原模板和缩放 0.34、1.0。飞行中的投射物沿用 Phase 4 的网络相关性约定。
-- 六耳 Q 在服务器收到 TargetData 后立即产生劈击。该次特效没有在主控客户端提前执行，直接继承输入预测键会让拥有者跳过回传 Cue。仅在服务端发送瞬发表现时用局部 FScopedPredictionWindow 隔离输入键，离开函数自动恢复。双端分别检查裂地、棍影、火花三个组件。
+- 新增的五个持续通知分别挂到猴子强化与陷地、机械师双机减速、仆从激活和狂暴的现有 GE。仅追加 GameplayCue。其余五个新标签用于猴子劈击、普攻、第四击、法师传送起点和终点。持续通知在 OnRemove、Recycle、EndPlay 共用清理路径。瞬发效果由本地 Impact Actor 持有，随 Actor 生命周期释放。
+- 法师三种神杖、机械师导弹和信号装置通过 `TrailTemplate`、`SecondaryTrail`、`TrailScale` 和 `ImpactParticles` 配置。小兵和塔也使用同一 C++ 基类，迁移到客户端创建粒子后保留原模板和缩放 0.34、1.0。飞行中的投射物沿用 Phase 4 的网络相关性约定。
+- 猴子 Q 在服务器收到 TargetData 后立即产生劈击。该次特效没有在主控客户端提前执行，直接继承输入预测键会让拥有者跳过回传 Cue。仅在服务端发送瞬发表现时用局部 FScopedPredictionWindow 隔离输入键，离开函数自动恢复。双端分别检查裂地、棍影、火花三个组件。
 
 ## 截图取样
 

@@ -168,7 +168,7 @@
 | 源文件和行数 | 复制字段 | 委托注册 | 职责和复核要点 |
 |---|---:|---:|---|
 | [MobaGA_MiladyBase.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_MiladyBase.h) 20 · [MobaGA_MiladyBase.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_MiladyBase.cpp) 16 | — | — | 英雄类型校验保留在具名能力层，避免通用框架获知英雄细节。 |
-| [MobaGA_Milady_Attack.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_Milady_Attack.h) 20 · [MobaGA_Milady_Attack.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_Milady_Attack.cpp) 7 | — | — | 与远程兵共用发射实现，保留米莱狄能力父类与投射物默认值。 |
+| [MobaGA_Milady_Attack.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_Milady_Attack.h) 20 · [MobaGA_Milady_Attack.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_Milady_Attack.cpp) 7 | — | — | 与远程兵共用发射实现，保留机械师能力父类与投射物默认值。 |
 | [MobaGA_Milady_E.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_Milady_E.h) 13 · [MobaGA_Milady_E.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_Milady_E.cpp) 24 | — | — | 单目标服务端重验距离和视野，信号装置负责到达时机。 |
 | [MobaGA_Milady_Q.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_Milady_Q.h) 16 · [MobaGA_Milady_Q.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_Milady_Q.cpp) 41 | — | — | 分裂输入、预览与二段可用性在技能内，HUD 只读取能力结果。 |
 | [MobaGA_Milady_W.h](../../Source/MobaDemo/Public/Hero/Milady/Abilities/MobaGA_Milady_W.h) 18 · [MobaGA_Milady_W.cpp](../../Source/MobaDemo/Private/Hero/Milady/Abilities/MobaGA_Milady_W.cpp) 57 | — | — | 服务端投影落点、扣充能、范围去重及空投。预测端不生成仆从。 |

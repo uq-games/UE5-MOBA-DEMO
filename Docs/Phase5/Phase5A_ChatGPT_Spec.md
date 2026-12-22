@@ -1,4 +1,4 @@
-# MobaDemo Phase 5A — ChatGPT 全量开发任务书（多英雄数据底座、1v1 选人流程、通用召唤物基类与「心魔六耳」）
+# MobaDemo Phase 5A — ChatGPT 全量开发任务书（多英雄数据底座、1v1 选人流程、通用召唤物基类与「猴子」）
 
 > **用途**：交给 **ChatGPT（Codex / 桌面端）** 执行 **Phase 5A** 全量实现与验收。
 > **前置必读**：[AGENTS.md](../../AGENTS.md)、[总路线图](../Master_Roadmap_Phase3B_to_6.md)、[Progress_Ledger.md](../Progress_Ledger.md)（务必读取 Phase 3B 护盾吸收钩子与 Phase 4 视野子系统实际签名）。
@@ -8,11 +8,11 @@
 
 ## 1. Phase 5A 目标与跨阶段定位
 
-本阶段把项目从“单英雄 Demo”升级为**多英雄可选框架**，并为后续 **5B（海诺）** 与 **5C（米莱狄）** 铺齐公共组件：
+本阶段把项目从“单英雄 Demo”升级为**多英雄可选框架**，并为后续 **5B（法师）** 与 **5C（机械师）** 铺齐公共组件：
 1. **多英雄数据底座（`UMobaHeroDefinition`）与 1v1 选人流程（`HeroSelect`）**。
 2. **通用技能预览与多槽位 HUD 扩展**（支持 `Circle` / `Line` / `TargetLocationCircle` / `SingleTarget` 与 `Q/W/E` 三技能槽）。
-3. **通用召唤物基类（`AMobaSummonCharacter` + `UMobaSummonManagerComponent`）**：本阶段给「心魔六耳」的分身使用，Phase 5C 将直接复用为「米莱狄」机械仆从军团。
-4. **实装英雄 1：心魔六耳**（基于工程已导入的 `ParagonSunWukong` / `Wukong_Infernal` 模型与动作）：强化普攻被动 + Q 妖气护盾与反击加速 + W 指向位移留分身 + E 范围击飞眩晕与印记引爆。
+3. **通用召唤物基类（`AMobaSummonCharacter` + `UMobaSummonManagerComponent`）**：本阶段给「猴子」的分身使用，Phase 5C 将直接复用为「机械师」机械仆从军团。
+4. **实装英雄 1：猴子**（基于工程已导入的 `ParagonSunWukong` / `Wukong_Infernal` 模型与动作）：强化普攻被动 + Q 妖气护盾与反击加速 + W 指向位移留分身 + E 范围击飞眩晕与印记引爆。
 
 ---
 
@@ -32,7 +32,7 @@
 
 ### 2.2 技能指示器与 HUD 槽位扩展（为三位英雄铺路）
 1. **扩充 `EMobaAbilityPreviewType`**（[MobaGameplayAbility.h](../../Source/MobaDemo/Public/AbilitySystem/Abilities/MobaGameplayAbility.h)）：
-   - 支持：`None`、`Circle`（自身/前方圆）、`Line`（直线弹道/位移长度与宽度）、`TargetLocationCircle`（以鼠标落点为圆心的范围圈，受 `CastRange` 限制，供 5C 米莱狄 W 使用）、`SingleTarget`（单体目标指示圈，供 5C 米莱狄 E 使用）。
+   - 支持：`None`、`Circle`（自身/前方圆）、`Line`（直线弹道/位移长度与宽度）、`TargetLocationCircle`（以鼠标落点为圆心的范围圈，受 `CastRange` 限制，供 5C 机械师 W 使用）、`SingleTarget`（单体目标指示圈，供 5C 机械师 E 使用）。
    - `FMobaAbilityPreviewInfo` 增加 `float Width = 0.0f;`、`float CastRange = 0.0f;`（以及客户端 `AMobaSkillIndicator` 对应表现，具体贴图/颜色由蓝图控制）。
 2. **扩充 `UMobaInputConfig` 与 `WBP_BattleHUD`**：
    - `UMobaInputConfig` 与 `IMC_MobaDefault` 新增 `IA_SkillW`（`W` 键 -> `Ability.Skill.W`）与 `IA_SkillE`（`E` 键 -> `Ability.Skill.E`）；
@@ -73,7 +73,7 @@
 
 ---
 
-## 4. 模块 3：英雄 1「心魔六耳」实装（`ParagonSunWukong` / `Wukong_Infernal`）
+## 4. 模块 3：英雄 1「猴子」实装（`ParagonSunWukong` / `Wukong_Infernal`）
 
 ### 4.1 已验证素材与蓝图规范
 - **主网格**：`/Game/Assets/Heroes/ParagonSunWukong/Characters/Heroes/Wukong/Skins/Infernal/Meshes/Wukong_Infernal`（若材质/布料在 PIE 有异常，安全回退同目录基础网格 `/Game/Assets/Heroes/ParagonSunWukong/Characters/Heroes/Wukong/Meshes/Wukong`）。
@@ -88,7 +88,7 @@
 ### 4.2 技能组设计（全部基于 GAS + Dedicated Server 权威执行）
 
 1. **被动：心魔棍势（`GA_LiuEr_Passive` 或技能基类共性逻辑）**
-   - 每当六耳成功激活 `Q`、`W` 或 `E` 技能时，服务端（或 `LocalPredicted` 提交后由服务端授予）为自己施加持续 `4.0s` 的 `GE_LiuEr_EnhancedAttack`（授予 `State.Buff.LiuErEnhancedAttack`）。
+   - 每当猴子成功激活 `Q`、`W` 或 `E` 技能时，服务端（或 `LocalPredicted` 提交后由服务端授予）为自己施加持续 `4.0s` 的 `GE_LiuEr_EnhancedAttack`（授予 `State.Buff.LiuErEnhancedAttack`）。
    - 持有该标签时，下一次普攻（`UMobaGA_LiuErBasicAttack`）**攻击距离扩展（`+150 cm`）**、播放更重击挥棒动作并附加额外物理伤害（可带小幅击退/范围溅射），命中或挥空消耗该 Buff。
 
 2. **Q 技能：妖气护身（`UMobaGA_LiuEr_SkillQ`）**
@@ -114,14 +114,14 @@
      1. 播起跳/砸地蒙太奇并在命中帧触发 `GameplayCue.LiuEr.Slam`；
      2. 对范围内敌方单位（跳过 `Unit.Structure` 建筑控制，但可对建筑造成设定比例伤害或仅打单位，可配置 `bCanHitStructures`）造成高额物理伤害；
      3. **击飞 + 眩晕**：对敌方英雄与小兵施加 `1.0s` `GE_Status_Stun`，同时对其调用 `ACharacter::LaunchCharacter(FVector(0, 0, 460.0f), false, true)` 产生明显击飞效果（验证与 Phase 2B `UMobaCharacterMovementComponent` 高度兼容，不强锁 `MOVE_Walking`）；
-     4. 对存活敌方目标叠加 `State.Mark.LiuEr`（持续 `5.0s`），六耳下一次普攻命中带此印记的目标时，消耗印记造成额外爆发伤害。
+     4. 对存活敌方目标叠加 `State.Mark.LiuEr`（持续 `5.0s`），猴子下一次普攻命中带此印记的目标时，消耗印记造成额外爆发伤害。
 
 ---
 
 ## 5. 明确排除范围（留到 Phase 5B / 5C / 6）
 
-- 海诺双形态与时空回溯（Phase 5B）
-- 米莱狄机械仆从军团与分裂飞行器（Phase 5C）
+- 法师双形态与时空回溯（Phase 5B）
+- 机械师机械仆从军团与分裂飞行器（Phase 5C）
 - 小地图 UI 与结算后“再来一局”切图重置（Phase 6）
 
 ---
