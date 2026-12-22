@@ -33,7 +33,7 @@ def label(name,txt,size,x,y,w,h,color=white,parent=panel,anchor=(.5,.5)):
     text_style(t,txt,size,color)
     position(t,anchor,(x,y),(w,h),(.5,.5))
     return t
-label('SelectTitle','墨家机关道    /    选择英雄',29,0,-252,780,62,gold)
+label('SelectTitle','云桥竞技场    /    选择英雄',29,0,-252,780,62,gold)
 label('SelectClock','',18,0,-193,620,44)
 label('HeroDetails','',17,0,110,900,124)
 for i in range(4):

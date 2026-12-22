@@ -25,13 +25,13 @@ report.images('Layout','UI',10)
 regression=report.regressions()
 special=report.counts['Special']
 captions=[
-    '合成后只剩战神之靴，物攻与移速只计算成装效果',
+    '合成后只剩锋刃战靴，物攻与移速只计算成装效果',
     '按下 D 时，头顶和底栏标出 50% 到 78% 的可恢复区间',
     '机械师普攻击中，恢复环与两条预览同时消失',
     '机械师在安全距离开启恢复',
     f'外塔血条与顶部比分框相距 {tower:.0f} px',
     '铁剑与疾行靴各抵 300 金，两处报价均为 150 金',
-    '六格满包消耗疾行靴，影忍之足保留原槽位',
+    '六格满包消耗疾行靴，磐石战靴保留原槽位',
     '对手视角也能看到法师头顶的恢复预览',
     '机械师指挥仆从交战并分裂飞行器',
     f'仆从从背后折返攻击，水晶首笔扣血 {before-after:.1f}',
@@ -39,12 +39,12 @@ captions=[
     '法师降到安全回溯阈值后施放 E',
     '同一时刻，防守方拖动小地图查看水晶后的两台仆从',
 ]
-head=f"""<header><small>墨家机关道　/　UE 5.9　/　专服 PIE　/　1920 × 1080</small>
+head=f"""<header><small>云桥竞技场　/　UE 5.9　/　专服 PIE　/　1920 × 1080</small>
 <h1>18　装备合成、恢复与英雄行为树</h1>
 <p>6 场专项对局 <strong>{special} 项</strong>　历史回归 <strong>{regression} 项</strong>　另有布局检查 <strong>{report.counts['Layout']} 项</strong>。合计 <strong>{sum(report.counts.values())} 项</strong>，共 {sum(len(group) for group in report.frames.values())} 张实机原图。点击任一张可用左右键切换。</p></header>
 <nav><a href="#shop">装备</a><a href="#heal">恢复</a><a href="#bot">对线与推进</a><a href="#qa">验证范围</a><a href="Checks.json">统计</a><a href="VoiceReport.json">双端音频</a></nav>
 <h2 id="shop">01　买入、合成与出售</h2>
-<p>镜头记录玩家点击商店时的实际报价。战神之靴付差价 150 金，卖出按全价的 70% 返还 525 金。影忍之足只抵扣一双疾行靴时补 430 金，卖出返还 511 金。满包同时持有布甲和疾行靴则补 150 金，合成后空出一格。</p>"""
+<p>镜头记录玩家点击商店时的实际报价。锋刃战靴付差价 150 金，卖出按全价的 70% 返还 525 金。磐石战靴只抵扣一双疾行靴时补 430 金，卖出返还 511 金。满包同时持有布甲和疾行靴则补 150 金，合成后空出一格。</p>"""
 body=head+report.gallery('Special',captions,[5,0,6])
 body+=f"""<h2 id="heal">02　血条的右端保持在目标血量</h2>
 <p>法师生命从 300 / 600 上升至 342 / 600 时，待恢复量由 168 变为 126，目标线仍在 468。另取原图 55% 和 73% 处的颜色，主控头顶、底栏和对方视角都能看到薄荷绿。主控底栏 55% 处从 RGB {report.colors['hud']['at55']} 回到 {report.colors['hudAfter']['at55']}。另一组测试实测四次恢复，验证小兵和野怪伤害不打断、移动不中断、满血仍回蓝，以及敌方建筑、召唤物、死亡和结算的清理路径。</p>"""

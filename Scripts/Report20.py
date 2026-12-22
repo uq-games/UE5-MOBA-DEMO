@@ -39,7 +39,7 @@ HEROES = [
     "星盘发射",
     "Q 光矛穿透",
     "W 折跃",
-    "近战命刃",
+    "近战星刃",
     "反扫",
     "Q 旋击",
     "E 时空穹顶",
@@ -71,13 +71,13 @@ WEAK_CAPTIONS = [
     "扣除材料，三双鞋各占一格",
 ]
 CRAFT_CAPTIONS = [
-    "七件装备与战神之靴",
+    "七件装备与锋刃战靴",
     "虚血预览",
     "受击清空",
     "机器人选择恢复",
     "外塔血条避让",
     "两件材料抵扣后差价 150 金",
-    "满格合成影忍之足",
+    "满格合成磐石战靴",
     "对方视角的虚血条",
     "空投与分裂",
     "水晶后折返",
@@ -137,7 +137,7 @@ def opening(r, d):
     return f"""
     <style>{(ROOT / "Scripts/Release20.css").read_text(encoding="utf8")}</style>
     <header><div class="mast"><small>MOBADEMO　 /　UE 5.9</small><span>WIN64　 DEVELOPMENT</span></div>
-    <h1>墨家机关道 <span>1.0</span></h1>
+    <h1>云桥竞技场 <span>1.0</span></h1>
     <p>单路 1v1 · 本机封版验证　{d["metrics"]["environment"]["engine"]}</p>
     {nav(sections)}</header>
     <div class="figures">{numbers}</div>

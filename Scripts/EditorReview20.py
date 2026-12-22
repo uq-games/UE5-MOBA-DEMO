@@ -146,7 +146,7 @@ def render(r, d, m):
     return f"""
     <style>{(ROOT / "Scripts/Release20.css").read_text(encoding="utf8")}</style>
     <header><div class="mast"><small>MOBADEMO　 /　UE 5.9</small><span>DEVELOPMENT EDITOR</span></div>
-    <h1>墨家机关道 <span>1.0</span></h1>
+    <h1>云桥竞技场 <span>1.0</span></h1>
     <p>编辑器试玩版 · 双端联机与单人人机 · {d["environment"]["engine"]}</p>
     {nav([("开局", "#play"), ("动作", "#visual"), ("弱网", "#network"), ("性能", "#timing"), ("代码", "#code"), ("记录", "#gates")])}
     </header>

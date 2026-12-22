@@ -36,8 +36,8 @@ for i,name in enumerate(icons):
 hero=load(base+'Heroes/DA_Hero_LiuEr')
 info=dict(hero.get_editor_property('ability_display_map').items())
 for key,title,hint,desc in [
-    ('W','冲霄撼岳','立棍跃砸','立棍蓄力获得至多 30 心能，跃砸前方矩形区域，眩晕 0.5 秒并减速。'),
-    ('E','擎天金箍','震地击飞','原地立起巨棒，击飞周围敌人 0.85 秒。每消耗 30 心能，半径增加 80，伤害提高 25%。')]:
+    ('W','腾跃重击','立棍跃砸','立棍蓄力获得至多 30 心能，跃砸前方矩形区域，眩晕 0.5 秒并减速。'),
+    ('E','震地棍','震地击飞','原地立起巨棒，击飞周围敌人 0.85 秒。每消耗 30 心能，半径增加 80，伤害提高 25%。')]:
     v=next(v for k,v in info.items() if 'Ability.Skill.'+key in k.export_text())
     v.set_editor_properties(dict(name=title,description=desc))
     for label,text in [('SkillName0'+key,key+'  '+title),('SkillHint0'+key,hint)]:

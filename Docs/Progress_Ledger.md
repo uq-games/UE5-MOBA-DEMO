@@ -102,7 +102,7 @@
 - **实现**　`Source/MobaDemo/Private/Presentation/MobaCuePalette.cpp`、MobaSkillImpact、MobaGCN_GroundImpact 与 Hero 下猴子、法师、飞行器接入 18 种样式。新增 GameplayCue.LiuEr.Rush 和 GameplayCue.Hainuo.Sweep。修复塔回溯事件缺少位置、半径以及锚点和飞行器拥有者看不到提示的问题。配置入口为 BP_MobaGameState.CombatEffects，资产位于 `/Game/Blueprints/Presentation/CombatFX/`。
 - **验收**　UE 5.9 编译零错误零弃用，审计零违规，单进程 2P DS PIE 专项 8 组 201 项全部通过。field 和 rush 使用 0.5 倍 PIE 时间。日志、断言和 24 张截图位于 `Saved/PhaseVFX_Verification/`。详见[技能表现、复现命令与测试边界](Phase7/CombatFX_Verification.md)。
 
-## Phase 8：王者荣耀对标技能指示器与三英雄战斗特效重做
+## Phase 8：参考游戏对标技能指示器与三英雄战斗特效重做
 
 - **状态**　`[PASSED]` 2026-12-13。基线 `b23524d`，本地 main 提交 `09e390a`、`e9c7292`、`e881276`。未改地图、场景润色、Paragon 模板、伤害结算、冷却及服务端目标校验。未新增 RPC 或复制字段。
 - **8A**　`Source/MobaDemo/` 下的 MobaGameplayAbility、MobaSkillIndicator、MobaPlayerController、MobaHeroSkill 支持 FMobaIndicatorState、四个主贴花层和六个复用星标。直线双轨与分裂虚线、落点准星、蓄力进度、法师形态预判和单点锁定使用独立材质。机械师 E 空目标保留射程，光标附近 140 cm 内的辅助候选仍经服务端复核。猴子 Q 只在预览副本上改成箭头。资产为 `/Game/Blueprints/Presentation/BP_SkillIndicator` 和 `Indicators/M_Indicator_*` 六份材质。
@@ -120,7 +120,7 @@
 
 ### Phase 9 动作、HUD、单人对战与反馈（2026-12-13）
 
-基线为 Phase 8 键盘修复 `71496c8`。对应[实施规范](Phase9/Phase9_HoK_Fidelity_And_Polish_Master_Spec.md)。动作依据规范第 2 节和本机 Paragon 原始资源，未逐帧解码外部视频。
+基线为 Phase 8 键盘修复 `71496c8`。对应[实施规范](Phase9/Phase9_Reference_Fidelity_And_Polish_Master_Spec.md)。动作依据规范第 2 节和本机 Paragon 原始资源，未逐帧解码外部视频。
 
 - **9A　`69e6137`**　`Source/MobaDemo/Private/Character/MobaHeroCharacter.cpp` 的 StartKineticDash 与 StartKineticArcLeap 使用服务端逐帧胶囊扫掠、移动复制和中断回调。`Hero/MobaHeroSkill.cpp`、`Hero/MobaHainuo.cpp` 保留 SafeDash 的导航预检。猴子 Q 在 0.15 秒命中，强化普攻第四段、W、E 和法师 W 的移动分别持续 0.14、0.24、0.18、0.18 秒。W 高度叠加 190 cm 正弦偏移。`AbilitySystem/Abilities/MobaTargetedMontageAbility.cpp` 和 `Presentation/MobaActionFX.cpp` 处理轮播、分段动作与本地残影、弯刃、扫描束。装配入口 `Scripts/Assemble9A.py`，资产在 `/Game/Blueprints/Character/<英雄>/AM9_*`、`Combat/BP_HainuoSpear`、`Combat/BP_HainuoEcho` 和 `Presentation/CombatFX`。
 - **9B　`b4e767c`**　`Scripts/Assemble9B.py` 调用 `Scripts/Import9Icons.py` 绑定图标并保存 `UI/WBP_BattleHUD`、`Player/IA_QuickBuy` 与 `Player/IMC_MobaDefault`。`UI/MobaHeroSelect.cpp`、`MobaBattleDock.cpp`、`MobaHUDWidget.cpp`、`MobaShopSlot.cpp` 处理三张选人卡、英雄机制条、Q/W/E/T、头像血蓝经验、比分与计时、击杀横幅、野区刷新、六格背包和右下角小地图。1v1 每队只有一个英雄，助攻显示 0。鼠标与 G 共用 Server_PurchaseItem，购买校验和 AI 共用的推荐路线在 `Economy/MobaInventoryComponent.cpp`。
@@ -258,7 +258,7 @@
 
 ---
 
-## Phase 11 · 三英雄重构与墨家机关道（2026-12-15）
+## Phase 11 · 三英雄重构与云桥竞技场（2026-12-15）
 
 ### 变更与新契约
 
@@ -386,7 +386,7 @@ python Scripts/Report11.py
 - 13B（`501c196`）把 24 个动作改为单序列。猴子蓄力用 `RMB_Evade_Pose_C`，双脚骨骼点驱动支撑棍高度。W 松手时固定起点、方向与心能倍率，基础区间为前方 160 到 540 厘米，Q 保留 0 到 410 厘米。法师 E 使用 `PortalBlast_Start`，起手后轻微浮动。动画衔接保留惯性混合。
 - 13C（`293c583`）更新 7 对贴地指示器材质，保留主层深度测试和极淡的遮挡轮廓。机械师 Q 显示单箭头，猴子强化攻击显示细金色虚线圈和目标准星。
 - 13D（`79d4912`）由客户端表现和 GameplayCue 驱动实例化网格。猴子用岩阵、抛射碎石、尘浪和直线石脊，法师用穿透碎晶、双星环锚点和半径 680 厘米的穹顶，机械师用双喷口、合流脉冲、空投光柱、三环磁场核心与电弧内爆。视觉实例无碰撞，不参与服务端命中。
-- 13E 导入 GPT Image 生成的五枚透明微标并绑定到战斗 HUD。原图和生成提示保存在 `Art/Phase13/`。选人卡片及详情改为“冲霄撼岳 · 立棍跃砸”和“擎天金箍 · 震地击飞”。根据首轮实机图调整了浮空时的血条、指示器对比度、岩阵与烟尘层次、磁场核心位置。通过编辑器复制并配置了岩石专用实例化材质。法杖聚能用跟随杖端的晶体和光环显示。
+- 13E 导入 GPT Image 生成的五枚透明微标并绑定到战斗 HUD。原图和生成提示保存在 `Art/Phase13/`。选人卡片及详情改为“腾跃重击 · 立棍跃砸”和“震地棍 · 震地击飞”。根据首轮实机图调整了浮空时的血条、指示器对比度、岩阵与烟尘层次、磁场核心位置。通过编辑器复制并配置了岩石专用实例化材质。法杖聚能用跟随杖端的晶体和光环显示。
 - 重建时依次运行 `Assemble13Spear.py`、`Assemble12Anim.py`、`Assemble12Indicators.py`、`Assemble13FX.py` 和 `Assemble13UI.py`。后两项分别写入最终飞矛材质和 HUD 资源。历史单次攻击测试在首击动作开始后用 S 结束攻击移动，避免重复攻击污染后续伤害或回城检查。Phase 11、12 回归图单独保存，避免覆盖原验收目录。
 - UE 5.9 Win64 Development Editor 重新编译通过，0 Error、0 弃用警告。架构审计 `python Scripts/AuditPhase.py 9` 为 `Violations = 0`，控制器无具体英雄引用。中文编辑器启动检查通过 434 项。
 - `Test13FeelAndVFX.py` 四组分别通过 15、12、28、12 项。实测走停后约 65 ms 起手，草丛不出手，按住 Q 时普攻两段为 55 和 25.8，松开后 Q 结算 143.75。A 遇敌停下、脱离后向原终点继续行进。主矛 23 组、回响矛 14 组有效位移，长轴与飞行方向点积最低约 1.000。锚点视野为 0，领域半径 680 cm，杖端晶体随浮动缩放。
@@ -449,7 +449,7 @@ python Scripts/Report11.py
 
 ## Phase 18 装备合成、D 键恢复与英雄行为树 · 2026-12-18
 
-- 基线 `9e25114`。18A（`27c68cb`）把商店收至 4 件基础装、3 双高级鞋。保留旧 ID 和非在售资产。客户端展示与专服扣款共用配方报价，单个材料实例最多抵一次。仅专服改钱和 GE，先检查旧句柄，成装效果应用成功再批量移除材料，按首个材料槽插回。战神之靴实付 150 金、卖出 525 金，攻击和移速只保留 +35 / +70。满 6 格用疾行靴补 430 金换影忍之足，仍为 6 格。同时抵扣布甲则补 150 金，背包只占 5 格。法系快购与机器人也验证了秘法之靴。三双鞋和恢复的图标源及提示词在 [Art/Phase18](../Art/Phase18/)。
+- 基线 `9e25114`。18A（`27c68cb`）把商店收至 4 件基础装、3 双高级鞋。保留旧 ID 和非在售资产。客户端展示与专服扣款共用配方报价，单个材料实例最多抵一次。仅专服改钱和 GE，先检查旧句柄，成装效果应用成功再批量移除材料，按首个材料槽插回。锋刃战靴实付 150 金、卖出 525 金，攻击和移速只保留 +35 / +70。满 6 格用疾行靴补 430 金换磐石战靴，仍为 6 格。同时抵扣布甲则补 150 金，背包只占 5 格。法系快购与机器人也验证了星纹法靴。三双鞋和恢复的图标源及提示词在 [Art/Phase18](../Art/Phase18/)。
 - 18B（`0c37dba`）为三名英雄装配 D 键、45 秒冷却与绿色持续 Cue。专服每秒恢复 7% 生命和 5% 法力，共 4 跳。头顶与底栏均按真实生命和剩余恢复量绘制。法师实测 300 + 168 → 342 + 126，右端保持在 468 / 600。敌方普攻扣 56.52 时同步清除服务端状态和预览，两端隐藏且没有后续跳血。另测满血回蓝、移动、小兵、野怪、建筑、敌方仆从、死亡和结算。HUD 由 `OnPossessedPawnChanged` 接管客户端复制时的重新绑定，销毁时对称解绑。加深条底、避免生命上限变化产生假伤害拖尾，治疗飘字在生成时避开附近可见血条与标记。首轮在推塔图发现伤害数字上浮后钻进比分框，改为预留上浮空间，镜头移动时修正边界，在拥挤场景核对实际绘制坐标。
 - 18C（`2e14f2f`）在 `BP_MobaGamemode` 配置 `BB_MobaHeroBot` / `BT_MobaHeroBot`，服务端每 0.18 秒评估，10 个键、4 个分支，树停止后清理延迟释放计时器。修复编辑器自动选错黑板、贴脸时连续攻击挤占走位时机、猴子 W 落点过远。三场 SoloBot 覆盖避塔和水晶、血包与 D、两者均不可用时回城、补刀、合成、远程后撤和三套技能。仆从在水晶背后按最近建筑兜底。实测装饰骨骼碰撞曾让它们停在射程外约 9 cm，已通过编辑器关掉两侧装饰碰撞，保留 125 cm 战斗胶囊和静态阻挡。首次攻击水晶由 4000 降至 3861.5。建筑血条夹紧后与比分框留有 9 px 间距。
 - 18D 先用 `Assemble18WrapUp.py` 保存，再在独立编辑器用 `Readback18` 校验，含两个 UMG 层级、输入、三套启动 GA、7 个配方与 GE、行为树和地图。测试中通过编辑器专用工具在临时经济配置下隔离被动金币，以真实按键、商店、AI、伤害和复制做断言。构建 0 Error / 0 弃用，`AuditPhase.py 9` 为 0 违规，中文启动通过。6 场专项 105 项通过，Phase 17 至 10 和键盘依次为 47、43、45、47、71、121、70、149、60，历史合计 653，加专项共 758，另有布局 64 项。2A1A3A 最大间隔 0.352 秒。音效 50 种、313 次客户端请求，10 次专服音频组件抽查均为零。

@@ -1,6 +1,6 @@
-# Phase 8 全自动实施规范：对标《王者荣耀》的三英雄战斗特效与技能指示器重做
+# Phase 8 全自动实施规范：对标参考游戏的三英雄战斗特效与技能指示器重做
 
-> **文档性质**：美术与战斗表现专项重做规范（Phase 8）。当前工程已完成 Phase 7 官网技能玩法对齐（`b23524d`），玩法数值与机制全部保留零回退。本阶段唯一目标：**彻底替换 `8f53d8e` 产出的高饱和摊蛋饼贴花、引擎裸圆柱与简陋单贴花指示器**，使用仓库内已存在的 Epic Paragon 高精度粒子系统（`UParticleSystem`）配合三层色阶高对比度 Shader 与《王者荣耀》分级技能指示器体系，达到可直观展示的 MOBA 战斗表现水准。
+> **文档性质**：美术与战斗表现专项重做规范（Phase 8）。当前工程已完成 Phase 7 官网技能玩法对齐（`b23524d`），玩法数值与机制全部保留零回退。本阶段唯一目标：**彻底替换 `8f53d8e` 产出的高饱和摊蛋饼贴花、引擎裸圆柱与简陋单贴花指示器**，使用仓库内已存在的 Epic Paragon 高精度粒子系统（`UParticleSystem`）配合三层色阶高对比度 Shader 与参考游戏分级技能指示器体系，达到可直观展示的 MOBA 战斗表现水准。
 
 ---
 
@@ -27,7 +27,7 @@
    - `AMobaSkillIndicator` 仅有 1 个 `RangeDecal`：`Line` 型技能强行拿圆形材质缩放成畸形椭圆（无箭头尖端、无平行轨道、无外圈最大射程）；
    - `TargetLocationCircle`（猴子 W、机械师 W）没有英雄脚下的最大施法范围外圈，也没有落点十字准星与 HERO→落点 引导线；
    - `SingleTarget`（机械师 E）只要光标没精确指中敌人就直接调用 `HidePreview()` 把整个指示器藏掉，玩家按住 E 拖动时根本不知道射程有多远；
-   - 猴子 W 按住蓄力期间，由于正在激活状态导致 `CanActivateAbilityByInputTag` 返回 `false`，指示器直接熄灭或变灰/变冷却橙色，完全没有王者荣耀式的蓄力进度动态视觉反馈。
+   - 猴子 W 按住蓄力期间，由于正在激活状态导致 `CanActivateAbilityByInputTag` 返回 `false`，指示器直接熄灭或变灰/变冷却橙色，完全没有参考游戏式的蓄力进度动态视觉反馈。
 
 ---
 
@@ -42,17 +42,17 @@
      - `PrimaryColor`：主英雄主题色（内填充总不透明度严格压在 **`0.10 ~ 0.22`** 之间，仅边缘、纹路、箭头、刻度与脉冲波达到 `0.70 ~ 0.92`）；
      - `CoreColor`：高光锋刃/白金/炽白核心色（仅占 `<= 8%` 极细锋刃高光线或冲击前沿）。
    - `EMISSIVE_COLOR` 乘法系数严格限制在 **`1.15 ~ 2.0`** 之间（不再允许 `2.85 ~ 3.6` 整体过曝），避免触发 ACES 颜色漂移成明黄或荧光粉。
-3. **红线 3 — 三英雄专属王者荣耀配色方案**：
+3. **红线 3 — 三英雄专属参考游戏配色方案**：
    - **猴子（墨红炽金 · 齐天心魔）**：`DarkRimColor = (0.10, 0.015, 0.01)`、`PrimaryColor = (0.90, 0.19, 0.04)` 朱砂赤焰、`CoreColor = (1.0, 0.84, 0.42)` 炽金锋刃；筋斗云采用仙雾金白青 `Primary = (0.55, 0.88, 1.0)` + `Core = (1.0, 0.92, 0.65)`（真实云雾粒子为主）。
    - **法师（深海星盘 · 宿命流金）**：`DarkRimColor = (0.02, 0.07, 0.16)`、`PrimaryColor = (0.06, 0.62, 0.94)` 命运青蓝、`CoreColor = (1.0, 0.82, 0.38)` 宿命古铜金指针与刻度（**彻底禁止刺眼紫粉**）。
-   - **机械师（海都皇室蓝紫 · 精密电弧）**：常规技能 `DarkRimColor = (0.03, 0.04, 0.14)`、`PrimaryColor = (0.24, 0.44, 1.0)` / `(0.48, 0.24, 0.96)` 皇室蓝紫、`CoreColor = (0.76, 0.94, 1.0)` 电弧亮青；大招浩劫磁场危险预警改用 `DarkRimColor = (0.14, 0.01, 0.03)` + `PrimaryColor = (0.86, 0.14, 0.22)` 深绯红 + `CoreColor = (1.0, 0.62, 0.30)` 脉冲刻度（禁止芭比粉）。
+   - **机械师（海都皇室蓝紫 · 精密电弧）**：常规技能 `DarkRimColor = (0.03, 0.04, 0.14)`、`PrimaryColor = (0.24, 0.44, 1.0)` / `(0.48, 0.24, 0.96)` 皇室蓝紫、`CoreColor = (0.76, 0.94, 1.0)` 电弧亮青；大招磁爆信标危险预警改用 `DarkRimColor = (0.14, 0.01, 0.03)` + `PrimaryColor = (0.86, 0.14, 0.22)` 深绯红 + `CoreColor = (1.0, 0.62, 0.30)` 脉冲刻度（禁止芭比粉）。
 4. **红线 4 — 客户端纯表现隔离**：
    - 所有指示器组件、粒子组件、动态材质只在 `GetNetMode() != NM_DedicatedServer` 创建和驱动；服务端不生成纯表现材质或粒子组件。
    - 保持 Phase 4 `IsNetRelevantFor` 视野隔离：敌方角色不可见或入草隐身时，其周身粒子、标记与脚下贴花必须随载体隐藏/停止更新，绝不泄密。
 
 ---
 
-## 3. 子阶段 8A：王者荣耀级技能指示器系统重做（`AMobaSkillIndicator` + `AMobaPlayerController`）
+## 3. 子阶段 8A：参考游戏级技能指示器系统重做（`AMobaSkillIndicator` + `AMobaPlayerController`）
 
 ### 3.1 扩展预览数据结构与组件分层
 文件：[MobaGameplayAbility.h](../../Source/MobaDemo/Public/AbilitySystem/Abilities/MobaGameplayAbility.h)、[MobaSkillIndicator.h](../../Source/MobaDemo/Public/Presentation/MobaSkillIndicator.h) / [MobaSkillIndicator.cpp](../../Source/MobaDemo/Private/Presentation/MobaSkillIndicator.cpp)
@@ -72,7 +72,7 @@
      - 永远以 `HeroLocation` 为圆心、半径等于 `Preview.CastRange`（`Circle` 自身圈以 `Radius` 为准）；
      - 专用材质 `M_Indicator_OuterRange`：极细外框高光环 + 柔和暗底衬边 + 极低透明内梯度晕（`<= 0.08`）+ 4 方位精简微刻度，保证看清全场地形细节。
    - **`AimShapeDecal`（核心指向/落点/范围体，按 `Preview.Shape` 自动匹配独立材质）**：
-     - `EMobaAbilityPreviewType::Line` → 专用材质 **`M_Indicator_LineArrow`**：标准王者荣耀指向型矩形箭头，包含：**深底外框 + 锐利亮边平行双轨 + 内部极淡渐变填充（`0.14`）+ 沿前进方向缓慢流动的 3 条轻量脉冲光带 + 前端醒目三角箭头尖端**；当 `Preview.SecondaryAngleDeg > 0`（机械师 Q）时，Shader 同步在前段引出两条细虚线预告 `±18°` 分裂飞行器路径！
+     - `EMobaAbilityPreviewType::Line` → 专用材质 **`M_Indicator_LineArrow`**：标准参考游戏指向型矩形箭头，包含：**深底外框 + 锐利亮边平行双轨 + 内部极淡渐变填充（`0.14`）+ 沿前进方向缓慢流动的 3 条轻量脉冲光带 + 前端醒目三角箭头尖端**；当 `Preview.SecondaryAngleDeg > 0`（机械师 Q）时，Shader 同步在前段引出两条细虚线预告 `±18°` 分裂飞行器路径！
      - `EMobaAbilityPreviewType::TargetLocationCircle` → 专用材质 **`M_Indicator_TargetAoE`**：随鼠标在 `OuterRange` 内移动的圆形落点区域，包含：**锐利双层边框 + 中心精致十字菱形准星 + 随 `ChargeProgress` 由内向外平滑扩张并提亮的径向充能进度环**（猴子 W 蓄力时进度环与金色发光丝滑涨满）。
      - `EMobaAbilityPreviewType::Circle` → 专用材质 **`M_Indicator_SelfAoE`**：以英雄脚下为圆心的近身范围圈（猴子 E 范围、法师近战 Q 旋击、法师 E 命运领域），包含高对比边界线、精简刻度与低透明内晕。
    - **`TetherDecal`（连接虚线）**：
@@ -97,14 +97,14 @@
 4. **状态语义配色表（全英雄统一，低饱和清晰可读）**：
    - `Charging`（蓄力中）：炽金 `(1.0, 0.74, 0.20)`；
    - `TargetLocked`（单点锁敌命中）：锐金红 `(1.0, 0.26, 0.16)`；
-   - `Ready`（可释放）：王者荣耀标准清透天青蓝 `(0.14, 0.78, 1.0)`；
+   - `Ready`（可释放）：参考游戏标准清透天青蓝 `(0.14, 0.78, 1.0)`；
    - `OnCooldown`（冷却中）：沉稳暗琥珀 `(0.72, 0.40, 0.14)`；
    - `InsufficientCost`（缺蓝）：深靛紫 `(0.48, 0.34, 0.88)`；
    - `Blocked`（受控/不可用）：中性暗灰 `(0.42, 0.46, 0.50)`。
 
 ---
 
-## 4. 子阶段 8B：对标王者荣耀的三英雄全技能特效、弹道与受击表现重构
+## 4. 子阶段 8B：对标参考游戏的三英雄全技能特效、弹道与受击表现重构
 
 ### 4.1 升级公共表现引擎（`MobaCuePalette` / `MobaSkillImpact` / `MobaGCN_*`）
 1. **升级 `FMobaCueStyle`**（[MobaCuePalette.h](../../Source/MobaDemo/Public/Presentation/MobaCuePalette.h) / `.cpp`）：
@@ -124,13 +124,13 @@
    - 强化四连击第 4 击突进重砸额外触发：`/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Abilities/Primary/FX/P_Wukong_Impact_Empowered` + 窄长墨红炽金突进地面拖痕贴花。
 2. **心能高涨（强化普攻待命 / 满能状态）**：
    - 角色周身/棍端挂载 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_Toggle_Offense_LoopStaff`（随心能或强化普攻状态点亮），不再使用纯色轮廓。
-3. **Q · 前尘断灭（瞬发劈击 + 0.5s 晕眩 + 1s 陷地减速）**：
+3. **Q · 裂风劈（瞬发劈击 + 0.5s 晕眩 + 1s 陷地减速）**：
    - 重劈斩痕：高对比矩形裂地焦痕贴花（深焦墨红描边 + 极淡赤焰底 + 炽金裂纹锋刃）+ `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_Poke_StaffExtend_Offensive` + `.../P_Wukong_GreatSage_Poke_OffensiveGroundInteraction` + `.../P_Wukong_GreatSage_Poke_ImpactFirey`；
    - 被陷地减速目标脚下挂持续 1s 暗焦地裂减速环（清晰不刺眼）。
-4. **W · 冲霄撼岳（蓄力立棍浮空 → 跃击重砸）**：
+4. **W · 腾跃重击（蓄力立棍浮空 → 跃击重砸）**：
    - 蓄力阶段（`GameplayCue.LiuEr.PoleVault`）：挂载真实火环粒子 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_Toggle_StaffSwirls` + `.../P_Wukong_GreatSage_Toggle_Offense_BurstStaff` + 脚下三层蓄能金焰法阵贴花（随 `Seconds=1.5` 向内收拢聚气，绝无塑料圆柱体！）；
    - 落地重劈（`GameplayCue.LiuEr.Slam`）：挂载 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_DJO_StaffImpact` + `.../P_Wukong_GreatSage_DJO_Radius` + `.../P_Wukong_GreatSage_DJO_StaffResolve` + 高对比裂地扩散环贴花。
-5. **E · 十方俱焚（身外化身四连击 → 蓄势冲刺终结）**：
+5. **E · 烈焰连击（身外化身四连击 → 蓄势冲刺终结）**：
    - 阶段 1 化身连击（`GameplayCue.LiuEr.UltClones`）：连续触发 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Skins/GreatSage/FX/P_Wukong_GreatSage_ULT_CloneSpawn` 与 `.../P_Wukong_GreatSage_ULT_CloneDespawn` + 环形幻影金焰，体现身外化身穿梭打击；
    - 阶段 2 终结冲刺（`GameplayCue.LiuEr.Rush`）：彻底重写 `M_SunRush` 贴花（深墨红边缘焦痕 + 中央炽金双锋锐利流光刀气，内填充透明化 `0.20`，**彻底杜绝明黄蛋饼**！）并叠加真实粒子 `/Game/Assets/Heroes/ParagonSunWukong/FX/Particles/Wukong/Abilities/Poke/FX/p_StaffExtend_Shockwave` + `.../P_Wukong_GreatSage_DJO_WeaponFire`（消耗 60 能量满击飞时粒子缩放 `1.35x` 并爆出冲击金焰）。
 6. **被动 · 筋斗云回城（`GameplayCue.LiuEr.CloudRecall`）**：
@@ -143,9 +143,9 @@
      - 命运神杖 `BP_HainuoSpear` 与追芒神杖 `BP_HainuoEcho` 挂载 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Skins/Undertow/P_Gideon_RMB_Proj_Undertow` / `.../P_Gideon_Meteor_Trail_Undertow` 强拖尾 + 高对比蓝金能量核心，命中播放 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Burden/FX/P_Gideon_Burden_HitCharacter`。
 2. **命运印记（7s，目标标记）**：
    - 使用深蓝金微透明星盘贴花 + `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Burden/FX/P_Gideon_Burden_DoT`（移除过于明亮且略显粉红的旧色调，改用澄澈青金 `Primary=(0.12, 0.72, 1.0)` + `Core=(1.0, 0.82, 0.36)`）。
-3. **近战普攻 & 近战 Q（360° 命刃旋击 + 2s 减速）**：
+3. **近战普攻 & 近战 Q（360° 环刃 + 2s 减速）**：
    - 近战旋击（`GameplayCue.Hainuo.Sweep`）升级为双层高对比青金弧光环形刀芒贴花 + `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Portal/FX/P_Gideon_RingLight`，干净利落不遮视野。
-4. **W · 命途行游（穿行切换形态）**：
+4. **W · 相位跃迁（穿行切换形态）**：
    - 起落点空间穿行触发 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Abilities/Portal/FX/P_Portal_Cast` / `.../P_Portal_Entrance_Undertow`；切近战后周身挂载清晰青金法盾气质微光（与远程序列明确区分）。
 5. **E · 命运锚点（上一次远程最终点记录）**：
    - **彻底移除圆柱体**：采用专用星环网格 `/Game/Assets/Heroes/ParagonGideon/Characters/Heroes/Gideon/Meshes/SM_Gideon_Ring_Outer`（配合 `M_Gideon_Ring_Glow` 或定制青金流光材质，低速稳重旋转）+ 真实传送锚点粒子 `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Skins/Undertow/P_Portal_Exit_Undertow` + 精致低透深海星盘贴花。
@@ -155,17 +155,17 @@
    - **己方防御塔 5 秒回溯/复活（`GameplayCue.Hainuo.TurretRewind`）**：塔座爆发宏伟时光重生粒子 `/Game/Assets/Heroes/ParagonGreystone/FX/Particles/Greystone/Skins/Novaborn/P_Greystone_Novaborn_HToKill_Resurrect` + `/Game/Assets/Heroes/ParagonGideon/FX/Particles/Gideon/Skins/Undertow/P_Gideon_Meteor_Portal_Undertow` + 青金逆转时空阵地面贴花，演出辨识度拉满。
 
 #### Hero 3「机械师」（海都皇室蓝紫 · 精密机械 · 电弧磁场）
-1. **Q · 空中力量（扫射 + 第 3 击追踪导弹 + 分裂双机）**：
+1. **Q · 双翼扫射（扫射 + 第 3 击追踪导弹 + 分裂双机）**：
    - `BP_MiladyDrone` 主/子飞行器挂载机载核心电光 + 扫射枪口粒子 `/Game/ParagonGadget/FX/Abilities/Primary/FX/P_PrimaryZap_Muzzle`；
    - 第 3 击导弹 `BP_MiladyMissile` 挂载真实弹道拖尾 `/Game/ParagonGadget/FX/Abilities/Primary/FX/P_Gadget_Bullet_Trail_Smoke_Spline` + `.../P_PrimaryZap_Projectile_Trail`，命中爆裂 `.../P_PrimaryZap_Projectile_Explode_Player`；
    - 分裂后的 2 架子飞行器强化蓝紫双流光，双机同时命中触发 `50%` 减速时目标脚下出现清晰电弧减速环。
-2. **W · 强制入侵（空投落地 + 1s 激活倒计时 + 2 仆从）**：
+2. **W · 机兵空投（空投落地 + 1s 激活倒计时 + 2 仆从）**：
    - 空投落点（`GameplayCue.Milady.Drop`）使用深曜石蓝紫高对比六边形科技信标贴花 + 真实电磁落地爆发 `/Game/ParagonGadget/FX/Abilities/Ultimate/FX/P_Turret_Activation`；
    - 落地后前 `1.0s` 激活等待态（`State.Summon.Activating`）仆从脚下呈现蓝色充能闭合环，1 秒激活完毕闪光冲锋。
 3. **被动 · 机械仆从自爆 & 大招狂暴加速**：
    - 自然到期/超 5 挤出自爆（`GameplayCue.Milady.MechExplode`）触发真实爆破粒子 `/Game/ParagonGadget/FX/Abilities/StickyBomb/FX/P_StickyBomb_Explosion_Unattached` + `.../P_PrimaryZap_Projectile_Explode` + 锐利六角电弧波纹；
    - 大招开启期间狂暴友方仆从（`+100%` 攻速/移速）脚下挂 `/Game/ParagonGadget/FX/Abilities/ElectroGate/FX/P_SpeedBuffActivate_Feet` 电光加速曳光。
-4. **E · 浩劫磁场（信号装置弹道 + 0.75s 晕眩 + 6 跳磁场 + 延迟终爆）**：
+4. **E · 磁爆信标（信号装置弹道 + 0.75s 晕眩 + 6 跳磁场 + 延迟终爆）**：
    - 信号装置投射物 `BP_MiladySignalDevice` 挂载高辨识信标射线与拖尾 `/Game/ParagonGadget/FX/Abilities/VisionBot/FX/P_VisionBot_Lensflare` + `/Game/ParagonGadget/FX/Abilities/Primary/FX/P_PrimaryZap_Projectile_Trail`；
    - **标记持续 3s（`GameplayCue.Milady.UltMark`）**：彻底消除刺眼荧光芭比粉！改为 **深曜石暗红衬底 + 6 枚清晰独立扇形脉冲倒计时电弧格 + 内部低透明科技网格（`0.12`）+ 真实电弧环绕粒子 `/Game/ParagonGadget/FX/Abilities/Ultimate/FX/P_Turret_DamageFX` 与 `.../P_ElectroGate_Side`**；每 0.5 秒造成伤害时同步清晰脉动；
    - **3s 终结爆破（`GameplayCue.Milady.UltDetonate`）**：触发真实爆破粒子 `/Game/ParagonGadget/FX/Abilities/StickyBomb/FX/P_StickyBomb_Explosion_Unattached` + 扩散感电科技环。
@@ -187,8 +187,8 @@
 3. **门禁 3：双客户端 Dedicated Server PIE 视觉截图画廊（归档于 `Saved/Phase8_VFX_Verification/`）**
    必须真实在 `L_Mojia1v1` 双端 DS PIE 下摆拍以下 **16 张必查特写截图**（支持自动与人工逐张核验，确保无蛋饼、无塑料圆柱、无芭比粉、指示器完整清晰）：
    - **技能指示器专项（6 张）**：
-     1. `IND_Line_LiuErQ.png`（前尘断灭：英雄外圈最大射程 + 平行指向箭头 + 心能放大对比清晰）；
-     2. `IND_TargetAoE_LiuErW_Charging.png`（冲霄撼岳蓄力中：外圈射程 + 引导虚线 + 落点准星 + **炽金蓄力进度环，绝不变灰/不变冷**）；
+     1. `IND_Line_LiuErQ.png`（裂风劈：英雄外圈最大射程 + 平行指向箭头 + 心能放大对比清晰）；
+     2. `IND_TargetAoE_LiuErW_Charging.png`（腾跃重击蓄力中：外圈射程 + 引导虚线 + 落点准星 + **炽金蓄力进度环，绝不变灰/不变冷**）；
      3. `IND_Line_HainuoQ_MarkedEcho.png`（法师远程 Q：指向箭头 + 前方已标记目标高亮星标）；
      4. `IND_Line_HainuoW_MeleeVsRanged.png`（法师 W：落点存在敌方英雄时实时切换近战金青预判指示）；
      5. `IND_Line_MiladyQ_SplitPreview.png`（机械师 Q：指向箭头 + 末端 `±18°` 分裂轨迹虚线）；
@@ -208,5 +208,5 @@
    - 重新运行 `Scripts/PIE7.py`，确保 Phase 7（含 Phase 3B / 4 / 6 回归）所有服务端+双端客户端功能断言 `100% PASS`。
 
 ### 5.2 进度台账更新与本地 Git 检查点
-- 4 道门禁全部通过后，在 [Progress_Ledger.md](../Progress_Ledger.md) 末尾追加 **Phase 8：王者荣耀对标技能指示器与三英雄战斗特效重做** 真实修改文件、资产清单与截图验证总结；
+- 4 道门禁全部通过后，在 [Progress_Ledger.md](../Progress_Ledger.md) 末尾追加 **Phase 8：参考游戏对标技能指示器与三英雄战斗特效重做** 真实修改文件、资产清单与截图验证总结；
 - 按阶段执行本地 Git 提交（`feat(phase8a): ...`、`feat(phase8b): ...`、`docs(phase8): ...`），**严禁 `git push`**。

@@ -89,11 +89,11 @@ for k,m in runs.items():
         galleries.append('<h2>Phase 11 回归画面</h2>'+gallery(regression,frames))
     print(k,m)
     links.append(f'<a href="{f.name}">{escape(m)}</a>')
-html="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>墨家机关道 · Phase 13</title>
+html="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>云桥竞技场 · Phase 13</title>
 <style>body{background:#071421;color:#e1edf4;max-width:1460px;margin:4% auto;padding:0 4%;font:16px/1.6 system-ui}
 h1,h2,figcaption{color:#edc98a}nav{display:flex;gap:12px 28px;flex-wrap:wrap}a{color:#7bd6ee}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:24px}
 figure{margin:0}img{width:100%}figcaption{font-size:15px;overflow-wrap:anywhere}span{color:#ccdce4}figure{min-width:0}</style>
-<h1>墨家机关道 · Phase 13</h1><p>UE 5.9 · PIE 专用服务器与两个客户端 · 1920 × 1080<br>
+<h1>云桥竞技场 · Phase 13</h1><p>UE 5.9 · PIE 专用服务器与两个客户端 · 1920 × 1080<br>
 点击画面查看原图，点击测试结果打开日志。动作和指示器部分使用 0.32 倍速采样，命中和位移以服务端记录为准。</p><nav>"""
 (out/'index.html').write_text(html+''.join(links)+'</nav>'+''.join(galleries)+'</html>',encoding='utf8')

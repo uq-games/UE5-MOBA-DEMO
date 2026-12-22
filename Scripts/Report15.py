@@ -36,7 +36,7 @@ html=["""<!doctype html><html lang="zh"><meta charset="utf-8"><title>Phase 15 �
 <style>body{background:#071522;color:#f5f2e9;font:17px/1.6 system-ui;margin:4% auto;width:min(92%,1240px)}
 h1,h2{color:#ffbc5e}a{color:#8fd1ff}ul{columns:2}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:24px}
 img{width:100%;display:block}figure{margin:0}figcaption{font-size:15px;margin-top:8px}pre{overflow:auto}</style>
-<h1>墨家机关道 · Phase 15</h1><p>UE 5.9 · 双客户端 PIE · 1920 × 1080</p><ul>"""]
+<h1>云桥竞技场 · Phase 15</h1><p>UE 5.9 · 双客户端 PIE · 1920 × 1080</p><ul>"""]
 total=0
 for key,marker in markers.items():
     buf=(out/(key+'.log')).read_bytes()
@@ -106,7 +106,7 @@ def waveform(path):
     return '<svg aria-hidden="true" viewBox="0 0 240 50"><path stroke="#61cfc6" d="'+''.join(columns)+'"/></svg>'
 
 labels=dict(zip(catalog,"""
-猴子·挥棍 猴子·跃起 猴子·强化落棍 猴子·横扫 猴子·碎石脊 猴子·立棍 猴子·悬停风声 猴子·跃砸 猴子·蓄势 猴子·擎天金箍
+猴子·挥棍 猴子·跃起 猴子·强化落棍 猴子·横扫 猴子·碎石脊 猴子·立棍 猴子·悬停风声 猴子·跃砸 猴子·蓄势 猴子·震地棍
 法师·掷矛 法师·法球 法师·近战挥刃 法师·双刃环斩 法师·折跃 法师·切双刃 法师·切星杖 法师·定锚 法师·展开领域 法师·星尘 法师·回溯
 机械师·脉冲 机械师·起飞 机械师·旋翼 机械师·分裂 机械师·合并 机械师·空投 机械师·着陆 机械师·锁止 机械师·震击 机械师·磁场蓄能 机械师·内爆
 猴子·棍击 猴子·暴击 猴子·裂岩 法师·标枪穿透 法师·印记回响 法师·法球命中 法师·利刃命中 机械师·脉冲命中 机械师·激光 机械师·电磁命中 英雄倒地

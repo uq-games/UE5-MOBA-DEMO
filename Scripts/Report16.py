@@ -51,7 +51,7 @@ ds=logs['Audio'].count('CHECK PASS dedicated server has zero audio components')
 clips=read('WukongAnimProfile')['clips']
 fit,live=read('Fitted16'),read('Live16')
 names=dict(AttackA='普攻 A · 横扫',AttackB='普攻 B · 回扫',AttackC='普攻 C · 斜劈',
-           Leap='强化普攻 · 跃击',Cleave='Q · 劈砍',Advance='W · 立棍跃砸',Pillar='E · 擎天金箍')
+           Leap='强化普攻 · 跃击',Cleave='Q · 劈砍',Advance='W · 立棍跃砸',Pillar='E · 震地棍')
 assert 'CHECK PASS giant rim at planted grip' in logs['Action']
 assert logs['Action'].count('cloth simulation restored')==7
 assert live.keys()==names.keys()==fit.keys()
@@ -81,7 +81,7 @@ img{display:block;width:100%}figure{margin:0}figcaption{font-size:14px;backgroun
 table{border-collapse:collapse;width:100%}td,th{padding:5px 12px;border-bottom:1px solid #30425b;text-align:left}
 article{overflow:auto}details{margin-top:2em}summary{cursor:pointer}p{max-width:95ch}
 @media(max-width:900px){section{grid-template-columns:1fr}ul{columns:1}}
-</style><body><header>MOBA DEMO　 /　 UE 5.9　 /　 墨家机关道　 /　 PHASE 16</header>
+</style><body><header>MOBA DEMO　 /　 UE 5.9　 /　 云桥竞技场　 /　 PHASE 16</header>
 <h1>猴子动作验收</h1>""",
 f"""<p>单进程 Dedicated Server 与两个客户端。七招专项 <strong>{counts['Action']} 项</strong>，历史回归 <strong>{historical} 项</strong>。
 强化普攻输入至首次观察播放为 {live['Leap']['first']*1000:.1f} ms，确认后时间轴回跳 0 次。

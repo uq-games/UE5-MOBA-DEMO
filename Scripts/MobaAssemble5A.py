@@ -26,8 +26,8 @@ skills=[ability('Attack',.24,155,heavy_montage=m['Heavy']),
         ability('W',.12,480,'Line',width=90,cost=40,cd=5,clone_class=clone,enhanced_effect=enhance),
         ability('E',.39,540,'Circle',radius=320,offset=220,cost=60,cd=12,base_damage=85,attack_damage_scale=1.25,stun_effect=timed(path+'Stun',1,'State.CrowdControl.Stun','GameplayCue.Status.Stun'),mark_effect=mark,enhanced_effect=enhance)]
 hero_def(hero,'MobaLiuErCharacter',art,asset_class(gas+'GE_HeroDefaultAttributes'),skills,'猴子','近战  ·  突进战士',[
- ('妖气护身','获得护盾与加速，抵挡英雄伤害时再次加速'),
- ('真假心魔','向前突进，在起点留下一个战斗分身'),
- ('心魔降世','击飞并标记敌人，普攻引爆印记')],counter_effect=counter)
+ ('护身气罩','获得护盾与加速，抵挡英雄伤害时再次加速'),
+ ('幻影突进','向前突进，在起点留下一个战斗分身'),
+ ('震地标记','击飞并标记敌人，普攻引爆印记')],counter_effect=counter)
 exec((scripts/'MobaRoster.py').read_text(encoding='utf8'))
 u.log('ASSEMBLY Phase5A ready')

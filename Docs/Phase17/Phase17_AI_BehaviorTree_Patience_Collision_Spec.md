@@ -189,7 +189,7 @@
        - 英雄胶囊体：`ObjectType == ECC_Pawn`，对 `WorldStatic / WorldDynamic == Block`，对 `ECC_Pawn / ECC_MobaCreep == Overlap`；
        - 小兵/仆从/野怪胶囊体：`ObjectType == ECC_MobaCreep`，对 `WorldStatic / WorldDynamic / ECC_MobaCreep == Block`，对 `ECC_Pawn == Overlap`；
        - 英雄可直接无阻挡穿过己方与敌方小兵堆/敌方英雄，但仍被防御塔与桥面边缘阻挡；
-       - **猴子浮空穿兵重砸硬验收**：在猴子与敌方法师之间的路径及落点处密集摆放 4~6 只敌方/己方小兵，分别释放 **猴子强化普攻跃击（Leap）** 与 **W 立棍冲霄撼岳跃砸（Advance）** 从小兵头顶直砸目标：硬断言 `AdvanceKinetic` 全程不因小兵碰撞中断、落地精准到达目标点、**伤害 100% 稳定结算（零吞伤害！）**，同时贴塔施放 W 仍被防御塔合法截停不穿塔！
+       - **猴子浮空穿兵重砸硬验收**：在猴子与敌方法师之间的路径及落点处密集摆放 4~6 只敌方/己方小兵，分别释放 **猴子强化普攻跃击（Leap）** 与 **W 立棍腾跃重击跃砸（Advance）** 从小兵头顶直砸目标：硬断言 `AdvanceKinetic` 全程不因小兵碰撞中断、落地精准到达目标点、**伤害 100% 稳定结算（零吞伤害！）**，同时贴塔施放 W 仍被防御塔合法截停不穿塔！
        - 抓取实机图：**`P17_05_LiuEr_LeapOverMinions_FullHit.png`**、**`P17_06_LiuEr_W_OverMinions_FullHit.png`**。
 3. **全量历史回归（零回退硬门禁）**：
    - 完整跑通并全过：`Test16LiuErAnim.py`（43）、`Test15AudioAndCloth.py`（45 + `Verify15Voices.py`）、`Test14ComboAINexus.py`（47）、`Test13FeelAndVFX.py`（71）、`Test12Polish.py`（121）、`Test11Overhaul.py`（70）、`Test10Core.py`（149）、`TestKeyboard.py`（58）。

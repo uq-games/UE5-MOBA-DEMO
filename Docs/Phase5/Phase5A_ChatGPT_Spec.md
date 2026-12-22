@@ -91,14 +91,14 @@
    - 每当猴子成功激活 `Q`、`W` 或 `E` 技能时，服务端（或 `LocalPredicted` 提交后由服务端授予）为自己施加持续 `4.0s` 的 `GE_LiuEr_EnhancedAttack`（授予 `State.Buff.LiuErEnhancedAttack`）。
    - 持有该标签时，下一次普攻（`UMobaGA_LiuErBasicAttack`）**攻击距离扩展（`+150 cm`）**、播放更重击挥棒动作并附加额外物理伤害（可带小幅击退/范围溅射），命中或挥空消耗该 Buff。
 
-2. **Q 技能：妖气护身（`UMobaGA_LiuEr_SkillQ`）**
+2. **Q 技能：护身气罩（`UMobaGA_LiuEr_SkillQ`）**
    - **激活方式**：`LocalPredicted`，消耗法力并进入冷却（如 `8s`）。
    - **效果**：
      1. 服务端给自己施加持续 `3.5s` 的护盾与短暂加速 GE（例如 `Shield = 140 + 0.8 * AttackDamage`、`+25% MoveSpeed`、带 `GameplayCue.LiuEr.Shield` 与 `State.Buff.LiuErShieldReactive`）；
      2. 触发被动心魔棍势（赋予 `State.Buff.LiuErEnhancedAttack`）；
      3. **护盾反击联动**（复用 Phase 3B 的护盾吸收钩子）：当带有 `State.Buff.LiuErShieldReactive` 且护盾吸收了来自敌方英雄的伤害时，立即缩短自身 `Q` / `W` 剩余冷却时间（如 `-2.0s`）或触发一次额外移速爆发（每次开 Q 最多触发一次，防止多段 Dot 连刷）。
 
-3. **W 技能：真假心魔（`UMobaGA_LiuEr_SkillW`）**
+3. **W 技能：幻影突进（`UMobaGA_LiuEr_SkillW`）**
    - **指示器**：`Line`（沿鼠标瞄准方向展示突进路径）。
    - **激活方式**：`LocalPredicted`，同步光标瞄准方向 `TargetData`。
    - **位移与穿墙防护**：
@@ -108,7 +108,7 @@
      - 位移起点原地生成一个由 `UMobaSummonManagerComponent` 管理的 **心魔分身（`BP_Summon_LiuErClone`，继承 `AMobaSummonCharacter`，上限 `1` 只，存活 `3.5s`）**；
      - 分身携带 `TeamTag`、同款外观（可加半透暗金特效 `GameplayCue.LiuEr.Clone`），主动用近战 AI 挥棒攻击周围 `500 cm` 内敌方单位（造成本体攻击力约 `45%` 伤害），到期或被击杀自动消散。
 
-4. **E 技能（大招）：心魔降世（`UMobaGA_LiuEr_SkillE`）**
+4. **E 技能（大招）：震地标记（`UMobaGA_LiuEr_SkillE`）**
    - **指示器**：`Circle`（以目标点/前方偏移 `220 cm`、半径 `320 cm` 为范围）。
    - **效果（服务端权威判定）**：
      1. 播起跳/砸地蒙太奇并在命中帧触发 `GameplayCue.LiuEr.Slam`；

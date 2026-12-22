@@ -1,6 +1,6 @@
 # Phase 20 弱网联机体检、独立无头专服与客户端打包、性能量化及 1.0 正式封版规范
 
-> **文档定位**：本规范为 `MobaDemo`（《墨家机关道》1v1 UE 5.9 C++ + GAS + Dedicated Server MOBA Demo）的**最终 1.0 封版交付阶段**。**本阶段严禁新增任何花哨新玩法或新英雄**，专注于把已打磨完成的全部系统真正推过**弱网实测、独立进程 Cook & Package、Dedicated Server 性能/带宽量化剖析、全项目架构自查与解耦优化、以及专业技术白皮书 `README.md`** 五道发布级终极门禁！
+> **文档定位**：本规范为 `MobaDemo`（《云桥竞技场》1v1 UE 5.9 C++ + GAS + Dedicated Server MOBA Demo）的**最终 1.0 封版交付阶段**。**本阶段严禁新增任何花哨新玩法或新英雄**，专注于把已打磨完成的全部系统真正推过**弱网实测、独立进程 Cook & Package、Dedicated Server 性能/带宽量化剖析、全项目架构自查与解耦优化、以及专业技术白皮书 `README.md`** 五道发布级终极门禁！
 >
 > **增量保留声明**：严禁执行 `git reset --hard` 或 `git clean`；严格守护 Phase 10~19 已验证的全部功能、美术、刀光、音效、Behavior Tree 与碰撞红线。
 
@@ -85,9 +85,9 @@
 ## 5. 支柱五 · 根目录专业技术白皮书 `README.md` 与 1.0 正式封版（Phase 20E）
 
 1. **撰写高质量根目录 `README.md`**（面向游戏研发工程师与面试官，专业、精炼、真实可核验，严禁夸大未实测指标）：
-   - **项目简介与核心对标**：UE 5.9 C++ + GAS + Dedicated Server 1v1 MOBA Demo（对标《王者荣耀·墨家机关道》）；
+   - **项目简介与核心对标**：UE 5.9 C++ + GAS + Dedicated Server 1v1 MOBA Demo（对标参考游戏的单线地图）；
    - **系统架构总览（Mermaid 架构图）**：Hero ASC 在 `PlayerState` vs 非玩家 ASC 在自身、`IncomingDamage` Meta Attribute 闭环、Dedicated Server 权威与表现彻底分离、三套 UE5 Behavior Tree（兵线/野怪/敌方英雄）、MOBA 2-通道碰撞矩阵；
-   - **三英雄核心玩法与视听特色**：猴子（2A1A3A 互消 + 150Hz 重塑动作 + 立棍/巨棒 + 赤金棍影）、法师（远近同持神杖形态质变 + 穿透印记 + 3D 穹顶外塔回溯 + 300° 青金旋击刀光）、机械师（权杖指挥 + 分裂无人机连续激光 + 5 仆从军团 + 浩劫磁场内爆）；
+   - **三英雄核心玩法与视听特色**：猴子（2A1A3A 互消 + 150Hz 重塑动作 + 立棍/巨棒 + 赤金棍影）、法师（远近同持神杖形态质变 + 穿透印记 + 3D 穹顶外塔回溯 + 300° 青金旋击刀光）、机械师（权杖指挥 + 分裂无人机连续激光 + 5 仆从军团 + 磁爆信标内爆）；
    - **关键工程难点与解决方案**：`IsNetRelevantFor` 战争迷雾真裁剪、C++ `OnRep_` 手动衔接、MOBA 碰撞防撞兵丢伤、150Hz 单调对拍与曲面刀光材质、70 组 CC0 纯 SFX 音频管线、装备合成差价抵扣、D 键恢复虚血预览、弱网联机韧性及 20D 架构解耦总结；
    - **量化验收与性能实测汇总**：直接引用 `Saved/Phase20_Verification/MetricsReport.json`、`Docs/Phase19/Visual_Reference_And_Scorecard.md` 与全量 PIE 回归实测数据；
    - **一键运行、打包与自动化验收命令指南**（注明 `Scripts/OpenMobaArena.ps1`、`AuditPhase.py 9`、SoloBot 与双端联机步骤）。

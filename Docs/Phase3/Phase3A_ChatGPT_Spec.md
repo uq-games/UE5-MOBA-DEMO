@@ -25,7 +25,7 @@
   - [MobaPlayerController.h](../../Source/MobaDemo/Public/Framework/MobaPlayerController.h) + [MobaClickMoveComponent.h](../../Source/MobaDemo/Public/Framework/MobaClickMoveComponent.h) + [MobaInputConfig.h](../../Source/MobaDemo/Public/Framework/MobaInputConfig.h)：已拆分为组件化本地控制与数据驱动输入。
   - [MobaHUDWidget.h](../../Source/MobaDemo/Public/UI/MobaHUDWidget.h) + [MobaHealthBarWidget.h](../../Source/MobaDemo/Public/UI/MobaHealthBarWidget.h)：已采用 ViewModel + `BlueprintImplementableEvent` 模式，UI 排版全部在 UMG 蓝图完成。
   - [MobaDemo.Build.cs](../../Source/MobaDemo/MobaDemo.Build.cs)：已引入 `AIModule`、`NavigationSystem`、`GameplayAbilities`、`GameplayTags`、`GameplayTasks`、`UMG`、`NetCore`。
-- **地图既有锚点**（详见 [Mojia1v1_Map_Handoff.md](../Mojia1v1_Map_Handoff.md)）：
+- **地图既有锚点**（详见 [Cloudbridge1v1_Map_Handoff.md](../Cloudbridge1v1_Map_Handoff.md)）：
   - `/Game/Assets/Maps/L_Mojia1v1` 已预置 `PlayerStart_Blue/Red`、`MinionSpawn_Blue/Red`、`TurretSpot_Blue/Red`、`LaneWaypoint_Center` 及连续 `RecastNavMesh`。
 
 ### 1.2 Phase 3A 的核心目标
@@ -232,7 +232,7 @@
   3. **客户端同步锁定表现（零 RPC）**：
      - 同步属性：`UPROPERTY(ReplicatedUsing = OnRep_CurrentTarget) TWeakObjectPtr<AActor> CurrentTarget;`（或 `TObjectPtr<AActor>`）。
      - 服务端变更 `CurrentTarget` 后显式调用 `OnRep_CurrentTarget()`；
-     - `OnRep_CurrentTarget()` 在客户端触发 `UFUNCTION(BlueprintImplementableEvent) void OnTurretTargetChanged(AActor* NewTarget, bool bIsTargetingLocalPlayer);`，蓝图即可轻松实现《王者荣耀》风格的“塔下红线瞄准/脚下红圈警告”，且完全零多余 RPC。
+     - `OnRep_CurrentTarget()` 在客户端触发 `UFUNCTION(BlueprintImplementableEvent) void OnTurretTargetChanged(AActor* NewTarget, bool bIsTargetingLocalPlayer);`，蓝图即可轻松实现参考游戏风格的“塔下红线瞄准/脚下红圈警告”，且完全零多余 RPC。
   4. **攻击发射**：
      - 每间隔 `AttackInterval`（注意防止空转或进范围立即首帧重置过于频繁，可用轻量扫描定时 + 攻击冷却时间戳控制），向 `CurrentTarget` 生成 `AMobaProjectileBase`（`HomingTarget` 模式），传入 `DamageEffectClass` 和 `BaseAttackDamage`（`Instigator = this`）。
 
@@ -335,7 +335,7 @@
    - [ ] **防御塔仇恨逻辑**：兵线进塔后塔优先打小兵；此时若敌方英雄在塔范围内攻击我方英雄，防御塔立刻转火攻击敌方英雄，且客户端可见锁定指示与防御塔弹道；离开射程或死亡后恢复索敌。
    - [ ] **水晶胜负闭环**：摧毁红方水晶后，`GameState` 同步 `MatchPhase = Ended`、`WinningTeamTag = Team.Blue`，双方刷兵停止、英雄定身禁用技能，蓝方 HUD 显示胜利、红方 HUD 显示失败。
 
-## 10. 墨家机关道的实际装配与表现调参
+## 10. 云桥竞技场的实际装配与表现调参
 
 在 UE 5.9 打开 `/Game/Assets/Maps/L_Mojia1v1`。Play 设置选择 **Play As Client**、玩家数 **2**，勾选 **Run Under One Process**。地图中两组 `CombatTurret`、`CombatNexus` 和 `LaneSpawner` 分别归属蓝红两方。
 

@@ -35,10 +35,10 @@ if (root/'Keyboard.log').exists():
     assert 'INPUT ASSET valid keys 16' in keys and 'MOBA3 CHECK FAIL' not in keys
     lines.append('Keyboard  50/50  16 valid IMC entries')
 
-titles = ['三英雄选人', '对战界面', '猴子 · 强化四连击', '冲霄撼岳 · 腾空',
-          '十方俱焚 · 化身', '筋斗云回城', '法师 · 命运神杖', '命运回溯 · 领域',
-          '机械师 · 飞行器与空投', '浩劫磁场 · 集火', '分裂轨迹与草丛', '人机交锋与防御塔警戒']
-extras = {'PoleLoop':'立棍蓄势','FinalRush':'终结突进','PhaseStep':'命途行游','ReturningBlade':'命刃旋击'}
+titles = ['三英雄选人', '对战界面', '猴子 · 强化四连击', '腾跃重击 · 腾空',
+          '烈焰连击 · 化身', '筋斗云回城', '法师 · 命运神杖', '时序锚点 · 领域',
+          '机械师 · 飞行器与空投', '磁爆信标 · 集火', '分裂轨迹与草丛', '人机交锋与防御塔警戒']
+extras = {'PoleLoop':'立棍蓄势','FinalRush':'终结突进','PhaseStep':'相位跃迁','ReturningBlade':'环刃'}
 source = (Path(__file__).parent/'Test9.py').read_text(encoding='utf8')
 names = source.split('names="""')[1].split('"""')[0].split()
 assert len(set(names))==12
@@ -53,14 +53,14 @@ for index,(name,title) in enumerate([*zip(names,titles), *extras.items()],1):
 lines.append('1920 x 1080  12 stills + 4 additional action frames')
 (root/'Gallery.html').write_text("""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>墨家机关道 · 对局实拍</title>
+<title>云桥竞技场 · 对局实拍</title>
 <style>
 body{background:#091322;color:#efdbab;margin:4vw auto;width:92%;max-width:1580px;font:16px/1.6 system-ui}
 h1,h2{font-weight:500;letter-spacing:.1em}p{color:#a7c6df}h2{grid-column:1/-1}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,530px),1fr));gap:2vw}
 a{color:inherit;text-decoration:none;background:#10243a;border:1px solid #244258}
 a:hover,a:focus{border-color:#efc666}img{display:block;width:100%;aspect-ratio:16/9}span{display:block;padding:12px 18px}
-</style><h1>墨家机关道　对局实拍</h1>
+</style><h1>云桥竞技场　对局实拍</h1>
 <p>Phase 9　 ·　UE 5.9　 ·　1920 × 1080　 ·　点击查看原图</p><main>"""+'\n'.join(tiles)+'</main></html>',encoding='utf8')
 (root/'FinalChecks.txt').write_text('\n'.join(lines)+'\n',encoding='utf8')
 print(*lines,sep='\n')

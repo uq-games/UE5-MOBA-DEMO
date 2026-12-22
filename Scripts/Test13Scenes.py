@@ -12,8 +12,8 @@ def draft10(b,h):
     if case!='pole13':return
     yield from resize12(b)
     labels=[str(text12(b,n).get_text()) for n in ('SkillName0W','SkillHint0W','SkillName0E','SkillHint0E','HeroDetails')]
-    check('new draft card and detail',all(k in ' '.join(labels) for k in ('冲霄撼岳','立棍跃砸','擎天金箍','震地击飞')) and
-          all(k not in ' '.join(labels) for k in ('十方俱焚','化身追击')),labels)
+    check('new draft card and detail',all(k in ' '.join(labels) for k in ('腾跃重击','立棍跃砸','震地棍','震地击飞')) and
+          all(k not in ' '.join(labels) for k in ('烈焰连击','化身追击')),labels)
     capture(b,6)
     yield .15
 

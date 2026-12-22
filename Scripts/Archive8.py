@@ -35,19 +35,19 @@ gallery=log('Gallery.log')
 assert 'PHASE8 AUDIT PASS 28 styles 20 decals 45 systems' in gallery
 assert 'PHASE8 GALLERY PASS 16/16' in gallery
 verify('Gallery.log',dict(sun8=28,sea8=25,tower8=9,volt8=24,mech8=17),'VisualChecks.txt')
-spec=(project/'Docs/Phase8/Phase8_HoK_VFX_And_Indicator_Spec.md').read_text(encoding='utf8')
+spec=(project/'Docs/Phase8/Phase8_Reference_VFX_And_Indicator_Spec.md').read_text(encoding='utf8')
 names=re.findall(r'`((?:IND|VFX)_\w+\.png)`',spec)
 assert len(names)==16 and set(names)=={p.name for p in out.glob('*.png')}
 titles=['猴子 · 满心能劈击','猴子 · 立棍蓄力','法师 · 印记追芒','法师 · 近战预判','机械师 · 分裂航线','机械师 · 锁定',
-        '猴子 · 前尘断灭','猴子 · 冲霄撼岳','猴子 · 十方俱焚','猴子 · 筋斗云','法师 · 追加神杖','法师 · 领域与锚点',
-        '法师 · 防御塔回溯','机械师 · 双机扫射','机械师 · 强制入侵','机械师 · 浩劫磁场']
+        '猴子 · 裂风劈','猴子 · 腾跃重击','猴子 · 烈焰连击','猴子 · 筋斗云','法师 · 追加神杖','法师 · 领域与锚点',
+        '法师 · 防御塔回溯','机械师 · 双机扫射','机械师 · 机兵空投','机械师 · 磁爆信标']
 html="""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>MobaDemo · Phase 8</title><style>
 body{background:#0e1925;color:#e3ebf6;font:16px system-ui;max-width:1450px;margin:auto;padding:4vw}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:24px}
 figure{margin:0} img{width:100%;display:block} a{color:#83ddeb;text-decoration:none}
 figcaption{padding:10px 0} h2{margin-top:2em} small{color:#f5c77c;margin-right:14px}</style>
-<h1>墨家机关道 · Phase 8</h1><p>UE 5.9 · 专用服务器与双客户端 PIE · 点击查看原图</p>"""
+<h1>云桥竞技场 · Phase 8</h1><p>UE 5.9 · 专用服务器与双客户端 PIE · 点击查看原图</p>"""
 for i,name in enumerate(names):
     if i in (0,6):
         html+=('</main>' if i else '')+'<h2>'+('技能指示器' if i==0 else '战斗特效')+'</h2><main>'

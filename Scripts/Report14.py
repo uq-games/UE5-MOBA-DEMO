@@ -16,7 +16,7 @@ html=["""<!doctype html><html lang="zh"><meta charset="utf-8"><title>Phase 14 �
 <style>body{background:#071522;color:#f5f2e9;font:17px/1.6 system-ui;margin:4% auto;width:min(92%,1240px)}
 h1,h2{color:#ffbc5e}a{color:#8fd1ff}ul{columns:2}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:24px}
 img{width:100%;display:block}figure{margin:0}figcaption{font-size:15px;margin-top:8px}pre{overflow:auto}</style>
-<h1>墨家机关道 · Phase 14</h1><p>UE 5.9 · 双客户端 PIE · 1920 × 1080</p><ul>"""]
+<h1>云桥竞技场 · Phase 14</h1><p>UE 5.9 · 双客户端 PIE · 1920 × 1080</p><ul>"""]
 total=0
 for key,marker in markers.items():
     buf=(out/(key+'.log')).read_bytes()

@@ -1,8 +1,8 @@
 # Phase 18 装备精简与合成体系、D 键「恢复」与虚血预览、敌方英雄 UE5 Behavior Tree 规范
 
-> **文档定位**：本规范为《墨家机关道》1v1 MOBA Demo 的核心玩法收口阶段，聚焦 **做减法 + 补齐最后三块高价值闭环**：
+> **文档定位**：本规范为《云桥竞技场》1v1 MOBA Demo 的核心玩法收口阶段，聚焦 **做减法 + 补齐最后三块高价值闭环**：
 > 1. **支柱一（18A · 装备系统精简与真实合成扣差价）**：将杂乱的 9 件散装精简为 **4 件基础低级装 + 3 双可合成高级鞋（共 7 件清爽目录）**，服务端实现真实的材料扫描、差价抵扣、原位替换升级（满 6 格有材料亦可直接合成），商店面板与左中快购自动显示实际差价；
-> 2. **支柱二（18B · 通用 D 键「恢复」技能 + 血条“虚血”预览 + 受击立即打断）**：对标《王者荣耀》自带「恢复」技能，绑定 `D` 键，持续 4 秒回复生命与法力，**受到敌方英雄或防御塔/水晶伤害立即打断**；并在**头顶血条与底部 HUD 血条**同步显示半透明浅绿“虚血条（`PendingHealBar`）”，直观呈现可恢复到的目标血量，打断瞬间虚血条归零消失；
+> 2. **支柱二（18B · 通用 D 键「恢复」技能 + 血条“虚血”预览 + 受击立即打断）**：对标参考游戏自带「恢复」技能，绑定 `D` 键，持续 4 秒回复生命与法力，**受到敌方英雄或防御塔/水晶伤害立即打断**；并在**头顶血条与底部 HUD 血条**同步显示半透明浅绿“虚血条（`PendingHealBar`）”，直观呈现可恢复到的目标血量，打断瞬间虚血条归零消失；
 > 3. **支柱三（18C · 敌方 1v1 英雄 AI 迁入 UE5 `BehaviorTree + Blackboard`）**：将现有 296 行单函数定时器 [MobaHeroAIController.cpp](../../Source/MobaDemo/Private/AI/MobaHeroAIController.cpp) 升级为可视化 UE5 `BB_MobaHeroBot` + `BT_MobaHeroBot`，实现全项目三类 AI（兵线/仆从、野怪、敌方英雄）100% Behavior Tree 统一；补齐避开敌方水晶射程、残血优先按 D 恢复或吃己方塔后血包、自动合成高级鞋、远程走 A 拉扯；同时顺手修掉 Phase 17 遗留的 2 个微瑕（水晶背后仆从找建筑兜底、外塔血条避开顶部比分栏）；
 > 4. **支柱四（18D · 编译审计、专项实机截图验收与全量历史回归门禁）**。
 >
@@ -35,9 +35,9 @@
 | **基础装 2** | `Item_SpellBook` | 秘典 | `300G` | 无 | 法强 `+35` | 复用 `T_Item_SpellBook` |
 | **基础装 3** | `Item_ClothArmor` | 布甲 | `280G` | 无 | 护甲 `+25`，生命 `+150` | 复用 `T_Item_ClothArmor` |
 | **基础装 4** | `Item_SwiftBoots` | 疾行靴 | `300G` | 无 | 移速 `+45` | 复用 `T_Item_SwiftBoots` |
-| **高级鞋 1** | `Item_WarBoots` | 战神之靴 | `750G` | `Item_SwiftBoots` + `Item_IronSword` | 移速 `+70`，攻击 `+35` | 清晰图标（复用或生成 `T_Item_WarBoots`） |
-| **高级鞋 2** | `Item_ArcaneBoots` | 秘法之靴 | `750G` | `Item_SwiftBoots` + `Item_SpellBook` | 移速 `+70`，法强 `+60`，法力 `+150` | 清晰图标（复用或生成 `T_Item_ArcaneBoots`） |
-| **高级鞋 3** | `Item_GuardBoots` | 影忍之足 | `730G` | `Item_SwiftBoots` + `Item_ClothArmor` | 移速 `+70`，护甲 `+45`，生命 `+300` | 清晰图标（复用或生成 `T_Item_GuardBoots`） |
+| **高级鞋 1** | `Item_WarBoots` | 锋刃战靴 | `750G` | `Item_SwiftBoots` + `Item_IronSword` | 移速 `+70`，攻击 `+35` | 清晰图标（复用或生成 `T_Item_WarBoots`） |
+| **高级鞋 2** | `Item_ArcaneBoots` | 星纹法靴 | `750G` | `Item_SwiftBoots` + `Item_SpellBook` | 移速 `+70`，法强 `+60`，法力 `+150` | 清晰图标（复用或生成 `T_Item_ArcaneBoots`） |
+| **高级鞋 3** | `Item_GuardBoots` | 磐石战靴 | `730G` | `Item_SwiftBoots` + `Item_ClothArmor` | 移速 `+70`，护甲 `+45`，生命 `+300` | 清晰图标（复用或生成 `T_Item_GuardBoots`） |
 
 > **向后兼容约束**：保留 `Item_IronSword`、`Item_SpellBook`、`Item_ClothArmor`、`Item_SwiftBoots` 原 ID 与命名规范，确保 `Test10Scenes.py`、`Test15Scenes.py` 与既有推荐购买测试无缝通过。
 
@@ -73,7 +73,7 @@
    - 新增 `/Game/Blueprints/Player/IA_Recovery`，在 `IMC_MobaDefault` 绑定 **`D` 键**，并在 `DA_MobaInputConfig` 映射到 `Ability.Utility.Recovery`；
    - 接入 `AMobaPlayerController` 通用技能触发路径（**严禁写任何英雄硬编码**，三英雄统一自动授予 `GA_Recovery`）。
 3. **服务端权威逻辑（`UMobaGA_Recovery` + `AMobaHeroCharacter`）**：
-   - **释放条件**：存活、非冷却、非比赛结束，**不要求停止移动**（边走边恢复，还原王者荣耀手感！）；
+   - **释放条件**：存活、非冷却、非比赛结束，**不要求停止移动**（边走边恢复，还原参考游戏手感！）；
    - **效果参数**：持续 **`4.0s`**，每 **`1.0s`** 跳一次（共 4 跳），每跳回复 **`7% MaxHealth` + `5% MaxMana`**（合计最多恢复 **`28% MaxHealth` + `20% MaxMana`**），同步走 `UMobaRecoveryEffect::Restore(...)` 触发绿色回血飘字；
    - **受击立即打断（硬要求）**：
      - 监听 `AMobaGameMode::OnUnitDamaged(Victim, Attacker, Damage)`（或由 `AMobaHeroCharacter` / `UMobaGA_Recovery` 服务端回调）：

@@ -2,7 +2,7 @@
 
 ## 单人启动
 
-在工程根目录执行以下任一条命令。启动脚本使用本机 G 盘的 UE 5.9 UnrealEditor.exe，以 `-game -fullscreen -ResX=1920 -ResY=1080` 进入墨家机关道。首次启动可能需要等待引擎加载模型。
+在工程根目录执行以下任一条命令。启动脚本使用本机 G 盘的 UE 5.9 UnrealEditor.exe，以 `-game -fullscreen -ResX=1920 -ResY=1080` 进入云桥竞技场。首次启动可能需要等待引擎加载模型。
 
 ```powershell
 ./Scripts/PlayMobaSolo.ps1

@@ -1,4 +1,4 @@
-# MobaDemo Phase 5B — ChatGPT 全量开发任务书（英雄 2：法师 — 双形态、印记联动与命运回溯）
+# MobaDemo Phase 5B — ChatGPT 全量开发任务书（英雄 2：法师 — 双形态、印记联动与时序锚点）
 
 > **用途**：交给 **ChatGPT（Codex / 桌面端）** 执行 **Phase 5B** 全量实现与验收。
 > **前置必读**：[AGENTS.md](../../AGENTS.md)、[总路线图](../Master_Roadmap_Phase3B_to_6.md)、[Progress_Ledger.md](../Progress_Ledger.md)、[Hainuo_Milady_AssetPlan.md](../Hainuo_Milady_AssetPlan.md)。
@@ -40,7 +40,7 @@
 - 法师的普攻、远程 Q 与近战 Q 命中敌方英雄/小兵/野怪时，服务端为其施加持续 `5.0s` 的 `GE_Hainuo_Mark`（授予 `State.Mark.Hainuo` 与头顶/周身 `GameplayCue.Hainuo.Mark`）。
 - 仅用于记录印记与配合 Q 技能触发共鸣追击（不叠无限层伤害，保持简洁清晰）。
 
-### 3.2 Q 技能：命刃·追芒（`UMobaGA_Hainuo_SkillQ`）
+### 3.2 Q 技能：星矛（`UMobaGA_Hainuo_SkillQ`）
 - **动态指示器**：远程形态返回 `Line`（长约 `950 cm`）；近战形态返回 `Circle`（半径 `300 cm`）。
 - **激活（`LocalPredicted`，同步光标瞄准方向 `TargetData`）**：
   - **分支 A — 远程形态（`State.Form.Ranged`）**：
@@ -51,7 +51,7 @@
     1. 在自身周围 `300 cm` 执行 `360°` 近战神杖环扫（`OverlapMulti` 去重），对命中敌方造成高额 AP 范围伤害并挂印记；
     2. 每命中 1 个敌方单位（命中英雄回血翻倍，存在上限封顶），通过 Instant Heal GE 恢复自身生命值！
 
-### 3.3 W 技能：命途行游（`UMobaGA_Hainuo_SkillW`）
+### 3.3 W 技能：相位跃迁（`UMobaGA_Hainuo_SkillW`）
 - **指示器**：`Line`（沿鼠标方向突进，最大距离 `450 cm`）。
 - **效果（服务端权威位移 + 自动切形态）**：
   1. 执行与猴子 W 同样安全的**碰撞扫掠/NavMesh 校验位移**，绝不穿墙或掉出悬空桥外；
@@ -60,7 +60,7 @@
      - **不存在敌方英雄**：自动切换为 **远程形态**（赋予 `GE_Hainuo_FormRanged` 并给予 `2.0s` 移速加成）；
   3. **锚点记录时机**：当法师在远程形态激活或离开远点前（详见下节 E 技能），记录/更新时空锚点。
 
-### 3.4 E 技能（大招）：命运回溯（`UMobaGA_Hainuo_SkillE`）
+### 3.4 E 技能（大招）：时序锚点（`UMobaGA_Hainuo_SkillE`）
 1. **时空记录点（`AMobaHainuoAnchor : public AActor`）**：
    - 仅服务端生成并管理（`bReplicates = true`，携带蓝金时空光环表现；**注意视野关联：`IsNetRelevantFor` 仅对持有视野的阵营可见，避免暴露法师在草丛里留下的记录点**）；
    - 在法师处于远程形态（或脱离近战切回远程时/每 `5s` 或每次在远程态释放技能时）于当前位置刷新记录点，保存：`RecordedLocation`、`RecordedHealth`、`RecordedTimestamp`（有效期如 `8.0s` 滚动更新，保证随时可用或仅在有有效记录点时高亮）。
@@ -92,7 +92,7 @@
 | **编译与红线审计** | `MobaDemoEditor Win64 Development` 0 Error、0 弃用警告；`ABP_MobaHainuo` 编译无错误，零 `ConstructorHelpers` / `SNew` | `[ ]` |
 | **双形态自动切换** | 蓝方选 `Hainuo` 开局处于 `State.Form.Ranged`，右键点敌在远程射程停步射法球；朝红方英雄身边放 W 落点自动切换为 `State.Form.Melee` 且射程缩短、血量上限提升；向远处空地放 W 切回远程并加速 | `[ ]` |
 | **被动印记 + 远程/近战 Q** | 远程 Q 命中带 `State.Mark.Hainuo` 的兵线/英雄群时，额外生成追踪飞矛打向周围被标记目标；近战 Q 命中目标时造成范围伤害并正确触发自身回血 | `[ ]` |
-| **E 命运回溯闭环** | 远程在后方留下蓝金记录点 → 上前残血（例如剩 `150 HP`）→ 按 E 进入不可选中状态（敌方普攻/塔弹跳过伤害）→ 1s 后传回记录点、血量恢复到记录点高值（如 `550 HP`）、落点炸出范围伤害 | `[ ]` |
+| **E 时序锚点闭环** | 远程在后方留下蓝金记录点 → 上前残血（例如剩 `150 HP`）→ 按 E 进入不可选中状态（敌方普攻/塔弹跳过伤害）→ 1s 后传回记录点、血量恢复到记录点高值（如 `550 HP`）、落点炸出范围伤害 | `[ ]` |
 | **双英雄实战对线（猴子 vs 法师）** | 1P 选 `LiuEr` vs 2P 选 `Hainuo` 在 `L_Mojia1v1` 完整对线交互：猴子 E 击飞眩晕能打断未进不可选中的法师、法师 W 拉开切形态、双方头顶血条/HUD 技能槽/草丛断流全部正常 | `[ ]` |
 
 > 通过全部验收后，请将验证日志与截图保存至 `Saved/Phase5B_Verification/` 并更新 [Progress_Ledger.md](../Progress_Ledger.md)。

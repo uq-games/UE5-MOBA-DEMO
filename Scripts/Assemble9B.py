@@ -160,7 +160,7 @@ bg=image('Celestial',sky,0,0,1,1,1,mid,panel).get_editor_property('slot')
 bg.set_anchors(u.Anchors(u.Vector2D(0,0),u.Vector2D(1,1)))
 bg.set_alignment(u.Vector2D(0,0))
 bg.set_offsets(u.Margin(0,0,0,0))
-txt('SelectTitle','墨 家 机 关 道',35,gold,0,-445,830,70,3,mid,panel)
+txt('SelectTitle','云 桥 竞 技 场',35,gold,0,-445,830,70,3,mid,panel)
 txt('SelectClock','',17,pearl,0,-380,850,45,3,mid,panel)
 descriptions=[['劈地眩晕','蓄力跃砸','化身追击'],['飞杖 / 旋击','位移变身','领域回溯'],['分裂扫射','空投仆从','标记集火']]
 for i,hero in enumerate(defaults(load(base+'Game/BP_MobaGameState')).get_editor_property('hero_catalog')):

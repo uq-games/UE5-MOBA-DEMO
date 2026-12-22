@@ -45,7 +45,7 @@
 - `BP_PlayerController` 默认使用原生 `UMobaHUDWidget`。Q 复用原来的 Digital Action，按住预瞄、松开施放。范围 Decal 复用 `M_MobaMoveFeedback`。
 - `GCN_Combat_Hit` 继续使用 Phase 2A 火花贴图，原生 Cue 会在存在正数伤害时另起本地数字。眩晕保持由 `GE_Status_Stun` 管理持续 Cue。
 - Q 命中帧发布 `GameplayCue.Combat.SkillQImpact`。角色在各客户端生成落地粒子和半径与判定一致的短闪环，根据与本地玩家的阵营关系选蓝或红。火花和落地粒子沿用工程已有 Cascade 模板，使用 UE 5.9 的 `CascadeRuntime` 与 `UCascadeFunctionLibrary`。
-- 表现设计参考《王者荣耀》的战场阅读顺序。先明确施法范围，再通过短时的外圈和粒子强调生效帧。 [战场信息优化公告](https://www.taptap.cn/moment/15212728088002635)
+- 表现设计参考参考游戏的战场阅读顺序。先明确施法范围，再通过短时的外圈和粒子强调生效帧。 [战场信息优化公告](https://www.taptap.cn/moment/15212728088002635)
 
 ## 六、验收记录
 

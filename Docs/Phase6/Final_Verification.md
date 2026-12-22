@@ -8,7 +8,7 @@
 
 ## 直接开局
 
-1. 保留 [原地图交接](../Mojia1v1_Map_Handoff.md) 约定的默认地图 `L_Basic`。使用工程根目录下的 `./Scripts/OpenMobaArena.ps1` 直接打开 1v1 地图，或在已打开的编辑器中手动选择该关卡。脚本默认使用本机 G 盘的 UE 5.9，可传入 `-EngineRoot` 覆盖。
+1. 保留 [原地图交接](../Cloudbridge1v1_Map_Handoff.md) 约定的默认地图 `L_Basic`。使用工程根目录下的 `./Scripts/OpenMobaArena.ps1` 直接打开 1v1 地图，或在已打开的编辑器中手动选择该关卡。脚本默认使用本机 G 盘的 UE 5.9，可传入 `-EngineRoot` 覆盖。
 2. 在 Play 选项中设置 Play As Client、Number of Players 为 2、Run Under One Process 开启。两个客户端各点一张英雄卡，再点锁定。双方锁定即开局，超时 30 秒走默认选择。
 3. 右键点地面寻路，点敌人追击并自动普攻。按住 Q、W 或 E 预览，松开施放，E 为大招。机械师 Q 在飞行期间可以再次按下分裂。B 打开商店，点商品购买，开店时点装备栏出售。
 4. 左键点击或拖动小地图进入自由视角，Space 回到存活的英雄。Y 切换跟随，方向键平移，滚轮缩放。青色表示己方，红色表示敌方，金色空心菱形是固定营地位置，白框为相机中心附近的示意区域。

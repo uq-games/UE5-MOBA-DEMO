@@ -1,6 +1,6 @@
-# Phase 10B ~ 10F 全量收尾与王者荣耀级资产整合规范
+# Phase 10B ~ 10F 全量收尾与参考游戏级资产整合规范
 
-> **文档定位**：本规范在对整个工程 351 份 Blueprint/UI/特效资产、Paragon 原生动画/语音库以及《王者荣耀》核心战斗界面结构做完全面盘点后编写。目标是**把仓库里已经制作/导入却未接入实战的现成资产全部盘活，并严格按照《王者荣耀》的信息层级一次性完成封版打磨**。
+> **文档定位**：本规范在对整个工程 351 份 Blueprint/UI/特效资产、Paragon 原生动画/语音库以及参考游戏核心战斗界面结构做完全面盘点后编写。目标是**把仓库里已经制作/导入却未接入实战的现成资产全部盘活，并严格按照参考游戏的信息层级一次性完成封版打磨**。
 >
 > **增量保留声明**：当前工作区已存在部分 Phase 10B（Items 1~5）未提交改动。**严禁**执行 `git reset --hard`、`git clean` 或回退任何工作区既有修改；若某项已在工作区完成，请核对后直接保留并在其基础上继续推进 Items 6~16。
 
@@ -8,7 +8,7 @@
 
 ## 1. 常驻全自动执行授权与工程红线
 
-1. **Zero-Confirmation 全自动执行**：按 **Section 2（10B 核对） → 支柱一（10C 头顶信息重构） → 支柱二（10D 动画与飘字补齐） → 支柱三（10E 语音音效闭环） → 支柱四（10F 王者 HUD/小地图/战绩） → Section 7 全量门禁与本地 Git 留档** 顺序全自动执行，**全程无需向用户请求确认**；**严禁 `git push`**。
+1. **Zero-Confirmation 全自动执行**：按 **Section 2（10B 核对） → 支柱一（10C 头顶信息重构） → 支柱二（10D 动画与飘字补齐） → 支柱三（10E 语音音效闭环） → 支柱四（10F 参考游戏 HUD/小地图/战绩） → Section 7 全量门禁与本地 Git 留档** 顺序全自动执行，**全程无需向用户请求确认**；**严禁 `git push`**。
 2. **核心机制防回退红线**：
    - **法师**：开局无锚点；仅在远程形态（`State.Form.Ranged`）释放 W 时于起跳点原地生成/刷新固定锚点；近战→近战 W 保留完整 `MaxHealth`（`800`）仅回 50% 血量；E 不减 Q 冷却；
    - **机械师**：Q 二段按下即瞬发分裂（跳过拖拽预览）；支持 `0.14s` 前摇内秒按 `Q-Q` 预输入（`bPendingSplit`）；分裂子机先展开至 `±92cm` 后平行推进；子机射出紫色激光；
@@ -34,7 +34,7 @@
 
 ## 3. 支柱一 · 头顶信息层级重构（Phase 10C：Items 6 ~ 8）
 
-> **目标布局（完全对齐《王者荣耀》四层信息结构）**：
+> **目标布局（完全对齐参考游戏四层信息结构）**：
 > ```text
 >             [ 图形印记徽标 MarkEmblem (法师命运菱镜 / 机械师磁场信标) ]
 >                       [ 控场/状态读条 StatusContainer (无状态时自动折叠) ]
@@ -51,7 +51,7 @@
   2. 在 `MobaStatusTimeline` 中停止在头顶生成 3D `FatePrism` 和 `MagneticBeacon` 广告牌（3D 世界空间仅保留角色身体/头冠侧的 `StunStars` 与法师 `DomainGuard`）。
   3. 在 [MobaOverhead.cpp](../../Source/MobaDemo/Private/UI/MobaOverhead.cpp) 移除此前为躲 3D 牌子加的 `-112` / `-76` `Raised` 上移补丁；`MarkBadgeContainer` 始终处于 `HealthProgressBar` 与 `StatusContainer` 正上方，当没有控场/状态条时自动下移贴紧血条正上方。
 
-### Item 7：王者荣耀同款「英雄血条左侧金属等级徽章（1 ~ 15 级）」
+### Item 7：参考游戏同款「英雄血条左侧金属等级徽章（1 ~ 15 级）」
 - **数据源**：`AMobaPlayerState::Inventory->Wallet.Level`（已通过 [MobaInventoryComponent.h](../../Source/MobaDemo/Public/Economy/MobaInventoryComponent.h) 全客户端同步，**无需新增复制字段**）。
 - **实现要求**：
   1. 在 `WBP_OverheadHealthBar` 血条最左侧新增 `LevelBadgeContainer`（约 `24×24px`：`LevelBadgeEdge` 金银描边、`LevelBadgeInk` 阵营蓝/红暗底、`LevelBadgeText` 粗体数字 `1`~`15`）。
@@ -61,7 +61,7 @@
      - 绑定对应 `AMobaPlayerState::Inventory->OnEconomyChanged`（并在 `UnbindFromAbilitySystem()` 完整解绑，若初绑时 `PlayerState` 尚未复制就绪则通过 `TeamColorRetry` 补绑刷新）；
      - `CollapseOverhead()` 同步折叠。
 
-### Item 8：王者荣耀同款「动态血量分格刻度线」
+### Item 8：参考游戏同款「动态血量分格刻度线」
 - **实现要求**：
   1. 在 [Scripts/Assemble10UI.py](../../Scripts/Assemble10UI.py) 创建 UI 域透明材质 `/Game/Blueprints/UI/M_HealthSegments`（标量参数 `Segments` 默认 `3.0`、`MajorStep` 默认 `5.0`）：每隔 `200 HP` 画一道暗黑细分割线，每逢第 `5` 格（`1000 HP`）加粗竖线；
   2. 在 `WBP_OverheadHealthBar` 中叠加一层 `UImage` `HealthSegmentOverlay` 精确覆盖 `HealthProgressBar`（`HitTestInvisible`）；
@@ -90,12 +90,12 @@
   1. 在 `AMobaCharacterBase` 或 `AMobaMiladyMechCharacter` 支持可选的 `ActivatingAnimation`（`UAnimSequence*`），由脚本绑定 `Quaternius_GroundAttendant_Anim_RobotArmature_Robot_Sitting`；在 `State.Summon.Activating` 生效期间客户端显示蹲伏待命姿态，1 秒激活解除时自然切回 `Idle` / `Running` 冲锋；
   2. 在 `AMobaMiladyDroneActor` 客户端视觉更新中对 `Model` 组件加轻量局部上下浮动正弦波（`RelativeLocation.Z = 6.f * sin(Time * 11.f)`）与开火瞬间轻微俯仰脉冲，**绝不修改胶囊体或 Actor 服务端碰撞位置**，提升战斗视觉质感。
 
-### Item 11：补齐王者荣耀 5 色战斗飘字（区分「物理 / 法术 / 暴击 / 回血 / 金币」）
+### Item 11：补齐参考游戏 5 色战斗飘字（区分「物理 / 法术 / 暴击 / 回血 / 金币」）
 - **盘点结果（标签已打全但表现层被漏读）**：
   - C++ 在 `MobaHainuo.cpp`、`MobaMilady.cpp`、`MobaHeroSkill.cpp` 等处早已规范地给法术伤害 Spec 打上了 `MobaTags::Data_Damage_Magic`，但 [MobaGCN_CombatHit.cpp](../../Source/MobaDemo/Private/Presentation/MobaGCN_CombatHit.cpp) 第 30 行只判断了 `Data_Damage_Crit`，导致全游戏**所有法术伤害和物理伤害全都是同一颜色**！
 - **实现要求**：
   1. 在 [MobaDamageNumber.h](../../Source/MobaDemo/Public/Presentation/MobaDamageNumber.h) 的 `EMobaNumberStyle` 枚举新增 `Magic`（并保持 `Damage`、`Critical`、`Healing`、`Gold`）；
-  2. 在 [MobaDamageNumberWidget.cpp](../../Source/MobaDemo/Private/UI/MobaDamageNumberWidget.cpp) 为 `EMobaNumberStyle::Magic` 配置高对比王者荣耀法术紫红色（如 `FLinearColor(.78f, .34f, 1.f)` + 深色 2px 描边；`Critical` 保持大号金橙暴击；`Damage` 为清晰物理橙红/白橙；`Healing` 翠绿 `+X`；`Gold` 鎏金 `+X G`）；
+  2. 在 [MobaDamageNumberWidget.cpp](../../Source/MobaDemo/Private/UI/MobaDamageNumberWidget.cpp) 为 `EMobaNumberStyle::Magic` 配置高对比参考游戏法术紫红色（如 `FLinearColor(.78f, .34f, 1.f)` + 深色 2px 描边；`Critical` 保持大号金橙暴击；`Damage` 为清晰物理橙红/白橙；`Healing` 翠绿 `+X`；`Gold` 鎏金 `+X G`）；
   3. 在 [MobaGCN_CombatHit.cpp](../../Source/MobaDemo/Private/Presentation/MobaGCN_CombatHit.cpp) 按优先级解析：`Data_Damage_Crit` → `Critical`；否则若命中 `Data_Damage_Magic` → `Magic`；否则 → `Damage`。
 
 ---
@@ -122,7 +122,7 @@
 
 ---
 
-## 6. 支柱四 · 按《王者荣耀》信息架构补齐 HUD、小地图与战绩面板（Phase 10F：Items 13 ~ 16）
+## 6. 支柱四 · 按参考游戏信息架构补齐 HUD、小地图与战绩面板（Phase 10F：Items 13 ~ 16）
 
 ### Item 13：小地图升级 —— 英雄圆形头像 + 阵营圈 + 法师个人锚点标记
 - **现有不足**：[MobaMinimapWidget.cpp](../../Source/MobaDemo/Private/UI/MobaMinimapWidget.cpp) 目前全用矢量圆环代替英雄（只能看见蓝点/红点），无法在混乱局势下看出谁是谁，也没有法师固定锚点位置。
@@ -137,11 +137,11 @@
   1. **选人界面**：不要留空白，为当前选中的英雄在选人界面底部或按钮上方恢复一块精简高对比度的半透明详情区（展示选中英雄的**被动摘要 + Q / W / E 完整技能名称与机制描述**），同时不遮挡 3 张英雄立绘卡与 `锁定` / `单人 1v1 人机对战` 按钮；
   2. **局内底栏**：在 `SkillFrameQ/W/E/T` 上挂载简洁的悬停 Tooltip（读取 `DA_Hero_*` 的 `AbilityDisplayMap` 原生中文描述，`ToolTipText` 绑定在现有可视框架上，且确保默认鼠标经过不拦截左/右键寻路）。
 
-### Item 15：王者荣耀同款「Hero 属性面板小条」与「Tab 战绩 / 出装面板」
+### Item 15：参考游戏同款「Hero 属性面板小条」与「Tab 战绩 / 出装面板」
 - **现有瑕疵**：玩家在局内看不到自己的当前攻击力、法强、护甲、移速、暴击率（买了装备或法师切近战加甲/猴子加暴击后没有直观数值反馈），也看不到双方 1v1 经济对比、出装格子与补刀数。
 - **实现要求**：
   1. **左下角/头像旁紧凑属性条（`StatsBar`）**：紧贴血条或背包侧显示当前英雄核心实时属性：`攻 AD | 法 AP | 护 Armor | 速 MS | 暴 Crit%`，绑定 `UMobaAttributeSet` 属性变更刷新（随买装、升级、形态/Buff 实时变动）；
-  2. **按住 `Tab` 弹出王者同款 1v1 战绩详情板（`ScoreboardPanel`）**：
+  2. **按住 `Tab` 弹出参考游戏同款 1v1 战绩详情板（`ScoreboardPanel`）**：
      - 新增 `IA_Scoreboard` 在 `IMC_MobaDefault` 绑定 `Tab` 键（`AMobaPlayerController` 按住显示、松开隐藏；**零额外 RPC**，直接读取 `AMobaGameState::PlayerArray` 中已全客户端同步的 `AMobaPlayerState` 数据：`SelectedHeroId`、`Inventory->Wallet.Level/Gold`、`EquippedItems`、`Kills`、`Deaths`、`LastHits`）；
      - 展示蓝方 vs 红方对比行：**英雄头像 + 等级 + K/D/A + 补刀 + 总经济 + 6 格已购装备图标（`T_Item_*`）**，在最终演示录屏和 2P 联机中极具完成度！
 

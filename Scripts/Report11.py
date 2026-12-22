@@ -64,12 +64,12 @@ for frame in frames:
     with path.open('rb') as fp:
         assert struct.unpack('>II',fp.read(24)[16:24])==(1920,1080)
     gallery.append(f'<figure><a href="{path.name}"><img loading="lazy" src="{path.name}" alt="{frame}"></a><figcaption>{escape(captions[frame[4:]])}<br><small>{frame}</small></figcaption></figure>')
-html="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>墨家机关道 · Phase 11</title>
+html="""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>云桥竞技场 · Phase 11</title>
 <style>body{background:#071421;color:#e1edf4;max-width:1460px;margin:4% auto;padding:0 4%;font:16px/1.6 system-ui}
 h1,figcaption{color:#edc98a}nav{display:flex;gap:12px 28px;flex-wrap:wrap}a{color:#7bd6ee}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:24px;margin-top:30px}
 figure{margin:0}img{width:100%}figcaption{font-size:16px}small{color:#9cabb8;overflow-wrap:anywhere}</style>
-<h1>墨家机关道 · Phase 11</h1><p>UE 5.9 · PIE 专用服务器与两个客户端 · 1920 × 1080<br>
+<h1>云桥竞技场 · Phase 11</h1><p>UE 5.9 · PIE 专用服务器与两个客户端 · 1920 × 1080<br>
 按拍摄顺序排列。点击画面可查看原图，点击测试结果可打开日志。部分镜头以 0.32 倍速采样。<br>位移、伤害、技能时序与状态复制请对照专项和核心回归日志。</p><nav>"""
 (out/'index.html').write_text(html+''.join(results)+'</nav><main>'+''.join(gallery)+'</main></html>',encoding='utf8')
 print('Report PASS',len(frames),'frames',*results[-3:])

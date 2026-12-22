@@ -63,9 +63,9 @@ ga(le,'Q',7.5,.3,45,preview=('Circle',210,200,0,410),orient_to_aim_direction=Tru
 ga(le,'W',8,.3,45,preview=('TargetLocationCircle',220,0,0,480),sequence_effect=charge,stun_effect=stun,sunk_effect=sunk,enhanced_effect=enhance)
 ga(le,'E',45,4.5,140,preview=('Circle',420,0,0,540),sequence_effect=strikes,channel_effect=channel,airborne_effect=air,stun_effect=None,enhanced_effect=enhance)
 ge=attrs('GE_LiuEr_DefaultAttributes',dict(MaxHealth=600,Health=600,MaxMana=300,Mana=300,AttackDamage=60,Armor=20,MoveSpeed=450,CritChance=.2,CritDamage=1.5,MaxEnergy=60,Energy=0))
-update(le,[('前尘断灭','向前劈击，视为普攻。晕眩并陷地，获得15心能，每命中一人回血，非英雄减半。'),
-           ('冲霄撼岳','长按立棍蓄力获得至多30心能，松开突进劈击并晕眩、陷地，获得15心能。取消返还20%冷却。'),
-           ('十方俱焚','化身四连击期间无法选中。蓄势后冲刺，消耗30心能增伤并击退，60心能额外击飞。蓄势打断返还30%冷却。')],ge)
+update(le,[('裂风劈','向前劈击，视为普攻。晕眩并陷地，获得15心能，每命中一人回血，非英雄减半。'),
+           ('腾跃重击','长按立棍蓄力获得至多30心能，松开突进劈击并晕眩、陷地，获得15心能。取消返还20%冷却。'),
+           ('烈焰连击','化身四连击期间无法选中。蓄势后冲刺，消耗30心能增伤并击退，60心能额外击飞。蓄势打断返还30%冷却。')],ge)
 hn='Hainuo'
 mark=effect('Hainuo_Mark',7,'State.Mark.Hainuo','GameplayCue.Hainuo.Mark')
 for name in ('Orb','Spear','Echo'):
@@ -79,9 +79,9 @@ ga(hn,'W',6,.2,40,5,full_melee=effect('Hainuo_WMeleeMaxHP',0,'State.Form.Melee',
    half_haste=effect('Hainuo_WHalfHaste',2,'State.Buff.HainuoHaste',MoveSpeed=1.2))
 ga(hn,'E',80,5,80,10,preview=('Circle',420,0,0,420),mark_effect=mark,
    recall=effect('Hainuo_Domain',1.5,'State.Ability.HainuoDomain State.CrowdControl.Unstoppable State.CrowdControl.Root','GameplayCue.Hainuo.Domain',DamageReduction=.45))
-update(hn,[('命刃·追芒 / 旋击','远程对前方印记敌人追加神杖，重复命中造成30%伤害。近战环扫减速，命中印记回复生命。'),
-           ('命途行游','位移后附近有敌方英雄则进入近战，增加生命上限并回复生命，否则进入远程并加速。同形态效果减半。'),
-           ('命运回溯','展开领域，获得减伤、回复与霸体，期间无法移动。1.5秒后造成伤害并回到远程锚点，回溯领域内己方防御塔5秒。')])
+update(hn,[('星矛 / 环刃','远程对前方印记敌人追加神杖，重复命中造成30%伤害。近战环扫减速，命中印记回复生命。'),
+           ('相位跃迁','位移后附近有敌方英雄则进入近战，增加生命上限并回复生命，否则进入远程并加速。同形态效果减半。'),
+           ('时序锚点','展开领域，获得减伤、回复与霸体，期间无法移动。1.5秒后造成伤害并回到远程锚点，回溯领域内己方防御塔5秒。')])
 ml='Milady'
 missile=asset_class(combat+'BP_MiladyMissile')
 setup(load(combat+'BP_MiladyDrone'),missile=missile,slow=effect('Milady_Slow50',1.5,'State.Debuff.MiladySlow State.Debuff.Slow',MoveSpeed=.5))
@@ -93,9 +93,9 @@ signal=setup(device,speed=1200,slow=effect('Milady_UltSlow30',3,'State.Debuff.Mi
 ga(ml,'Q',8,.4,60,base_damage=70,ability_power_scale=.07)
 ga(ml,'W',3,0,25,base_damage=100,ability_power_scale=.2,activation_effect=timed(gas+'Milady/GE_Summon_Activating',1,'State.Summon.Activating'))
 ga(ml,'E',35,5,100,signal=signal)
-update(ml,[('空中力量','飞行器扫射两次后发射追踪导弹。再按分裂，两架子机同时命中才会减速50%。'),
-           ('强制入侵','指定地点造成法术伤害，召唤两个机械仆从，1秒后激活。最多储备三次。'),
-           ('浩劫磁场','发射信号装置标记目标，持续造成法伤，仆从狂暴集火。3秒后按总损血爆破，击杀额外召唤三个仆从。')])
+update(ml,[('双翼扫射','飞行器扫射两次后发射追踪导弹。再按分裂，两架子机同时命中才会减速50%。'),
+           ('机兵空投','指定地点造成法术伤害，召唤两个机械仆从，1秒后激活。最多储备三次。'),
+           ('磁爆信标','发射信号装置标记目标，持续造成法伤，仆从狂暴集火。3秒后按总损血爆破，击杀额外召唤三个仆从。')])
 act=create(player+'IA_Recall',u.InputAction,None)
 act.set_editor_property('value_type',u.InputActionValueType.BOOLEAN)
 save(act)

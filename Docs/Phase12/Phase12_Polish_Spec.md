@@ -1,9 +1,9 @@
 # Phase 12 商业级动画蓝图与蒙太奇重做、防遮挡指示器重构、操控手感打磨与 GPT Image 美术级 UI 升级规范
 
-> **文档定位**：本规范面向 `MobaDemo`（UE 5.9 + GAS + Dedicated Server + 墨家机关道 1v1）在 Phase 11 架构统一与方案 B UI 落地之后的**高品质打磨阶段**。核心聚焦四大试玩体验短板：
+> **文档定位**：本规范面向 `MobaDemo`（UE 5.9 + GAS + Dedicated Server + 云桥竞技场 1v1）在 Phase 11 架构统一与方案 B UI 落地之后的**高品质打磨阶段**。核心聚焦四大试玩体验短板：
 > 1. **动作僵硬、抽搐与物理贴图问题**（将 5 节点玩具版动画蓝图升级为完整多状态商业级 `AnimGraph` + 惯性混合 + 上下半身双 Slot + 恢复骨骼/布料物理 + 合理前摇/后摇 + `AnimNotify_SendGameplayEvent` 精准打点）；
 > 2. **操控手感偏轻飘与 PC/手机切换操作摩擦**（强化 XY+FOV 俯视角震屏重量感、初始镜头默认最远、小地图拖动时支持走位且松手自动回角色、加入安全防露草的待机自动普攻）；
-> 3. **技能指示器误投影在防御塔底座上**（彻底废弃 `UDecalComponent` 绘制技能指示器，改为贴地水平平面网格 + 王者方案 2“防御塔稳稳压住主体 + 塔身位置隐约透出极淡方向轮廓线”，并全非地面关闭 `bReceivesDecals`）；
+> 3. **技能指示器误投影在防御塔底座上**（彻底废弃 `UDecalComponent` 绘制技能指示器，改为贴地水平平面网格 + 参考游戏方案 2“防御塔稳稳压住主体 + 塔身位置隐约透出极淡方向轮廓线”，并全非地面关闭 `bReceivesDecals`）；
 > 4. **UI 美术质感与元素错位纠偏**（**明确调用 GPT Image 生成高清国风美术贴图导入 `UTexture2D`**，告别代码 `DrawLine`/纯色块拼装；快购装备移至屏幕左侧中部边缘；复活倒计时彻底移出人物血条上方，改为屏幕中上方复活横幅 + 底部头像压暗倒计时）。
 >
 > **增量保留声明**：严格保留 Phase 11 已建立的对称英雄目录（`Hero/Common/`、`Hero/Hainuo/`、`Hero/Milady/`、`Hero/LiuEr/`）、一技能一 GA 子类架构与 `MobaPlayerController` 零英雄硬编码解耦，**严禁**执行 `git reset --hard` 或 `git clean`。
@@ -76,9 +76,9 @@
 | | **E 大招（领域回溯）** | `Blackhole_Start` `0.38s` 偏急 | `Blackhole_Start` 放宽至 **`~0.55s`** 浮空张臂起手 → `BlackHole_Loop` → 回溯 `UnderTow_Recall`（`~0.60s`） |
 | **机械师**<br>(`ParagonGadget`) | **待机/跑动** | 背后机械臂死板无呼吸 | `Jog_Fwd_Start → Run_Fwd → Jog_Fwd_Stop` + 背部机械臂呼吸与施法动态驱动 |
 | | **普攻** | `LMB_Fire` 抬手略急 | 改用原库 **`LMB_Fire_A/B/C_Slow_V1`**（总长 **`~0.78s`**，前摇 `~0.24s`） |
-| | **Q 技能（空中力量）** | `0.14s` 出手太快 | **`Ability_Q`** 放缓至 **`~0.78s`**（前摇 **`~0.22s`** 抬臂发射）；二段分裂指令走 `UpperBody` 轻手势不打断走位 |
+| | **Q 技能（双翼扫射）** | `0.14s` 出手太快 | **`Ability_Q`** 放缓至 **`~0.78s`**（前摇 **`~0.22s`** 抬臂发射）；二段分裂指令走 `UpperBody` 轻手势不打断走位 |
 | | **W 技能（部署仆从）** | `Throw_Ready(Additive转)` + `Cast` 拼接跳帧 | **移除硬拼接！** 单一干净使用 **`Cast`** 或非跳帧舒展投放剪辑（总长 **`~0.65s`**，前摇 **`~0.22s`**） |
-| | **E 大招（浩劫磁场）** | `Ability_Q_Target` + `Cast` 拼接跳帧 | **移除硬拼接！** 单一干净使用舒展 **`Cast`**（总长 **`~0.82s`**，前摇 **`~0.26s`**）+ 背部机械臂蓄光齐射 |
+| | **E 大招（磁爆信标）** | `Ability_Q_Target` + `Cast` 拼接跳帧 | **移除硬拼接！** 单一干净使用舒展 **`Cast`**（总长 **`~0.82s`**，前摇 **`~0.26s`**）+ 背部机械臂蓄光齐射 |
 
 ---
 
@@ -119,7 +119,7 @@
 - **重构架构（[MobaSkillIndicator.h/.cpp](../../Source/MobaDemo/Public/Presentation/MobaSkillIndicator.h)）**：
   1. **全部指示器图层改为贴地水平 `UStaticMeshComponent`（Plane Mesh）**：
      - 将 `OuterRange`、`AimShape`（箭矢、矩形、扇形、圆环、落点圈）、`Tether`（牵引线）、`TargetLock`、`SecondaryLock` 全部从 `UDecalComponent` 重构为贴于地面 `Z = GroundZ + 2.5 cm` 的水平 `UStaticMeshComponent`（使用平整单位方形静态网格并关闭碰撞 `NoCollision`、`CastShadow = false`、`bReceivesDecals = false`）；
-  2. **实现王者荣耀同款“方案 2 双层遮挡”渲染**：
+  2. **实现参考游戏同款“方案 2 双层遮挡”渲染**：
      - 在 `Scripts/Assemble12Indicators.py` 中为每类指示器材质建立**双 Pass（或双叠层 Mesh 组件）**：
        - **主视觉层（`bDisableDepthTest = false`，标准深度测试）**：高精度亮青/炽金 `BLEND_TRANSLUCENT`, `MSM_UNLIT` Shader。因为平面处于地面 `Z = +2.5cm` 而防御塔、水晶、英雄、小兵、草丛模型立于地面之上，硬件深度缓冲天然让**防御塔与底座 100% 稳稳压住主指示器，完全不会爬到塔身上或发生任何贴图拉伸**；
        - **透视辅助轮廓层（`bDisableDepthTest = true`，极淡边缘线框）**：紧贴主视觉层同坐标同步变换，材质设置仅渲染最外缘极细描边轮廓且不透明度严格压低至 **`0.15 ~ 0.18`**。当指示器被宽大防御塔或水晶挡住后半段时，玩家透过塔身可以隐约看见一条淡淡的指向轮廓线（不迷失瞄准方向），而主体依然干净被塔压在下方！
@@ -137,9 +137,9 @@
 ## 4. 支柱四 · GPT Image 美术级 UI 贴图生成导入 & UI 布局纠偏（Phase 12D）
 
 ### 4.1 强制使用 GPT Image 绘制高清游戏美术贴图（彻底消灭代码 `DrawLine` 与纯色矩形感）
-当前小地图底图、塔/水晶图标靠 `NativePaint` 的 `DrawLine` 硬画，选人界面与底栏也偏代码矩形拼装。**本阶段明确要求 GPT 调用自身的图像生成能力（GPT Image）绘制以下全套《王者荣耀》青金暗墨国风美术资产**，先生成干净高分辨率 PNG（如 `Content/Assets/UI/GeneratedSource/`，无需提交过大的无用中间冗余，保留可复用生成脚本/清晰源图），再通过 UE Python（`unreal.AssetImportTask` + `TextureGroup.TEXTUREGROUP_UI` + `CompressionSettings.TC_EditorIcon` 或 `TC_Default` 带 Alpha）批量导入工程 `/Game/Assets/UI/Art/` 并保存为 `UTexture2D`：
+当前小地图底图、塔/水晶图标靠 `NativePaint` 的 `DrawLine` 硬画，选人界面与底栏也偏代码矩形拼装。**本阶段明确要求 GPT 调用自身的图像生成能力（GPT Image）绘制以下全套参考游戏青金暗墨国风美术资产**，先生成干净高分辨率 PNG（如 `Content/Assets/UI/GeneratedSource/`，无需提交过大的无用中间冗余，保留可复用生成脚本/清晰源图），再通过 UE Python（`unreal.AssetImportTask` + `TextureGroup.TEXTUREGROUP_UI` + `CompressionSettings.TC_EditorIcon` 或 `TC_Default` 带 Alpha）批量导入工程 `/Game/Assets/UI/Art/` 并保存为 `UTexture2D`：
 
-1. **`T_Minimap_Mojia1v1`**：手绘俯视墨家机关道高清小地图地形贴图（精准对照当前紧凑地图几何坐标：中央圆形机关战场、南北斜向石砖兵线、四块青绿草丛、双方防御塔基座、红蓝水晶台地与泉水），**彻底替换 `MobaMinimapWidget::NativePaint` 里的 38px 灰色 `DrawLine`**；
+1. **`T_Minimap_Mojia1v1`**：手绘俯视云桥竞技场高清小地图地形贴图（精准对照当前紧凑地图几何坐标：中央圆形机关战场、南北斜向石砖兵线、四块青绿草丛、双方防御塔基座、红蓝水晶台地与泉水），**彻底替换 `MobaMinimapWidget::NativePaint` 里的 38px 灰色 `DrawLine`**；
 2. **高精小地图图标套组（透明背景 PNG）**：
    - `T_MapIcon_Tower_Blue` / `T_MapIcon_Tower_Red`（带金属雕纹的防御塔矢量/手绘徽标）；
    - `T_MapIcon_Crystal_Blue` / `T_MapIcon_Crystal_Red`（精致发光水晶核心徽标）；
@@ -147,7 +147,7 @@
    - `T_MapIcon_Anchor`（法师青金时空锚点图标）；
    （*仍可在 UI 叠一层简洁动态圆形生命值圆弧与保护盾环，但图标本体必须使用美术贴图而非代码折线*）；
 3. **选人界面全套国风美术贴图**：
-   - `T_HeroSelect_BG`：墨家机关道高空国风机关峡谷选人大气背景图（暗调雅致，不抢英雄焦点）；
+   - `T_HeroSelect_BG`：云桥竞技场高空国风机关峡谷选人大气背景图（暗调雅致，不抢英雄焦点）；
    - `T_HeroSelect_CardFrame`：精致金属暗金英雄展示卡框；
    - `T_UI_LockInBtn`：高质感国风金蓝主行动按钮贴图（锁定/开始对战）；
 4. **底部战术中控台 & 顶栏美术框体**：
@@ -161,7 +161,7 @@
 > **尺寸对齐硬校验**：导入 `T_Minimap_Mojia1v1` 后，务必校验蓝方视角的左下—右上斜向布局与红方视角的 180° 翻转旋转（按 `LocalTeam` 自动旋转小地图底图渲染角度或严格对应 UV 投影矩阵），保证地图上小地图画的防御塔、草丛、泉水坐标与实际 3D 英雄/防御塔图标 100% 严丝合缝！
 
 ### 4.2 两项 UI 布局硬纠偏
-1. **快购装备移至屏幕左侧中部边缘（王者荣耀竖排贴边快购槽）**：
+1. **快购装备移至屏幕左侧中部边缘（参考游戏竖排贴边快购槽）**：
    - 彻底从左上角小地图旁边移除 `QuickBuyButton`（小地图右侧恢复干净留白）；
    - 在**屏幕左侧中部边缘**建立精致的竖排贴边快购组件：自动展示 1~2 件当前最推荐可购/待攒钱装备（纯装备图标 + 金币数字 + `[G]` 角标，足够金币时触发微光脉冲提示；点击直接向服务端发起购买）。
 2. **复活倒计时彻底移出人物血条上方**：
@@ -189,7 +189,7 @@
 5. **Phase 12 专项自动化验收与视觉核查（`Scripts/Test12Polish.py`）**：
    必须在真实 PIE + Dedicated Server/双客户端模式下跑通断言并截取清晰 1920×1080 实机图：
    - **`P12_01_HeroSelect_ArtUI.png`**：选人界面加载成功，呈现 GPT Image 绘制的高清国风背景、英雄卡片框与按钮质感；
-   - **`P12_02_MinimapArt_LeftQuickBuy_MaxZoom.png`**：进局初始 `TargetArmLength` 处于最远档位（`>= 2000 cm`）；左上角展示高清手绘墨家机关道小地图底图与美术级塔/水晶/河蟹图标且小地图旁无孤立快购球；左侧中部边缘显示竖排快购槽；验证**按住拖动小地图时右键依然成功触发英雄移动指令，松开小地图左键后相机自动平滑回到英雄身上**；
+   - **`P12_02_MinimapArt_LeftQuickBuy_MaxZoom.png`**：进局初始 `TargetArmLength` 处于最远档位（`>= 2000 cm`）；左上角展示高清手绘云桥竞技场小地图底图与美术级塔/水晶/河蟹图标且小地图旁无孤立快购球；左侧中部边缘显示竖排快购槽；验证**按住拖动小地图时右键依然成功触发英雄移动指令，松开小地图左键后相机自动平滑回到英雄身上**；
    - **`P12_03_IndicatorUnderTower_Hainuo.png` / `_LiuEr.png` / `_Milady.png`**：让三英雄分别对着防御塔与水晶方向瞄准指示器，**实机断言+肉眼确认：指示器使用水平地面 Mesh 而非 Decal；防御塔、底座与水晶模型 100% 稳稳压在地面指示器上方、底座表面零涂抹变形，且塔身位置隐约可见极淡的方向参考轮廓线**；
    - **`P12_04_Animations_LiuEr_Hainuo_Milady.png`（及多帧状态图）**：验证三英雄新 `ABP_Moba*` 包含完整状态机/`Inertialization`/双 Slot；猴子强化普攻无穿屏拉伸长棍且 4 技能动画各自独立不抽搐；法师远程御风漂浮移动 vs 近战踏地且位移后披风正常；机械师无拼接跳帧；受击飞呈真实浮空姿态；`AnimNotify_SendGameplayEvent` 正确触发技能判定与 XY+FOV 俯视角震屏；
    - **`P12_05_AutoAttack_And_RespawnBanner.png`**：验证待机时自动索敌普攻敌方目标（且入草 `State.InBush` 后停止自动普攻防露视野）；验证英雄死亡后头顶血条上无倒计时，屏幕中上方弹出国风复活倒计时横幅 + 底部头像压暗显示倒计时；

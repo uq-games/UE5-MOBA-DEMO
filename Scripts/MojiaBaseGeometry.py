@@ -1,5 +1,5 @@
 """
-Build a symmetric 1v1 MOBA lane map inspired by 王者荣耀·墨家机关道 at:
+Build a symmetric 1v1 MOBA lane map for Cloudbridge Arena at:
   /Game/Assets/Maps/L_Mojia1v1
 
 Playable layout along the X axis (wide MOBA proportions, unified non-flicker carved stone):

@@ -37,9 +37,9 @@ def catalogue18():
         ('SpellBook','秘典',300,'法强 +35',dict(AbilityPower=35),None),
         ('ClothArmor','布甲',280,'护甲 +25  生命 +150',dict(Armor=25,MaxHealth=150),None),
         ('SwiftBoots','疾行靴',300,'移速 +45',dict(MoveSpeed=45),None),
-        ('WarBoots','战神之靴',750,'移速 +70  攻击 +35',dict(MoveSpeed=70,AttackDamage=35),0),
-        ('ArcaneBoots','秘法之靴',750,'移速 +70  法强 +60  法力 +150',dict(MoveSpeed=70,AbilityPower=60,MaxMana=150),1),
-        ('GuardBoots','影忍之足',730,'移速 +70  护甲 +45  生命 +300',dict(MoveSpeed=70,Armor=45,MaxHealth=300),2)]
+        ('WarBoots','锋刃战靴',750,'移速 +70  攻击 +35',dict(MoveSpeed=70,AttackDamage=35),0),
+        ('ArcaneBoots','星纹法靴',750,'移速 +70  法强 +60  法力 +150',dict(MoveSpeed=70,AbilityPower=60,MaxMana=150),1),
+        ('GuardBoots','磐石战靴',730,'移速 +70  护甲 +45  生命 +300',dict(MoveSpeed=70,Armor=45,MaxHealth=300),2)]
     catalog=[]
     for key18,label18,price,stats,values,part in spec:
         ident='Item_'+key18

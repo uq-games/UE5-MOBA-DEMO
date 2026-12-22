@@ -8,7 +8,7 @@
 
 ## 1. Phase 5C 目标与资产清单
 
-实装最后一位原型英雄 **「机械师（Milady）」**，重点验证召唤物上限控制、技能二段分裂、充能机制以及《王者荣耀》极具特色的**锁定英雄/防御塔集火引爆大招**：
+实装最后一位原型英雄 **「机械师（Milady）」**，重点验证召唤物上限控制、技能二段分裂、充能机制以及参考游戏极具特色的**锁定英雄/防御塔集火引爆大招**：
 - **已验证工程资产（详见 [Hainuo_Milady_AssetPlan.md](../Hainuo_Milady_AssetPlan.md)）**：
   - 英雄网格：`/Game/ParagonGadget/Characters/Heroes/Gadget/Meshes/Gadget`（基于已验证的 `Cast`、`Ability_Q` 等动作片段在 `/Game/Blueprints/Character/` 自建干净 `ABP_MobaMilady`；**严禁复用已知报 XRBase/输入节点编译错误的 `Gadget_AnimBlueprint`**）。
   - 地面机械仆从：`/Game/Assets/HeroPrototypes/Milady/GroundRobot/OriginalFBX/Quaternius_GroundAttendant`（含 `Idle`、`Running`、`Punch`、`Death` 动画）。
@@ -38,7 +38,7 @@
 
 ## 3. 模块 2：通用能力充能机制 + 机械师技能组
 
-### 3.1 技能充能系统（供 W 技能「强制入侵」使用）
+### 3.1 技能充能系统（供 W 技能「机兵空投」使用）
 - 在 `UMobaAbilitySystemComponent` 或专门的轻薄组件中实现可扩展的多层充能机制（如 `FMobaAbilityChargeState` 同步数组，或利用 `UGameplayEffect` 堆叠层数 + 充能恢复计时）：
   - W 技能最大充能 **`3` 层**（每次施放消耗 1 层，当层数 `< 3` 时后台按 `CooldownDuration` 自动恢复 1 层直到回满）；
   - 当层数 `>= 1` 时即可施放（带极短施法内置间隔 `0.5s` 防止误连点）；
@@ -49,7 +49,7 @@
 1. **普攻（`UMobaGA_MiladyBasicAttack`）**：
    - 继承 `UMobaGA_RangedProjectileAttack`，远程魔法飞弹（`AttackRange = 680 cm`），支持相位 2B 的右键追击普攻。
 
-2. **Q 技能：空中支援（`UMobaGA_Milady_SkillQ` — 二段分裂）**：
+2. **Q 技能：双翼扫射（`UMobaGA_Milady_SkillQ` — 二段分裂）**：
    - **指示器**：`Line`（长约 `1050 cm`）。
    - **阶段 1（首次按 Q）**：
      - 提交蓝耗与冷却，同步鼠标瞄准方向 `TargetData`；
@@ -60,14 +60,14 @@
      - 服务端将原飞行器分裂为**左右呈 `±18°` 夹角的 `2` 架子飞行器**加速飞完剩余航程，子飞行器攻击附带短暂减速 GE（如 `1.0s -25% MoveSpeed`），若同一目标同时被两架子飞行器扫到，第二架伤害略微衰减（如 `50%`）。
      - 若未按二段分裂，原飞行器飞到最大航程后自然消散并清除 `State.Ability.MiladyQActive`。
 
-3. **W 技能：强制入侵（`UMobaGA_Milady_SkillW` — 充能定点召唤）**：
+3. **W 技能：机兵空投（`UMobaGA_Milady_SkillW` — 充能定点召唤）**：
    - **指示器**：`TargetLocationCircle`（最大施法距离 `750 cm`，落地圆半径 `180 cm`）。
    - **效果（服务端）**：
      1. 检查并消耗 1 层充能（启动后台自动充能恢复）；
      2. 校验同步过来的目标点，钳制在最大施法距离内并投影到 `RecastNavMesh`（避免把仆从召唤到高空或桥外虚空里！）；
      3. 播放空投/召唤粒子（`GameplayCue`），落地对 `180 cm` 内敌方单位造成 AP 范围伤害，并在落点左右微偏移生成 **`2` 只**机械仆从（遵循 5 只总上限回收最老只的规则）。
 
-4. **E 技能（大招）：浩劫磁场（`UMobaGA_Milady_SkillE` — 锁人 & 锁塔集火引爆）**：
+4. **E 技能（大招）：磁爆信标（`UMobaGA_Milady_SkillE` — 锁人 & 锁塔集火引爆）**：
    - **指示器**：`SingleTarget`（最大施法距离 `750 cm`）。
    - **目标校验（非常关键）**：
      - 主控端将光标下或最靠近光标的**敌方目标**通过 `TargetData`（目标 Actor 引用 + 施法方向）发给服务端；

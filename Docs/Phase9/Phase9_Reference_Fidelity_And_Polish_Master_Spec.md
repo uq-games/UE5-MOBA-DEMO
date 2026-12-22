@@ -12,7 +12,7 @@
 - **唯一禁止项**：**严禁执行 `git push`**；严禁直接编辑磁盘二进制 `.uasset` / `.umap` 字节。
 
 ### 1.2 三英雄官方资料与演示视频参考（必读说明）
-以下是三名英雄在《王者荣耀》中的官方详情页与 B 站演示/实战视频基准链接：
+以下是三名英雄在参考游戏中的官方详情页与 B 站演示/实战视频基准链接：
 - **猴子（ID: `549`）**
   - 官网原文页：https://pvp.qq.com/web201605/herodetail/m/xinmoliuer.html
   - B 站演示视频：https://www.bilibili.com/video/BV1KC736sEcQ
@@ -36,7 +36,7 @@
 
 ### 2.0 现状违和硬伤诊断（全部必须在本子阶段根治）
 - `MobaHeroArt.py` / `MobaAssemble5B.py` / `MobaAssemble5C.py` 给三英雄绑错了大量动作（猴子 Q 播 `Cast`、W 蓄力 0.46s 后切回站立 `Idle`、机械师普攻回退成 `Cast`、机械师大招 E 播换弹 `Ability_Reload`、法师大招播 `Recall`）。
-- 所有位移类技能（猴子强化 4 击突进、W 冲霄撼岳跃砸、E 终结冲刺、法师 W 命途行游）目前均使用 **1 帧 `SetActorLocation` 瞬移**，毫无击飞抛物线或高速冲刺手感。
+- 所有位移类技能（猴子强化 4 击突进、W 腾跃重击跃砸、E 终结冲刺、法师 W 相位跃迁）目前均使用 **1 帧 `SetActorLocation` 瞬移**，毫无击飞抛物线或高速冲刺手感。
 - 法师远程 Q 神杖使用的是压扁的 `/Engine/BasicShapes/Sphere`，而工程里已有真正的高精法杖模型 `Hainuo_PrototypeStaff`；法师近战 Q 没有实体回旋刃往返飞行；猴子大招第一段没有金猴分身挥棍残影。
 
 ### 2.1 通用服务端平滑动力学位移器（告别 1 帧瞬移）
@@ -44,10 +44,10 @@
 
 在 `AMobaHeroCharacter`（仅服务端权威步进，利用 `SetReplicateMovement(true)` + 高频 `ForceNetUpdate()` 与胶囊体 NavMesh 安全推进）实现统一动力学位移组件/方法，保留既有 `SafeDash` 路径安全采样算法并替换为分帧插值运动：
 1. **`StartKineticDash(FVector StartLoc, FVector TargetLoc, float DurationSeconds, TFunction<void()> OnComplete, TFunction<void()> OnInterrupted)`**：
-   - 用于直线高速突进（猴子强化普攻第 4 击 `0.14s`、猴子 E 蓄势冲刺 `0.18s`、法师 W 命途行游 `0.18s`）。
+   - 用于直线高速突进（猴子强化普攻第 4 击 `0.14s`、猴子 E 蓄势冲刺 `0.18s`、法师 W 相位跃迁 `0.18s`）。
    - 每帧按 `Alpha = FMath::Clamp(Elapsed / Duration, 0.f, 1.f)`（平滑曲线 `FMath::InterpEaseOut(0.f, 1.f, Alpha, 1.8f)`）沿 NavMesh 预检合法终点推进；途中遇到墙体或触发 `Root` / `Stun` / `Airborne` / `Dead` 立即中止并调用 `OnInterrupted`。
 2. **`StartKineticArcLeap(FVector StartLoc, FVector TargetLoc, float DurationSeconds, float ApexHeight, TFunction<void()> OnLanded, TFunction<void()> OnInterrupted)`**：
-   - 用于抛物线腾空跃砸（猴子 W 冲霄撼岳 `0.24s`，`ApexHeight = 190.0f`）。
+   - 用于抛物线腾空跃砸（猴子 W 腾跃重击 `0.24s`，`ApexHeight = 190.0f`）。
    - 水平 XY 平滑插值至 NavMesh 合法落点，Z 轴叠加正弦抛物线偏移 `FMath::Sin(Alpha * PI) * ApexHeight`（客户端视觉 Mesh 或角色安全抬升同步），抵达 `Alpha >= 1.0f` 落地瞬间触发 `OnLanded()` 完成砸地伤害、0.5s 晕眩、陷地减速与地面冲击特效！
 
 ### 2.2 Hero 1「猴子」帧级动作与演出还原
@@ -57,13 +57,13 @@
    - 普通攻击 `GA_LiuEr_Attack` 不再固定播 `Primary_Melee_A_Slow`，改为维护 `ComboIndex = (ComboIndex + 1) % 3`（服务端与预测客户端同步），依次轮播：`Primary_Melee_A_Slow` → `Primary_Melee_B_Slow` → `Primary_Melee_C_Slow`，让连续平 A 真正打出左劈、右扫、反撩的三段武术连招。
 2. **被动 · 强化普攻四连击动作同步**：
    - 四连击共 `0.48s`，第 1/2/3 击按节奏切换播放 `Primary_Melee_A_Slow`、`B`、`C` 高速片段（加速至匹配击打帧），第 4 击切换为 `Primary_Melee_D_Slow`（或 `RMB_Push` 重刺）并触发 **`StartKineticDash(..., 0.14f)`** 平滑前冲突进，配合棍端炽金长尾迹粒子。
-3. **一技能 · 前尘断灭（`Ability.Skill.Q`）**：
+3. **一技能 · 裂风劈（`Ability.Skill.Q`）**：
    - 将攻击蒙太奇从 `Cast` 替换为原生力劈动作 **`Q_Slam`**（或 **`RMB_Hit_Down`**），调节速率使挥棍前摇约 `0.15s` 后重重劈地；
    - **打击点对齐**：`StrikeTime = 0.15f`，不再在 `0.00s` 刚起手就瞬间出伤，而是严格在金箍棒砸下地面的一瞬间出伤、0.5s 晕眩、1s 陷地并迸发 `GameplayCue.LiuEr.Cleave` 裂地火花。
-4. **二技能 · 冲霄撼岳（`Ability.Skill.W`）**：
+4. **二技能 · 腾跃重击（`Ability.Skill.W`）**：
    - **蓄力立棍循环**：开始蓄力瞬间进入原生立棍瞄准序列 **`RMB_Targeting_Start` → `RMB_Targeting_Loop`**（设置 Looping Section），在蓄力全过程保持稳健“双手持棍立桩蓄势”姿态（彻底修复旧版 0.46s 后变回站立 `Idle` 发呆的问题！）；
    - **释放抛物线跃击**：松手或满蓄力后立刻执行 `StartKineticArcLeap(..., 0.24f, 190.0f)`，同时先播翻腾腾空片段 **`Q_Flip_Fwd`**，在落地一刹那切换为 **`Q_Slam`** 重砸地面并触发裂地波纹与轻微相机震动。
-5. **三技能 · 十方俱焚（`Ability.Skill.E`）**：
+5. **三技能 · 烈焰连击（`Ability.Skill.E`）**：
    - **阶段 1（身外化身四连击 · 无法选中）**：
      - 4 次打击期间，客户端隐藏猴子本体（`GetMesh()->SetVisibility(false, true)`），并在每次打击时于当前受击目标的左/右/前/后四个方向各生成一个瞬态客户端骨骼残影 Actor/组件（`UPoseableMeshComponent` 或瞬态 `USkeletalMeshComponent`，加载 Wukong 网格并赋予炽金半透明发光材质，播放 `Primary_Melee_A/B/C/D_Slow` 挥棍定格/高速动作并叠加 `P_Wukong_GreatSage_ULT_CloneSpawn` 粒子，持续 `0.26s` 淡出销毁），真正做出“满屏金猴化身穿梭连打”的效果！
    - **阶段 2（蓄势冲刺）**：
@@ -81,12 +81,12 @@
 2. **远程 Q（命运神杖 · 真神杖模型回归）**：
    - 播 `RMB_Cast` / `Cast`；
    - **彻底淘汰压扁的 `/Engine/BasicShapes/Sphere`**：修改 `BP_HainuoSpear` 与 `BP_HainuoEcho`，将 `Body` 静态网格改为 **`/Game/Assets/HeroPrototypes/Hainuo/Staff/Hainuo_PrototypeStaff/StaticMeshes/Hainuo_PrototypeStaff`**，调整前向朝向旋转与缩放（使其杖尖朝前如标枪高速飞驰），赋予发光青金能量材质并保留长拖尾粒子！
-3. **近战 Q（命刃·旋击 · 真回旋飞行刃演出）**：
+3. **近战 Q（环刃 · 真回旋飞行刃演出）**：
    - 播 `CosmicRift_Execute` / `PortalBlast`；
-   - 客户端同时生成一枚**半月形青金光刃特效实体**（绕外圆飞出约 `320 cm` 环扫一圈后高速折返回法师手心，总时长 `0.42s`），配清脆青金破空拖尾，使「掷出回旋飞行的命刃」有真回旋感。
-4. **二技能 · 命途行游（`Ability.Skill.W`）**：
+   - 客户端同时生成一枚**半月形青金光刃特效实体**（绕外圆飞出约 `320 cm` 环扫一圈后高速折返回法师手心，总时长 `0.42s`），配清脆青金破空拖尾，使「掷出回旋飞行的星刃」有真回旋感。
+4. **二技能 · 相位跃迁（`Ability.Skill.W`）**：
    - 播 **`Torn_Space`**（穿行前冲动作）配合 **`StartKineticDash(..., 0.18s)`** 平滑穿梭；起点与路径留下 2 个短暂半透明青蓝残影或时空折跃粒子。
-5. **三技能 · 命运回溯（`Ability.Skill.E`）**：
+5. **三技能 · 时序锚点（`Ability.Skill.E`）**：
    - 彻底淘汰普通 `Recall` 动画，改为播原生 Gideon 浮空张臂大招动作 **`Blackhole_Start` → `BlackHole_Loop`** 引导 1.5s 命运领域，回溯传送瞬间播 **`UnderTow_Recall`** 收招，霸气感立现。
 
 ### 2.4 Hero 3「机械师」帧级动作与演出还原
@@ -94,14 +94,14 @@
 
 1. **普攻动作修复**：
    - 将 `GA_Milady_Attack` 从报错回退的 `Cast` 修复为原生 **`LMB_Fire_A` / `LMB_Fire_B` / `LMB_Fire_C`** 轮播。
-2. **一技能 · 空中力量（`Ability.Skill.Q`）**：
+2. **一技能 · 双翼扫射（`Ability.Skill.Q`）**：
    - 施法播 **`Ability_Q`**（指挥仪抬手出击动作）；
    - 将 `BP_MiladyDrone`（`gadget_bot`）模型缩放从当前偏小尺寸提升至 **`1.45x`**；
    - 每当主/子飞行器执行扫描脉冲伤害时，向被击中目标或地面正下方发射一道清晰可见的 **瞬态蓝紫激光扫射束（`0.12s`）** + 爆炸电弧，同时加大分裂双机后的蓝色电弧拖尾尺寸，使其在高俯视角下非常抢眼。
-3. **二技能 · 强制入侵（`Ability.Skill.W`）**：
+3. **二技能 · 机兵空投（`Ability.Skill.W`）**：
    - 施法播 **`Throw_Ready` → `Cast`**；
    - **高空空投砸地演出**：2 只 `BP_Summon_MiladyMech` 生成时，其视觉网格在客户端从相对地面 **`+420 cm` 高度执行 `0.20s` 加速俯冲坠落砸地**（落地一刹那触发 `P_Turret_Activation` 电弧冲击环），再进入 `1.0s` `State.Summon.Activating` 蓝圈展开准备状态，随后双眼/核心点亮并冲锋。
-4. **三技能 · 浩劫磁场（`Ability.Skill.E`）**：
+4. **三技能 · 磁爆信标（`Ability.Skill.E`）**：
    - **彻底淘汰出戏的换弹动作 `Ability_Reload`**，改播原生锁定投掷动作 **`Ability_Q_Target` → `Cast`**；
    - `BP_MiladySignalDevice` 信号装置增大高亮能量核心尺寸；3 秒期间对目标施加明显电击脉冲束缚与红紫磁场圈，狂暴机械仆从高速冲锋集火。
 
@@ -144,7 +144,7 @@
    - 左侧：**大号英雄圆形头像**（使用遮罩材质或圆形框裁切 `HeroPortrait`）+ **金边圆形等级角标**（`Lv.1~15`）+ 环绕经验弧线/进度条；
    - 中上：**4 个方形技能图标槽（`Q` / `W` / `E` / `T`）**：显示真实技能图标；冷却中覆半透明暗幕并居中显示**大号白色加粗倒计时**（如 `6.8`）；右上角蓝耗提示（缺蓝变蓝红闪烁）；左下角键位角标（`Q/W/E/T`）；机械师 `W` 右下角额外亮出储备层数（`0~3`）与 `Q` 二段分裂激活金框；
    - 中下：**厚实双数值资源条**：绿色渐变 `HealthBar` 居中叠字 `600 / 600`；蓝色渐变 `ManaBar` 居中叠字 `300 / 300`；
-   - 上方轻量英雄机制条：猴子展示 **金红分段心能条（`心能 45/60 · 范围 +18.8% · 强化普攻就绪`）**；法师展示 **当前形态徽章（`远程·命运神杖` / `近战·命刃`）+ `锚点已记录`**；机械师展示 **`机械仆从 3/5`**。
+   - 上方轻量英雄机制条：猴子展示 **金红分段心能条（`心能 45/60 · 范围 +18.8% · 强化普攻就绪`）**；法师展示 **当前形态徽章（`远程·命运神杖` / `近战·星刃`）+ `锚点已记录`**；机械师展示 **`机械仆从 3/5`**。
 2. **顶部居中对局记分板（Top Match Bar）**：
    - 左右对称显示**蓝方 / 红方英雄小头像 + 实时微缩血条 + 阵亡灰态复活倒计时**；
    - 中间为高对比度 **蓝方击杀数 `·` 比赛计时 `02:35` `·` 红方击杀数**。
@@ -183,12 +183,12 @@
    - AI 扫描敌方单位时 **必须先调用 `UMobaVisionSubsystem::CanSee(AIPawn, Candidate)`**——人类玩家进草隐身且未显形时，AI 立刻丢失视野目标（可在最后目击位置巡查或撤回兵线，严禁草丛透视追踪！）。
 2. **经济出装与状态机优先级**：
    - **状态 1（出装）**：金币足够己方英雄推荐表下一件装备且有空位时，直接通过服务端 `PS->Inventory->Purchase(NextRecommendedItem)` 自动出装；
-   - **状态 2（血量危机撤退 & 回城）**：HP `< 28%` 时向己方血包或安全防御塔后方撤退；若周围 `1200 cm` 无可见敌人且 HP `< 40%`，触发 `Ability.Utility.Recall` 按 T 回城（法师 AI 在有安全锚点且 HP `< 35%` 时优先开 E 命运回溯保命！）；
+   - **状态 2（血量危机撤退 & 回城）**：HP `< 28%` 时向己方血包或安全防御塔后方撤退；若周围 `1200 cm` 无可见敌人且 HP `< 40%`，触发 `Ability.Utility.Recall` 按 T 回城（法师 AI 在有安全锚点且 HP `< 35%` 时优先开 E 时序锚点保命！）；
    - **状态 3（防越塔保护）**：若敌方防御塔攻击范围内无己方小兵扛塔（或己方仅 1 残血小兵且 AI HP `< 75%`），立即停步于塔射程（`880 cm`）外安全清线，不无脑越塔送头；
    - **状态 4（英雄专属技能连招与走位）**：
-     - **猴子 AI**：保持攻击距离；有目标进入 `Q` 射程先打 Q 晕眩 → 有强化普攻立刻连续平 A 打完四连击 → 敌方残血或远距离用 W 短蓄力（`0.4s`）跃击 → 心能 `>= 30` 且对拼开 E 十方俱焚；
-     - **法师 AI**：优先在安全远程距离用 Q 命刃·追芒挂印记与追加神杖；当自身血量 `> 60%` 且敌方英雄贴脸/低血时用 W 穿行进近战并打近战 Q 旋击回血；HP `< 35%` 触发 E 命运回溯；
-     - **机械师 AI**：W 有储备层数优先空投 2 只仆从；沿着兵线/英雄方向放 Q 并于飞过前段后调用 `Server_SplitDrone` 分裂减速；场上存在己方仆从且目标为敌方英雄或敌方防御塔时优先交 E 浩劫磁场集火；
+     - **猴子 AI**：保持攻击距离；有目标进入 `Q` 射程先打 Q 晕眩 → 有强化普攻立刻连续平 A 打完四连击 → 敌方残血或远距离用 W 短蓄力（`0.4s`）跃击 → 心能 `>= 30` 且对拼开 E 烈焰连击；
+     - **法师 AI**：优先在安全远程距离用 Q 星矛挂印记与追加神杖；当自身血量 `> 60%` 且敌方英雄贴脸/低血时用 W 穿行进近战并打近战 Q 旋击回血；HP `< 35%` 触发 E 时序锚点；
+     - **机械师 AI**：W 有储备层数优先空投 2 只仆从；沿着兵线/英雄方向放 Q 并于飞过前段后调用 `Server_SplitDrone` 分裂减速；场上存在己方仆从且目标为敌方英雄或敌方防御塔时优先交 E 磁爆信标集火；
    - **状态 5（对线推塔）**：优先补刀残血小兵、其次消耗敌方英雄、兵线进塔后主动推塔并最终拆水晶结束胜负（支持胜利后点「再来一局」重新选人与 AI 交手）。
 
 ---
@@ -204,10 +204,10 @@
 - **机械师 & 公共战斗/推塔**：
   - 扫描 `Content/ParagonGadget/Audio/`、`Content/Assets/Heroes/ParagonGreystone/Audio/`、`Content/Assets/Heroes/ParagonSparrow/Audio/` 下存在的枪火/技能/爆炸/受击 SoundCue（如无 `ParagonGadget/Audio`，从已存在于磁盘的 `ParagonGreystone` / `ParagonGideon` / `ParagonSparrow` 或引擎通用音效库挑选最贴合的金属电击与爆破音效并打印核验清单），确保三英雄施法、命中、暴击、阵亡、推塔都有清晰反馈，且 **Dedicated Server 绝不加载或播放音效**。
 
-### 5.2 防御塔王者荣耀式攻击警戒范围圈
+### 5.2 防御塔参考游戏式攻击警戒范围圈
 - 在 [MobaTurretActor.h](../../Source/MobaDemo/Public/Structure/MobaTurretActor.h) / `.cpp` 客户端新增 `RangeRingDecal`（直径覆盖 `AttackRange = 850 cm`，使用三色高对比低内填贴花材质 `M_Turret_RangeRing`，内填透明度 `<= 0.04`）：
   - **常规状态**：己方防御塔呈现极克制的浅青蓝细边范围线；敌方防御塔平时呈现浅琥珀/暗红低扰细边；
-  - **高危预警**：当本地玩家接近或进入存活敌方防御塔攻击范围，且塔当前没有锁定小兵或已经锁定本地玩家时，警戒圈瞬间切换为 **高亮绯红警戒态**（配合防御塔红色激光锁定线），做到跟《王者荣耀》一模一样的“越塔瞬间变红警示”。
+  - **高危预警**：当本地玩家接近或进入存活敌方防御塔攻击范围，且塔当前没有锁定小兵或已经锁定本地玩家时，警戒圈瞬间切换为 **高亮绯红警戒态**（配合防御塔红色激光锁定线），做到跟参考游戏一模一样的“越塔瞬间变红警示”。
 
 ### 5.3 打击感强化与 Phase 8 四处视觉细节精修
 1. **立体飘字与克制震屏（纯客户端）**：
@@ -245,7 +245,7 @@
      4. `ACT_LiuEr_W_PoleStanceAndLeap.png`（猴子 W 原生立棍蓄力循环与抛物线跃砸）；
      5. `ACT_LiuEr_E_GoldenClones.png`（猴子 E 化身期间真实炽金骨骼残影围绕挥棍）；
      6. `ACT_LiuEr_CloudRecall_Clean.png`（清透白金青筋斗云御风动作回城）；
-     7. `ACT_Hainuo_RealStaff_And_SpinBlade.png`（法师真实 `Hainuo_PrototypeStaff` 神杖飞行 + 近战青金回旋命刃）；
+     7. `ACT_Hainuo_RealStaff_And_SpinBlade.png`（法师真实 `Hainuo_PrototypeStaff` 神杖飞行 + 近战青金回旋星刃）；
      8. `ACT_Hainuo_W_Dash_And_E_Float.png`（法师 W 平滑穿行残影 + E `BlackHole_Loop` 浮空张臂命运领域）；
      9. `ACT_Milady_DroneBeam_And_Airdrop.png`（机械师放大飞行器激光扫射 + 机甲高空俯冲空投）；
      10. `ACT_Milady_E_Command_And_Frenzy.png`（机械师指敌投掷信号装置 + 狂暴电弧集火）；
