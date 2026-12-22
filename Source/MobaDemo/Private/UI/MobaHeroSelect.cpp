@@ -15,18 +15,6 @@
 #include "Character/MobaSummonCharacter.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
 
-namespace
-{
-FString SelectionName(const UMobaHeroDefinition& Hero)
-{
-	static const TMap<FName, FString> Names = {
-	    {TEXT("LiuEr"), TEXT("猴子")}, {TEXT("Hainuo"), TEXT("法师")}, {TEXT("Milady"), TEXT("机械师")}};
-	if (const FString* Name = Names.Find(Hero.HeroId))
-		return *Name;
-	return Hero.DisplayName.ToString();
-}
-}
-
 void UMobaHUDWidget::SelectIndex(int32 Index)
 {
 	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());
@@ -98,7 +86,7 @@ void UMobaHUDWidget::RefreshSelection()
 		Button->SetVisibility(Def ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		if (!Def)
 			continue;
-		Label9(Titles[I], SelectionName(*Def));
+		Label9(Titles[I], Def->DisplayName.ToString());
 		Button->SetIsEnabled(!PS->bHeroLockedIn);
 		Button->SetRenderTranslation(FVector2D((3 - N) * 145, 0));
 		Button->SetBackgroundColor(FLinearColor::Transparent);
@@ -114,7 +102,7 @@ void UMobaHUDWidget::RefreshSelection()
 	if (!Preview)
 		return;
 	const FString Passive = Preview->PassiveDescription.ToString();
-	Label9("PassiveDetails", SelectionName(*Preview) + TEXT("    /    被动    ") + Passive);
+	Label9("PassiveDetails", Preview->DisplayName.ToString() + TEXT("    /    被动    ") + Passive);
 	FString Details;
 	for (const FGameplayTag& Key : MobaTags::SkillInputs())
 		if (const auto* Info = Preview->AbilityDisplayMap.Find(Key))

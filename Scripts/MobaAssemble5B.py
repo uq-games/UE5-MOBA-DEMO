@@ -42,5 +42,5 @@ skills=[ability('Attack',.24,650,shot=orb,sweep=m['Heavy'],mark_effect=mark,abil
         ability('W',.13,450,'Line',width=90,cost=35,cd=4,haste=haste),
         ability('E',1,380,'Circle',radius=380,cost=65,cd=25,recall=recall,base_damage=145,attack_damage_scale=0,ability_power_scale=1.1)]
 ge=attrs('GE_Hainuo_DefaultAttributes',dict(MaxHealth=600,Health=600,MaxMana=450,Mana=450,MoveSpeed=445,Armor=15,AttackDamage=55,AbilityPower=35))
-hero_def(hero,'MobaHainuo',art,ge,skills,'海诺','法师  ·  双形态',[('命刃追芒','远程飞矛追击印记，近战环扫回复生命'),('命途行游','突进后近敌切换近战，远离敌人获得加速'),('命运回溯','短暂无敌，返回锚点恢复生命并震击周围')],ranged=ranged,melee=melee,anchor_class=anchor)
+hero_def(hero,'MobaHainuo',art,ge,skills,'法师','法师  ·  双形态',[('命刃追芒','远程飞矛追击印记，近战环扫回复生命'),('命途行游','突进后近敌切换近战，远离敌人获得加速'),('命运回溯','短暂无敌，返回锚点恢复生命并震击周围')],ranged=ranged,melee=melee,anchor_class=anchor)
 u.log('ASSEMBLY Phase5B ready')

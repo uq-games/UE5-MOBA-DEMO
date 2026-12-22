@@ -45,5 +45,5 @@ skills=[attack,
  ability('W',.17,750,'TargetLocationCircle',radius=180,cost=25,cd=.5,base_damage=65,ability_power_scale=.42),
  ability('E',.19,750,'SingleTarget',radius=80,cost=75,cd=18,base_damage=135,ability_power_scale=1,stun_effect=stun)]
 ge=attrs('GE_Milady_DefaultAttributes',dict(MaxHealth=600,Health=600,MaxMana=480,Mana=480,MoveSpeed=435,Armor=15,AttackDamage=53,AbilityPower=40))
-hero_def(hero,'MobaMilady',art,ge,skills,'米莱狄','法师  ·  机械军团',[('空中支援','飞行扫射，再按 Q 分裂并减速敌人'),('强制入侵','空投两只机械仆从，最多储存三次'),('浩劫磁场','标记敌人或建筑，指挥集火并在三秒后引爆')],damage_effect=damage,mech=mech,drone_class=drone,magnetic_field=field,rally=rally)
+hero_def(hero,'MobaMilady',art,ge,skills,'机械师','法师  ·  机械军团',[('空中支援','飞行扫射，再按 Q 分裂并减速敌人'),('强制入侵','空投两只机械仆从，最多储存三次'),('浩劫磁场','标记敌人或建筑，指挥集火并在三秒后引爆')],damage_effect=damage,mech=mech,drone_class=drone,magnetic_field=field,rally=rally)
 u.log('ASSEMBLY Phase5C ready')
