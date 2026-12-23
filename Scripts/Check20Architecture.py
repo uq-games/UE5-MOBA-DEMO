@@ -4,8 +4,8 @@ import collections,json,re
 import unreal as u
 
 root=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
-out=root/'Saved/Phase20_Verification'
-out.mkdir(exist_ok=True,parents=True)
+exec((root/'Scripts/MobaEvidence.py').read_text(encoding='utf8'))
+out = evidence_dir(root/'Scripts', 20, beside_log=True)
 def prop(a,k):return a.get_editor_property(k)
 def defaults(path):
     kind=u.EditorAssetLibrary.load_blueprint_class('/Game/Blueprints/'+path)

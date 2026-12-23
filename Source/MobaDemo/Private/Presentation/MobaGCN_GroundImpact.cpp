@@ -53,7 +53,7 @@ bool UMobaGCN_GroundImpact::OnExecute_Implementation(AActor* Target, const FGame
 	// Structures remain network relevant under fog. Don't disclose a hidden tower rewind.
 	if (bHostile && Target->IsA<AMobaStructureBase>())
 	{
-		const auto* Bar = Target->FindComponentByClass<UWidgetComponent>();
+		const auto* Bar = UMobaStatusTimeline::FindHealthBar(*Target);
 		if (Bar && !Bar->IsVisible())
 			return false;
 	}

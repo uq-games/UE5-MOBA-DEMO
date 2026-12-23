@@ -21,7 +21,6 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	void OnMoveStarted();
 	void StartAttackMove();
 	bool ManualStrike();
-	bool bManualStrike = false;
 	void MoveFromPeek(FVector Fallback);
 	bool YieldToManualInput();
 	UPROPERTY(Transient, BlueprintReadOnly) bool bIdleAttackActive = false;
@@ -34,6 +33,7 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	void OnMoveTriggered();
 	void OnMoveEnded();
 	void CancelMoveCommand();
+	void ResetCommands();
 	void StopAutoMove();
 	void UpdateMovement(float DeltaTime);
 	void UpdateMoveCursorPreview();
@@ -86,6 +86,8 @@ class MOBADEMO_API UMobaClickMoveComponent : public UActorComponent
 	void CancelChase();
 	void UpdateChase();
 	void ConsiderIdleAttack();
+	bool TryBasicAttack(bool bManualStrike);
+	void ResumeAttackMove(AMobaCharacterBase& Hero);
 	FTimerHandle IdleTimer;
 	TWeakObjectPtr<APawn> AttackMovePawn;
 	FVector AttackMoveGoal = FVector::ZeroVector;

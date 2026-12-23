@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "UI/MobaDamageLag.h"
+#include "UI/MobaFormBadge.h"
 #include "UI/MobaSkillSlotViewState.h"
 #include "AttributeSet.h"
 #include "GameplayTagContainer.h"
@@ -11,7 +12,9 @@
 class AGameStateBase;
 class APlayerController;
 class UWorld;
+class AMobaGameState;
 class AMobaPlayerState;
+class UMobaHeroDefinition;
 class UMobaAbilitySystemComponent;
 class UProgressBar;
 class UTextBlock;
@@ -35,12 +38,39 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	void RefreshDock();
 	void UpdateScoreboard();
 	FName TooltipHero;
-	void DrawSkill(const FMobaSkillSlotViewState& View, const class UMobaHeroDefinition& Def);
-	void Label9(FName Id, const FString& Value);
-	TSet<FName> Cooling;
-	void Picture(FName Id, UTexture2D* Texture);
-	TArray<FGameplayTag> Feed;
-	TArray<double> FeedExpiry;
+	int32 LastClockSecond = INDEX_NONE;
+	bool bLoadedPortraits = false;
+	void RefreshStats();
+	void SetDeathOpacity(float Opacity);
+	void DrawSkill(const FMobaSkillSlotViewState& View, const UMobaHeroDefinition& Def);
+	void RefreshSkills();
+	void RefreshKillFeed();
+	void RefreshSelectionClock(const AMobaGameState& Match, const AMobaPlayerState& Player);
+	void LoadSelectionPortraits(const AMobaGameState& Match);
+	void OnMatchPhaseChanged();
+
+	// Own no widgets beyond the lifetime of the current tree.
+	TMap<FName, TWeakObjectPtr<UWidget>> Parts;
+	UWidget* FindPart(FName Id) const;
+	void SetLabel(FName Id, const FString& Value);
+	void SetPicture(FName Id, UTexture2D* Texture);
+	// These names depend on the input slot, never on a mutable ability spec or a pawn.
+	struct FSkillParts
+	{
+		FName Icon;
+		FName Sweep;
+		FName Frame;
+		FName Counter;
+		bool bCooling = false;
+	};
+	TMap<FGameplayTag, FSkillParts> SkillParts;
+	struct FKillEntry
+	{
+		FGameplayTag Team;
+		double Expires;
+	};
+	static constexpr int32 KillFeedSize = 3;
+	TArray<FKillEntry, TInlineAllocator<KillFeedSize>> Feed;
 
   protected:
 	UFUNCTION(BlueprintImplementableEvent) void OnMatchAnnouncement(FGameplayTag EventType, FGameplayTag TeamTag);
@@ -55,7 +85,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	UFUNCTION() void LockHero();
 	void SelectIndex(int32 Index);
 	void RefreshSelection();
-	virtual void RefreshPassive(const class UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC);
+	virtual void RefreshPassive(const UMobaHeroDefinition& Definition, const UMobaAbilitySystemComponent& ASC);
 
 	void RefreshEconomy();
 	UFUNCTION(BlueprintImplementableEvent) void OnShopToggled(bool bOpen);
@@ -82,8 +112,7 @@ class MOBADEMO_API UMobaHUDWidget : public UUserWidget
 	TWeakObjectPtr<class AMobaHeroCharacter> HealSource;
 	UFUNCTION() void BindHealSource(APawn* Previous, APawn* Pawn);
 	FMobaDamageLag Lag;
-	bool bLastMelee = false;
-	float BadgePulse = 0;
+	FMobaFormBadge FormTransition;
 	float DeathOpacity = 0;
 	bool bShowDeath = false;
 	bool bCanQuickBuy = false;

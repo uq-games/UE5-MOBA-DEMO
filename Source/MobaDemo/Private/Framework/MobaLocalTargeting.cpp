@@ -6,6 +6,7 @@
 #include "Components/WidgetComponent.h"
 #include "Engine/World.h"
 #include "MobaGameplayTags.h"
+#include "Presentation/MobaStatusTimeline.h"
 #include "Vision/MobaVision.h"
 
 bool MobaLocalTargeting::CanSelect(const APawn& Hero, const AActor* Unit)
@@ -21,7 +22,7 @@ AActor* MobaLocalTargeting::Assist(const APawn& Hero, FVector Point, AActor* Dir
 			return false;
 		if (CastChecked<IMobaCombatUnitInterface>(Unit)->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
 		{
-			const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
+			const auto* Bar = UMobaStatusTimeline::FindHealthBar(*Unit);
 			return Bar && Bar->IsVisible();
 		}
 		return true;

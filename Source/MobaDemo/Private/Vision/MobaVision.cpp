@@ -1,4 +1,5 @@
 #include "Vision/MobaVision.h"
+#include "Vision/MobaSight.h"
 #include "EngineUtils.h"
 #include "Engine/TriggerBox.h"
 #include "Combat/MobaCollision.h"
@@ -20,7 +21,16 @@ namespace
 {
 uint8 VisionBit(FGameplayTag Team)
 {
-	return Team == MobaTags::Team_Blue ? 1 : Team == MobaTags::Team_Red ? 2 : 0;
+	return Team == MobaTags::Team_Blue ? MobaSight::Blue : Team == MobaTags::Team_Red ? MobaSight::Red : 0;
+}
+
+void ConfigureBushCollision(UBoxComponent& Region)
+{
+	Region.SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Region.SetCollisionResponseToAllChannels(ECR_Ignore);
+	Region.SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Region.SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Overlap);
+	Region.SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
 }
 } // namespace
 
@@ -28,20 +38,13 @@ AMobaBushVolume::AMobaBushVolume()
 {
 	Region = CreateDefaultSubobject<UBoxComponent>(TEXT("Region"));
 	SetRootComponent(Region);
-	Region->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Region->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Region->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-	Region->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Overlap);
-	Region->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
+	ConfigureBushCollision(*Region);
 	Region->SetCanEverAffectNavigation(false);
 }
 void AMobaBushVolume::BeginPlay()
 {
-	Region->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	Region->SetCollisionResponseToAllChannels(ECR_Ignore);
-	Region->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-	Region->SetCollisionResponseToChannel(ECC_MobaCreep, ECR_Overlap);
-	Region->SetMaskFilterOnBodyInstance(MobaCollision::TriggerMask);
+	// Placed instances can still contain the old serialized channel responses.
+	ConfigureBushCollision(*Region);
 	Super::BeginPlay();
 	GetWorld()->GetSubsystem<UMobaVisionSubsystem>()->Bushes.Add(this);
 }
@@ -139,7 +142,11 @@ void UMobaVisionSubsystem::OnWorldBeginPlay(UWorld &World)
 		if (It->ActorHasTag(TEXT("HealPack")) || It->ActorHasTag(TEXT("Bush")))
 			It->SetActorEnableCollision(false);
 	if (World.GetNetMode() != NM_Client)
-		World.GetTimerManager().SetTimer(Timer, this, &UMobaVisionSubsystem::Update, .1f, true);
+	{
+		FTimerManagerTimerParameters Poll;
+		Poll.bLoop = Poll.bMaxOncePerFrame = true;
+		World.GetTimerManager().SetTimer(Timer, this, &UMobaVisionSubsystem::Update, .1f, Poll);
+	}
 }
 void UMobaVisionSubsystem::Deinitialize()
 {
@@ -185,17 +192,12 @@ void UMobaVisionSubsystem::Update()
 	if (bUpdating || World->GetNetMode() == NM_Client)
 		return;
 	TGuardValue<bool> Guard(bUpdating, true);
-	struct FSource
-	{
-		FVector Point;
-		float Radius;
-		uint8 Bit;
-		int32 Bush;
-		bool bTrueSight;
-	};
-	TArray<FSource, TInlineAllocator<32>> Sources;
-	TArray<TWeakObjectPtr<UMobaVisionComponent>> Snapshot = Units.Array();
-	for (auto &Weak : Snapshot)
+	TArray<MobaSight::FSource, TInlineAllocator<32>> Sources;
+	TArray<TWeakObjectPtr<UMobaVisionComponent>, TInlineAllocator<32>> Snapshot;
+	Snapshot.Reserve(Units.Num());
+	for (const auto& Weak : Units)
+		Snapshot.Add(Weak);
+	for (const auto& Weak : Snapshot)
 	{
 		auto *Vision = Weak.Get();
 		if (!Vision || !IsValid(Vision->GetOwner()))
@@ -208,26 +210,19 @@ void UMobaVisionSubsystem::Update()
 		if (Vision->GetOwner()->IsA<APawn>() || Vision->bDynamicMarker)
 			Vision->UpdateBush(BushAt(P));
 		if (Vision->ProvidesVision())
-			Sources.Add({P, Vision->VisionRadius, VisionBit(Vision->Team()), Vision->CurrentBushId,
-						 ASC->HasMatchingGameplayTag(MobaTags::State_Vision_TrueSight)});
+			Sources.Add({{P, Vision->VisionRadius}, VisionBit(Vision->Team()), Vision->CurrentBushId,
+			             ASC->HasMatchingGameplayTag(MobaTags::State_Vision_TrueSight)});
 	}
-	for (auto &Weak : Snapshot)
+	for (const auto& Weak : Snapshot)
 	{
 		auto *V = Weak.Get();
 		if (!V || !IsValid(V->GetOwner()))
 			continue;
 		AActor *Actor = V->GetOwner();
-		uint8 Mask = VisionBit(V->Team());
-		const bool bVisibleInBush =
-			V->CurrentBushId < 0 ||
-			(V->BoundASC.IsValid() && V->BoundASC->HasMatchingGameplayTag(MobaTags::State_Revealed));
-		for (const auto &S : Sources)
-		{
-			if ((Mask & S.Bit) || !(bVisibleInBush || S.Bush == V->CurrentBushId || S.bTrueSight))
-				continue;
-			if (FVector::DistSquared2D(Actor->GetActorLocation(), S.Point) <= FMath::Square(S.Radius))
-				Mask |= S.Bit;
-		}
+		const bool bRevealed = V->CurrentBushId >= 0 && V->BoundASC.IsValid() &&
+		                       V->BoundASC->HasMatchingGameplayTag(MobaTags::State_Revealed);
+		const uint8 Mask = MobaSight::VisibleTeams(Sources, VisionBit(V->Team()), Actor->GetActorLocation(),
+		                                           V->CurrentBushId, bRevealed);
 		const uint8 Old = V->TeamVisibilityMask;
 		V->TeamVisibilityMask = Mask;
 		if (!Actor->IsA<APawn>() && !V->bDynamicMarker)

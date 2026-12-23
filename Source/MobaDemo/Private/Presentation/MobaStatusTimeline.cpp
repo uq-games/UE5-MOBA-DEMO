@@ -1,5 +1,6 @@
 #include "Presentation/MobaStatusTimeline.h"
 #include "AbilitySystemComponent.h"
+#include "Character/MobaCharacterBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -31,15 +32,36 @@ float UMobaStatusTimeline::Now() const
 	const auto* GS = GetWorld()->GetGameState();
 	return GS ? GS->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
 }
+UWidgetComponent* UMobaStatusTimeline::FindHealthBar(const AActor& Actor)
+{
+	UWidgetComponent* Bar = nullptr;
+	if (const auto* Character = Cast<AMobaCharacterBase>(&Actor))
+		Bar = Character->GetHealthBarComponent();
+	else if (const auto* Structure = Cast<AMobaStructureBase>(&Actor))
+		Bar = Structure->GetHealthBarComponent();
+	else
+		Bar = Actor.FindComponentByClass<UWidgetComponent>();
+	return IsValid(Bar) ? Bar : nullptr;
+}
+
 bool UMobaStatusTimeline::Visible(const AActor* Actor)
 {
+	const UWidgetComponent* Bar = nullptr;
+	return Visible(Actor, Bar);
+}
+
+bool UMobaStatusTimeline::Visible(const AActor* Actor, const UWidgetComponent*& OutBar)
+{
+	OutBar = nullptr;
 	if (!IsValid(Actor) || Actor->IsHidden() || Actor->GetNetMode() == NM_DedicatedServer)
 		return false;
-	if (const auto* Bar = Actor->FindComponentByClass<UWidgetComponent>(); Bar && !Bar->IsVisible())
+	OutBar = FindHealthBar(*Actor);
+	if (OutBar && !OutBar->IsVisible())
 		return false;
 	if (Actor->HasAuthority())
 	{
-		auto* PC = Actor->GetWorld()->GetFirstPlayerController();
+		auto* World = Actor->GetWorld();
+		auto* PC = World ? World->GetFirstPlayerController() : nullptr;
 		if (!PC || !PC->GetPawn() || !UMobaVisionSubsystem::CanSee(PC->GetPawn(), Actor))
 			return false;
 	}
@@ -204,9 +226,9 @@ void UMobaStatusTimeline::UpdateGlyphs()
 		return;
 	const auto* Palette = UMobaCuePalette::ForWorld(GetWorld());
 	const float Time = Now();
-	const bool Show = Visible(Unit);
+	const UWidgetComponent* Bar = nullptr;
+	const bool Show = Visible(Unit, Bar);
 	const auto* Capsule = Unit->FindComponentByClass<UCapsuleComponent>();
-	const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
 	const float Top = Unit->IsA<AMobaStructureBase>() && Bar ? Bar->GetRelativeLocation().Z + 35
 	                  : Capsule                              ? Capsule->GetScaledCapsuleHalfHeight()
 	                                                         : 90.f;
@@ -254,5 +276,9 @@ void UMobaStatusTimeline::UpdateGlyphs()
 	if (!Running)
 		Timers.ClearTimer(GlyphTimer);
 	else if (!Timers.IsTimerActive(GlyphTimer))
-		Timers.SetTimer(GlyphTimer, this, &UMobaStatusTimeline::UpdateGlyphs, .033f, true);
+	{
+		FTimerManagerTimerParameters Refresh;
+		Refresh.bLoop = Refresh.bMaxOncePerFrame = true;
+		Timers.SetTimer(GlyphTimer, this, &UMobaStatusTimeline::UpdateGlyphs, .033f, Refresh);
+	}
 }

@@ -8,10 +8,14 @@
 #include "Engine/World.h"
 #include "Framework/MobaPlayerController.h"
 
-bool FMobaCombatCursor::Resolve(FVector& Point, AActor*& Target, float AssistRange) const
+bool FMobaCombatCursor::Resolve(FVector& Point, AActor*& Target, float AssistRange, FVector* OutDirection) const
 {
 	FHitResult Hit;
-	if (Trace(Hit) && Hit.bBlockingHit)
+	const bool bHit = Trace(Hit) && Hit.bBlockingHit;
+	// A buffered cast records the raw direction and the assisted target from the same trace.
+	if (OutDirection)
+		*OutDirection = ResolveDirection(&Hit);
+	if (bHit)
 	{
 		Target = Hit.GetActor();
 		Point = Hit.ImpactPoint;
@@ -30,7 +34,11 @@ bool FMobaCombatCursor::Resolve(FVector& Point, AActor*& Target, float AssistRan
 
 FVector FMobaCombatCursor::Direction() const
 {
-	FHitResult Hit;
+	return ResolveDirection(nullptr);
+}
+
+FVector FMobaCombatCursor::ResolveDirection(const FHitResult* Sample) const
+{
 	if (const AActor* Target = Controller.GetCombatAimTarget())
 	{
 		const FVector Direction = (Target->GetActorLocation() - Hero.GetActorLocation()).GetSafeNormal2D();
@@ -39,14 +47,21 @@ FVector FMobaCombatCursor::Direction() const
 			return Direction;
 		}
 	}
-	if (Trace(Hit))
+	FHitResult CursorHit;
+	if (!Sample)
+	{
+		Trace(CursorHit);
+		Sample = &CursorHit;
+	}
+	const FHitResult& Hit = *Sample;
+	if (Hit.bBlockingHit)
 	{
 		const AActor* CursorCharacter = Cast<IMobaCombatUnitInterface>(Hit.GetActor()) ? Hit.GetActor() : nullptr;
 		const FVector AimPoint = IsValid(CursorCharacter) && CursorCharacter != &Hero
 		                             ? CursorCharacter->GetActorLocation()
-		                             : Hit.ImpactPoint;
+		                             : FVector(Hit.ImpactPoint);
 		const FVector ToCursor = AimPoint - Hero.GetActorLocation();
-		if (Hit.bBlockingHit && !ToCursor.ContainsNaN())
+		if (!ToCursor.ContainsNaN())
 		{
 			const FVector Direction = ToCursor.GetSafeNormal2D();
 			if (!Direction.IsNearlyZero())

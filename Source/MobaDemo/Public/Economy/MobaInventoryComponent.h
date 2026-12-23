@@ -4,6 +4,14 @@
 #include "MobaInventoryComponent.generated.h"
 
 class UMobaEconomyConfig;
+class UMobaItemDefinition;
+
+// A snapshot for presentation. The authority quotes the live inventory again at purchase time.
+struct FMobaPurchasePreview
+{
+	int32 Cost = 0;
+	bool bCanPurchase = false;
+};
 
 USTRUCT(BlueprintType)
 struct FMobaWallet
@@ -20,6 +28,8 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 {
 	GENERATED_BODY()
   public:
+	static constexpr int32 SlotCount = 6;
+
 	UMobaInventoryComponent();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	UPROPERTY(ReplicatedUsing = OnRep_Wallet, BlueprintReadOnly) FMobaWallet Wallet;
@@ -28,10 +38,11 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	FChanged OnEconomyChanged;
 	FChanged OnInventoryChanged;
 	void Award(int32 Gold, int32 Experience);
+	FMobaPurchasePreview PreviewPurchase(FName Id) const;
 	UFUNCTION(BlueprintPure) int32 EffectiveCost(FName Id) const;
 	UFUNCTION(BlueprintPure) bool CanPurchase(FName Id) const;
 	bool Purchase(FName Id);
-	const class UMobaItemDefinition* Recommended() const;
+	const UMobaItemDefinition* Recommended() const;
 	void Sell(int32 Index);
 	const UMobaEconomyConfig* Config() const;
 
@@ -39,8 +50,6 @@ class MOBADEMO_API UMobaInventoryComponent : public UActorComponent
 	UFUNCTION() void OnRep_Wallet();
 	UFUNCTION() void OnRep_Inventory();
 	bool CanTrade() const;
-	struct FQuote;
-	FQuote Quote(FName Id) const;
 	bool bTrading = false;
 	TArray<FActiveGameplayEffectHandle> Handles;
 };

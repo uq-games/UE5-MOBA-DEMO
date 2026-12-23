@@ -5,7 +5,7 @@ import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
-out=evidence_dir(folder,20)/'LaneHandoff'
+out=evidence_dir(folder,20,beside_log=True)/'LaneHandoff'
 cases={s:('Milady','Hainuo') for s in ('neutral20','assist20','lane17')}
 extra_scenes=['Test12Scenes','Test13Scenes','Test17Scenes','Lane20Scenes']
 names=[f'P20_Lane{i}_{target}' for i in range(1,7) for target in ('Tower','Nexus')]

@@ -120,6 +120,8 @@ class MOBADEMO_API AMobaPlayerController : public APlayerController, public IMob
 	TObjectPtr<UMobaInputConfig> InputConfig;
 
   private:
+	void ResetLocalCommands();
+	TWeakObjectPtr<APawn> CommandPawn;
 	void ReleaseInputBindings();
 	TWeakObjectPtr<UEnhancedInputComponent> BoundInput;
 	TArray<uint32> InputHandles;

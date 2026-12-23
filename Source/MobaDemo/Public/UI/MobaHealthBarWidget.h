@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/MobaDamageLag.h"
+#include "UI/MobaFormBadge.h"
 #include "MobaHealthBarWidget.generated.h"
 
 class UAbilitySystemComponent;
@@ -26,6 +27,7 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
   public:
 	void BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet);
 	void UnbindFromAbilitySystem();
+	bool HasVisibleMark() const;
 
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
@@ -33,8 +35,7 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> PendingHealBar;
 	TWeakObjectPtr<class AMobaHeroCharacter> HealSource;
 	FMobaDamageLag Lag;
-	bool bLastMelee = false;
-	float BadgePulse = 0;
+	FMobaFormBadge FormTransition;
 	virtual void NativeDestruct() override;
 
   protected:
@@ -97,6 +98,13 @@ class MOBADEMO_API UMobaHealthBarWidget : public UUserWidget
   private:
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UProgressBar> PatienceProgressBar;
 	TWeakObjectPtr<class AMobaNeutralCreepCharacter> Neutral;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HeroName;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UImage> HeartGauge;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UImage> FormLogo;
+	TWeakObjectPtr<AActor> BoundAvatar;
+	TWeakObjectPtr<UWorld> BoundWorld;
+	bool HasCurrentAvatar() const;
+	void ReleaseBindings();
 	void RefreshPatience();
 	void RefreshStatus();
 	void CollapseOverhead();

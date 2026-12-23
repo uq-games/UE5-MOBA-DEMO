@@ -14,10 +14,11 @@ struct FMobaCombatCursor
 	    : Controller(InController), Hero(InHero) {}
 
 	bool Trace(FHitResult& Hit) const;
-	bool Resolve(FVector& Point, AActor*& Target, float AssistRange) const;
+	bool Resolve(FVector& Point, AActor*& Target, float AssistRange, FVector* OutDirection = nullptr) const;
 	FVector Direction() const;
 
 private:
+	FVector ResolveDirection(const FHitResult* Sample) const;
 	const AMobaPlayerController& Controller;
 	const APawn& Hero;
 };

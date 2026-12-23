@@ -45,8 +45,9 @@ def run_next(_):
     key=queue[0]
     result['running']=True
     u.log('CASE '+key)
-    ctx=dict(stage='6',selection=True,phase7=True,folder=folder,case=key,completion=complete,prop=prop,
-             capture=capture,solo9=key in globals().get('solo_cases',()),showcase9=True)
+    ctx=dict(stage='6',selection=True,phase7=True,folder=folder,case=key,completion=complete,prop=prop,out=out,
+             capture=capture,solo9=key in globals().get('solo_cases',()),showcase9=True,
+             audio_per_player=globals().get('audio_per_player',False))
     try:
         for file in ['VerifyMoba','Test8Scenes','Test9Actions','Test11Scenes']+extra_scenes:
             p=folder/(file+'.py')

@@ -1,10 +1,9 @@
 #include "Framework/MobaAbilityInputComponent.h"
 
 #include "AbilitySystem/MobaAbilityCharges.h"
+#include "AbilitySystem/MobaAbilityQuery.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "Character/MobaHeroCharacter.h"
-#include "Engine/NetConnection.h"
-#include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "Framework/MobaClickMoveComponent.h"
@@ -12,7 +11,6 @@
 #include "Framework/MobaLocalTargeting.h"
 #include "Framework/MobaInputConfig.h"
 #include "Framework/MobaPlayerController.h"
-#include "GameFramework/PlayerState.h"
 #include "Hero/Common/MobaHeroSkill.h"
 #include "Hero/MobaHeroDefinition.h"
 #include "InputAction.h"
@@ -23,6 +21,17 @@
 AMobaPlayerController& UMobaAbilityInputComponent::Controller() const
 {
 	return *CastChecked<AMobaPlayerController>(GetOwner());
+}
+
+UMobaAbilitySystemComponent* UMobaAbilityInputComponent::GetLocalASC(AMobaHeroCharacter*& OutHero) const
+{
+	const auto& PC = Controller();
+	OutHero = Cast<AMobaHeroCharacter>(PC.GetPawn());
+	if (!PC.IsLocalController() || !IsValid(OutHero) || !OutHero->IsLocallyControlled() || OutHero->IsDead())
+		return nullptr;
+	// PlayerState survives a pawn switch. Ignore input until both sides of the local binding agree.
+	auto* ASC = Cast<UMobaAbilitySystemComponent>(OutHero->GetAbilitySystemComponent());
+	return IsValid(ASC) && ASC->GetAvatarActor() == OutHero ? ASC : nullptr;
 }
 
 void UMobaAbilityInputComponent::BindManualStrike(UEnhancedInputComponent& Input, const UInputAction* Action)
@@ -108,18 +117,20 @@ void UMobaAbilityInputComponent::BindAbilityInput(UEnhancedInputComponent& Input
 
 void UMobaAbilityInputComponent::CheckSkillFeedback(FGameplayTag InputTag)
 {
-	const auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-	const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-	const auto* Def = Controller().LocalHeroDefinition();
+	AMobaHeroCharacter* Hero = nullptr;
+	const auto* ASC = GetLocalASC(Hero);
 	const double Now = GetWorld()->GetRealTimeSeconds();
-	if (!ASC || !Def || !Controller().IsLocalController() || Now < NextSkillFeedback ||
-	    !ASC->GetAbilityByInputTag(InputTag))
+	if (!ASC || Now < NextSkillFeedback)
+		return;
+	const auto* Def = Controller().LocalHeroDefinition();
+	const FMobaAbilityQuery Query(*ASC, InputTag);
+	if (!Def || !Query.Definition())
 		return;
 	const auto* Charges = Hero->FindComponentByClass<UMobaAbilityCharges>();
 	float Left = 0, Span = 0;
-	const bool Cooling = ASC->GetAbilityCooldown(InputTag, Left, Span) ||
+	const bool Cooling = Query.Cooldown(Left, Span) ||
 	                     (Charges && Charges->Input == InputTag && !Charges->State.Current);
-	if (Cooling || !ASC->CanAffordAbilityByInputTag(InputTag))
+	if (Cooling || !Query.CanAfford())
 	{
 		NextSkillFeedback = Now + 1.6;
 		Controller().PlayLocalEffect(Cooling ? Def->CooldownSound : Def->LowManaSound);
@@ -128,49 +139,45 @@ void UMobaAbilityInputComponent::CheckSkillFeedback(FGameplayTag InputTag)
 
 void UMobaAbilityInputComponent::ActivateAbilityInput(FGameplayTag InputTag)
 {
-	AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-	if (!Controller().IsLocalController() || !IsValid(Hero))
+	AMobaHeroCharacter* Hero = nullptr;
+	auto* ASC = GetLocalASC(Hero);
+	if (!ASC)
+		return;
+
+	if (InputTag == MobaTags::Ability_Attack_Basic)
 	{
+		ClearCombo();
+		Controller().MoveCommands().StartAttackMove();
 		return;
 	}
-	if (UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	    ASC && ASC->GetAvatarActor() == Hero)
+	// A non-channelled utility must not take ownership of movement or a queued attack.
+	if (InputTag == MobaTags::Ability_Utility_Recovery)
 	{
-		if (InputTag == MobaTags::Ability_Attack_Basic)
-		{
-			ClearCombo();
-			Controller().MoveCommands().StartAttackMove();
-			return;
-		}
-		// A non-channelled utility must not take ownership of movement or a queued attack.
-		if (InputTag == MobaTags::Ability_Utility_Recovery)
-		{
-			CheckSkillFeedback(InputTag);
-			ASC->TryActivateAbilityByInputTag(InputTag);
-			return;
-		}
-		if (!bPlayingRequest && InputTag != MobaTags::Ability_Utility_Recall && ASC->CombatBusy())
-		{
-			QueueCombo(InputTag);
-			return;
-		}
-		if (!bPlayingRequest)
-			ClearCombo();
-		if (InputTag == MobaTags::Ability_Utility_Recall)
-		{
-			Controller().MoveCommands().CancelMoveCommand();
-			Controller().Server_ChannelInput(Hero, EMobaChannelCommand::Recall, FVector::ZeroVector, FGameplayTag());
-			return;
-		}
-		const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
-		if (const auto* Skill = Cast<UMobaHeroSkill>(Ability);
-		    Skill && Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
-			return;
-		const bool bStopsClickMove = Ability && Ability->StopsClickMove();
-		if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
-		{
-			Controller().MoveCommands().CancelMoveCommand();
-		}
+		CheckSkillFeedback(InputTag);
+		ASC->TryActivateAbilityByInputTag(InputTag);
+		return;
+	}
+	if (!bPlayingRequest && InputTag != MobaTags::Ability_Utility_Recall && ASC->CombatBusy())
+	{
+		QueueCombo(InputTag);
+		return;
+	}
+	if (!bPlayingRequest)
+		ClearCombo();
+	if (InputTag == MobaTags::Ability_Utility_Recall)
+	{
+		Controller().MoveCommands().CancelMoveCommand();
+		Controller().Server_ChannelInput(Hero, EMobaChannelCommand::Recall, FVector::ZeroVector, FGameplayTag());
+		return;
+	}
+	const UMobaGameplayAbility* Ability = ASC->GetAbilityByInputTag(InputTag);
+	if (const auto* Skill = Cast<UMobaHeroSkill>(Ability);
+	    Skill && Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
+		return;
+	const bool bStopsClickMove = Ability && Ability->StopsClickMove();
+	if (ASC->TryActivateAbilityByInputTag(InputTag) && bStopsClickMove)
+	{
+		Controller().MoveCommands().CancelMoveCommand();
 	}
 }
 
@@ -192,34 +199,34 @@ void UMobaAbilityInputComponent::OnMove()
 
 void UMobaAbilityInputComponent::StartPreview(FGameplayTag InputTag)
 {
-	if (const APawn* LivingPawn = Controller().GetLivingPawn())
+	AMobaHeroCharacter* Hero = nullptr;
+	auto* ASC = GetLocalASC(Hero);
+	if (!ASC)
+		return;
+	const auto* Ability = ASC->GetAbilityByInputTag(InputTag);
+	if (!Ability)
+		return;
+	const auto* Skill = Cast<UMobaHeroSkill>(Ability);
+	if (Skill && Skill->ShouldBypassPreviewOnPress(*ASC))
 	{
-		auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-		auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-		const auto* Skill = ASC ? Cast<UMobaHeroSkill>(ASC->GetAbilityByInputTag(InputTag)) : nullptr;
-		if (Skill && Skill->ShouldBypassPreviewOnPress(*ASC))
-		{
-			CancelPreview(ActivePreviewInputTag);
-			if (Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
-				return;
-		}
-		if (ActivePreviewInputTag.IsValid() && ActivePreviewInputTag != InputTag)
-			CancelPreview(ActivePreviewInputTag);
-		CheckSkillFeedback(InputTag);
-		ActivePreviewInputTag = InputTag;
-		PreviewPawn = LivingPawn;
-		if (Skill && Skill->ChargeDuration() > 0)
-			BeginHeldCharge();
+		CancelPreview(ActivePreviewInputTag);
+		if (Skill->TryHandlePressedRecast(*ASC, InputTag, Hero->GetActorLocation()))
+			return;
 	}
+	if (ActivePreviewInputTag.IsValid() && ActivePreviewInputTag != InputTag)
+		CancelPreview(ActivePreviewInputTag);
+	CheckSkillFeedback(InputTag);
+	ActivePreviewInputTag = InputTag;
+	PreviewPawn = Hero;
+	if (Skill && Skill->ChargeDuration() > 0)
+		BeginHeldCharge();
 }
 
 void UMobaAbilityInputComponent::BeginHeldCharge()
 {
-	auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-	if (!Controller().IsLocalController() || !Hero || PreviewPawn.Get() != Hero || Hero->IsDead() || bHoldingCharge)
-		return;
-	auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	if (!ASC || ASC->GetAvatarActor() != Hero)
+	AMobaHeroCharacter* Hero = nullptr;
+	auto* ASC = GetLocalASC(Hero);
+	if (!ASC || PreviewPawn.Get() != Hero || bHoldingCharge)
 		return;
 	// Holding a charge during a basic must not interrupt it. Only wait on this specific swing.
 	if (ASC->CombatBusy())
@@ -240,55 +247,50 @@ void UMobaAbilityInputComponent::BeginHeldCharge()
 
 void UMobaAbilityInputComponent::ReleaseCharge(FVector Point, FGameplayTag InputTag)
 {
-	if (const auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn()))
-		if (const auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()))
-			if (auto* Active = Cast<UMobaTargetedMontageAbility>(ASC->ActiveInput(InputTag)))
-				Active->NoteChargeRelease();
-	Controller().Server_ChannelInput(Controller().GetPawn(), EMobaChannelCommand::Release, Point, InputTag);
+	AMobaHeroCharacter* Hero = nullptr;
+	const auto* ASC = GetLocalASC(Hero);
+	if (!ASC)
+		return;
+	if (auto* Active = Cast<UMobaTargetedMontageAbility>(ASC->ActiveInput(InputTag)))
+		Active->NoteChargeRelease();
+	Controller().Server_ChannelInput(Hero, EMobaChannelCommand::Release, Point, InputTag);
 }
 
 void UMobaAbilityInputComponent::CommitPreview(FGameplayTag InputTag)
 {
-	if (InputTag == ActivePreviewInputTag)
+	if (InputTag != ActivePreviewInputTag)
+		return;
+
+	AMobaHeroCharacter* Hero = nullptr;
+	const auto* ASC = GetLocalASC(Hero);
+	const bool bSamePawn = ASC && PreviewPawn.Get() == Hero;
+	const bool bRelease = bHoldingCharge;
+	const bool bTapDuringSwing = GetWorld()->GetTimerManager().IsTimerActive(ChargeRetry);
+	ClearPreview();
+	if (!bSamePawn)
+		return;
+
+	FVector Point;
+	AActor* Target = nullptr;
+	if (bRelease)
 	{
-		const bool bSamePawn = PreviewPawn.IsValid() && PreviewPawn.Get() == Controller().GetLivingPawn();
-		const bool Release = bHoldingCharge;
-		const bool bTapDuringSwing = GetWorld()->GetTimerManager().IsTimerActive(ChargeRetry);
-		bHoldingCharge = false;
-		CancelPreview(InputTag);
-		if (bSamePawn && Release)
-		{
-			FVector Point;
-			AActor* Actor = nullptr;
-			if (CursorPoint(*Controller().GetPawn(), Point, Actor))
-				ReleaseCharge(Point, InputTag);
-			else
-				Controller().Server_ChannelInput(Controller().GetPawn(), EMobaChannelCommand::Move, FVector::ZeroVector,
-				                                 FGameplayTag());
-			return;
-		}
-		if (bSamePawn)
-		{
-			// Restrict assistance to the synchronous target-data read for a
-			// single-target cast.
-			const auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-			const auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-			const auto* Ability = ASC ? ASC->GetAbilityByInputTag(InputTag) : nullptr;
-			FMobaAbilityPreviewInfo P;
-			const bool bSingle =
-			    Ability && Ability->PreviewFor(*ASC, P) && P.Shape == EMobaAbilityPreviewType::SingleTarget;
-			TGuardValue<float> Scope(CommittingLockRange, bSingle ? P.CastRange : 0.f);
-			ActivateAbilityInput(InputTag);
-			// A quick release before the swing ends still needs the release event for a new charge.
-			if (bTapDuringSwing && ASC && ASC->ActiveInput(InputTag))
-			{
-				FVector Point;
-				AActor* Actor = nullptr;
-				if (CursorPoint(*Hero, Point, Actor))
-					ReleaseCharge(Point, InputTag);
-			}
-		}
+		if (CursorPoint(*Hero, Point, Target))
+			ReleaseCharge(Point, InputTag);
+		else
+			Controller().Server_ChannelInput(Hero, EMobaChannelCommand::Move, FVector::ZeroVector, {});
+		return;
 	}
+
+	const auto* Ability = ASC->GetAbilityByInputTag(InputTag);
+	FMobaAbilityPreviewInfo Preview;
+	const bool bSingle = Ability && Ability->PreviewFor(*ASC, Preview) &&
+	                     Preview.Shape == EMobaAbilityPreviewType::SingleTarget;
+	// Restrict assistance to the synchronous target-data read for this single-target cast.
+	TGuardValue<float> Scope(CommittingLockRange, bSingle ? Preview.CastRange : 0.f);
+	ActivateAbilityInput(InputTag);
+	// A tap before the swing ends still needs a release if the charge just started.
+	if (bTapDuringSwing && ASC->ActiveInput(InputTag) && CursorPoint(*Hero, Point, Target))
+		ReleaseCharge(Point, InputTag);
 }
 
 void UMobaAbilityInputComponent::CancelPreview(FGameplayTag InputTag)
@@ -302,7 +304,9 @@ void UMobaAbilityInputComponent::CancelPreview(FGameplayTag InputTag)
 
 void UMobaAbilityInputComponent::ClearPreview()
 {
-	GetWorld()->GetTimerManager().ClearTimer(ChargeRetry);
+	if (auto* World = GetWorld())
+		World->GetTimerManager().ClearTimer(ChargeRetry);
+	ChargeRetry.Invalidate();
 	bHoldingCharge = false;
 	ActivePreviewInputTag = {};
 	PreviewPawn.Reset();
@@ -317,8 +321,9 @@ void UMobaAbilityInputComponent::UpdateSkillPreview()
 		return;
 	}
 
-	const AMobaHeroCharacter* Hero = Cast<AMobaHeroCharacter>(Controller().GetLivingPawn());
-	if (!Hero || PreviewPawn.Get() != Hero)
+	AMobaHeroCharacter* Hero = nullptr;
+	const auto* ASC = GetLocalASC(Hero);
+	if (!ASC || PreviewPawn.Get() != Hero)
 	{
 		// A camera update must never dispatch a reliable gameplay command.
 		ClearPreview();
@@ -329,8 +334,8 @@ void UMobaAbilityInputComponent::UpdateSkillPreview()
 		return;
 	}
 
-	const UMobaAbilitySystemComponent* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(ActivePreviewInputTag) : nullptr;
+	const FMobaAbilityQuery Query(*ASC, ActivePreviewInputTag);
+	const auto* Ability = Query.Definition();
 	FMobaAbilityPreviewInfo Preview;
 	if (!Ability || !Ability->PreviewFor(*ASC, Preview))
 	{
@@ -340,10 +345,10 @@ void UMobaAbilityInputComponent::UpdateSkillPreview()
 
 	FMobaIndicatorState State;
 	State.HeroLocation = Hero->GetActorLocation();
-	State.AimDirection = AimDirection(*Hero);
 	State.AimCenter = State.HeroLocation;
 	if (Preview.Shape == EMobaAbilityPreviewType::Line)
 	{
+		State.AimDirection = AimDirection(*Hero);
 		State.AimCenter += State.AimDirection * (Preview.ForwardOffset + Preview.CastRange * .5f);
 		if (const auto* Skill = Cast<UMobaHeroSkill>(Ability))
 		{
@@ -378,130 +383,8 @@ void UMobaAbilityInputComponent::UpdateSkillPreview()
 		State.ChargeProgress = FMath::Clamp(
 		    (GetWorld()->GetTimeSeconds() - ChargePreviewStart) / FMath::Max(.01f, Charge->ChargeDuration()), 0., 1.);
 	float Remaining, Duration;
-	State.bOnCooldown = !State.bIsCharging && ASC->GetAbilityCooldown(ActivePreviewInputTag, Remaining, Duration);
-	State.bReady = State.bIsCharging || ASC->CanActivateAbilityByInputTag(ActivePreviewInputTag);
-	State.bCanAffordCost = ASC->CanAffordAbilityByInputTag(ActivePreviewInputTag);
+	State.bOnCooldown = !State.bIsCharging && Query.Cooldown(Remaining, Duration);
+	State.bReady = State.bIsCharging || Query.CanActivate();
+	State.bCanAffordCost = Query.CanAfford();
 	SkillIndicator->ShowPreviewState(State);
-}
-
-void UMobaAbilityInputComponent::ClearCombo()
-{
-	GetWorld()->GetTimerManager().ClearTimer(BufferTimer);
-	Buffered = {};
-}
-
-void UMobaAbilityInputComponent::ManualStrike()
-{
-	QueueCombo(MobaTags::Ability_Attack_Basic);
-}
-
-void UMobaAbilityInputComponent::QueueCombo(FGameplayTag Tag)
-{
-	auto* Hero = Cast<AMobaHeroCharacter>(Controller().GetPawn());
-	if (!Controller().IsLocalController() || !Hero || Hero->IsDead())
-		return;
-	ClearCombo();
-	AActor* Actor = nullptr;
-	if (Tag != MobaTags::Ability_Attack_Basic && !CursorPoint(*Hero, Buffered.Point, Actor))
-		return;
-	Buffered.Direction = AimDirection(*Hero);
-	Buffered.Target = Actor;
-	Buffered.Tag = Tag;
-	Buffered.Pawn = Hero;
-	Buffered.Expires = GetWorld()->GetTimeSeconds() + .22;
-	// Admit only a predicted contact inside the original 220 ms slot. GAS can confirm it later
-	// (EndAbility and the follow-up effect travel separately). Never extend a cooldown or idle input.
-	const auto* ASC = Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent());
-	auto* Active = ASC ? Cast<UMobaTargetedMontageAbility>(ASC->ActiveCombatInput()) : nullptr;
-	if (Active && Active->LocalChainContact() > 0 && Active->LocalChainContact() <= Buffered.Expires)
-	{
-		Buffered.Predecessor = Active;
-		Buffered.Contact = Active->LocalChainContact();
-		const auto* State = Controller().GetPlayerState<APlayerState>();
-		const auto* Driver = GetWorld()->GetNetDriver();
-		const auto* Link = Driver ? Driver->ServerConnection.Get() : nullptr;
-		const double RTT = FMath::Max(State ? State->GetPingInMilliseconds() * .001 : 0.,
-		                              Link ? double(Link->AvgLag) : 0.);
-		// The request and its end can each need a retry. Only a previously admitted
-		// command waits for this activation. No extension to the 220 ms input window.
-		const double Allowance = FMath::Clamp(3. * RTT + .12, .12, .90);
-		Buffered.ConfirmBy = Buffered.Contact + Allowance;
-		UE_LOG(LogTemp, Verbose, TEXT("Buffered admit %s contact=%.4f lead=%.4f rtt=%.4f allowance=%.4f"),
-		       *Tag.ToString(), Buffered.Contact, Buffered.Contact - GetWorld()->GetTimeSeconds(), RTT, Allowance);
-	}
-	// A slow frame must not run the same eligibility check several times.
-	FTimerManagerTimerParameters Poll;
-	Poll.bLoop = Poll.bMaxOncePerFrame = true;
-	GetWorld()->GetTimerManager().SetTimer(BufferTimer, this, &UMobaAbilityInputComponent::TryCombo, .01f, Poll);
-	TryCombo();
-}
-
-void UMobaAbilityInputComponent::TryCombo()
-{
-	auto* Hero = Cast<AMobaHeroCharacter>(Buffered.Pawn.Get());
-	auto* ASC = Hero ? Cast<UMobaAbilitySystemComponent>(Hero->GetAbilitySystemComponent()) : nullptr;
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (!ASC || !Controller().IsLocalController() || Controller().GetPawn() != Hero || ASC->GetAvatarActor() != Hero ||
-	    Hero->IsDead() || Now > FMath::Max(Buffered.Expires, Buffered.ConfirmBy) ||
-	    ASC->HasMatchingGameplayTag(MobaTags::State_Match_Ended))
-	{
-		if (Buffered.ConfirmBy > 0. && Now > Buffered.ConfirmBy)
-			UE_LOG(LogTemp, Verbose, TEXT("Buffered timeout %s contact=%.4f wait=%.4f"), *Buffered.Tag.ToString(),
-			       Buffered.Contact, Now - Buffered.Contact);
-		ClearCombo();
-		return;
-	}
-	const auto Tag = Buffered.Tag;
-	if (Buffered.Contact > 0)
-	{
-		const auto* Previous = Buffered.Predecessor.Get();
-		// An out-of-date charging tag can still block movement while confirmation is in flight.
-		// Only actual cast interruption clears the admitted command early.
-		if (!Previous || Previous->LocalChainContact() != Buffered.Contact ||
-		    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Stun) ||
-		    ASC->HasMatchingGameplayTag(MobaTags::State_CrowdControl_Airborne))
-		{
-			ClearCombo();
-			return;
-		}
-		if (Previous->IsActive() || !Previous->FollowUpReady(*ASC, Tag))
-			return;
-		// One dispatch opportunity on acknowledgement. Normal targeting, costs, tags and server
-		// validation still apply. A failed attempt cannot wait past its original input window.
-		if (Buffered.ConfirmBy > 0.)
-			UE_LOG(LogTemp, Verbose, TEXT("Buffered ready %s contact=%.4f wait=%.4f"), *Tag.ToString(),
-			       Buffered.Contact, Now - Buffered.Contact);
-		Buffered.ConfirmBy = 0;
-	}
-	float Left, Duration;
-	if (ASC->GetAbilityCooldown(Tag, Left, Duration) || !ASC->CanAffordAbilityByInputTag(Tag))
-		return;
-	if (ASC->CombatBusy())
-	{
-		if (Buffered.bInterruptedBasic || !Hero->IsInRecovery() || !ASC->ActiveInput(MobaTags::Ability_Attack_Basic))
-			return;
-		Hero->CancelRecovery();
-		if (ASC->CombatBusy())
-			return;
-		// A retry can still be waiting for a target. Only this transition sends the interruption.
-		Buffered.bInterruptedBasic = true;
-		Controller().Server_ChannelInput(Hero, EMobaChannelCommand::InterruptBasic, FVector::ZeroVector,
-		                                 MobaTags::Ability_Attack_Basic);
-	}
-	if (!ASC->CanActivateAbilityByInputTag(Tag))
-		return;
-	TGuardValue<bool> Replay(bPlayingRequest, true);
-	if (Tag == MobaTags::Ability_Attack_Basic)
-	{
-		if (!Controller().MoveCommands().ManualStrike())
-			return;
-	}
-	else
-	{
-		ActivateAbilityInput(Tag);
-		const auto* Skill = Cast<UMobaHeroSkill>(ASC->ActiveInput(Tag));
-		if (Skill && Skill->ChargeDuration() > 0)
-			ReleaseCharge(Buffered.Point, Tag);
-	}
-	ClearCombo();
 }

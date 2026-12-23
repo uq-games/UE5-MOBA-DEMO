@@ -1,6 +1,5 @@
 #include "UI/MobaOverheadLayout.h"
 
-#include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Character/MobaHeroCharacter.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -11,6 +10,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Presentation/MobaStatusTimeline.h"
 #include "Structure/MobaStructureBase.h"
+#include "UI/MobaHealthBarWidget.h"
 
 namespace
 {
@@ -78,7 +78,7 @@ double HeroSideInset(const APlayerController* Viewer, const AActor& Hero, FVecto
 FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, bool bMarked)
 {
 	const auto* State = Unit->GetWorld()->GetGameState();
-	const auto* Source = Unit->FindComponentByClass<UWidgetComponent>();
+	const auto* Source = UMobaStatusTimeline::FindHealthBar(*Unit);
 	if (!State || !Source || !Source->IsVisible() || !Viewer || !Viewer->IsLocalController())
 		return FVector2D::ZeroVector;
 	FVector2D Origin;
@@ -93,9 +93,9 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 	for (const auto& Player : State->PlayerArray)
 	{
 		const auto* Hero = IsValid(Player) ? Cast<AMobaHeroCharacter>(Player->GetPawn()) : nullptr;
-		if (Hero == Unit || !UMobaStatusTimeline::Visible(Hero))
+		const UWidgetComponent* Bar = nullptr;
+		if (Hero == Unit || !UMobaStatusTimeline::Visible(Hero, Bar))
 			continue;
-		const auto* Bar = Hero->FindComponentByClass<UWidgetComponent>();
 		FVector2D Point;
 		if (!Bar || !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Bar->GetComponentLocation(),
 		                                                                        Point, true))
@@ -106,9 +106,8 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 		{
 			if (FMath::Abs(Gap.X) >= 207.)
 				continue;
-			const auto* Plate = Bar->GetUserWidgetObject();
-			const auto* Badge = Plate ? Plate->GetWidgetFromName(TEXT("MarkBadgeContainer")) : nullptr;
-			const bool bOtherMarked = Badge && Badge->IsVisible();
+			const auto* Plate = Cast<UMobaHealthBarWidget>(Bar->GetUserWidgetObject());
+			const bool bOtherMarked = IsValid(Plate) && Plate->HasVisibleMark();
 			// Prefer lifting the upper bar. At the top edge only the lower
 			// bar can yield. Both widgets resolve ties from the same raw points.
 			if (Gap.Y < 0 || (Gap.Y == 0 && Viewer->GetPawn() == Unit))
@@ -143,12 +142,12 @@ FVector2D AvoidHeroBars(const APlayerController* Viewer, const AActor* Unit, boo
 FVector2D MobaOverheadLayout::Offset(const APlayerController* Viewer, const AActor& Unit, bool bMarked,
                                      FVector2D Previous, float Delta)
 {
-	if (Unit.IsA<AMobaStructureBase>())
+	if (const auto* Structure = Cast<AMobaStructureBase>(&Unit))
 	{
-		const auto* Bar = Unit.FindComponentByClass<UWidgetComponent>();
+		const auto* Bar = Structure->GetHealthBarComponent();
 		FVector2D Screen;
 		double Drop = 0.;
-		if (Bar && Viewer && Bar->IsVisible() &&
+		if (IsValid(Bar) && Viewer && Bar->IsVisible() &&
 		    UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(Viewer, Bar->GetComponentLocation(), Screen,
 		                                                               true))
 		{

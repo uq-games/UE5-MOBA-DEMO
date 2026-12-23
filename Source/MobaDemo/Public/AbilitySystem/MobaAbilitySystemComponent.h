@@ -16,7 +16,6 @@ class MOBADEMO_API UMobaAbilitySystemComponent : public UAbilitySystemComponent
 	GENERATED_BODY()
 
 public:
-	UMobaAbilitySystemComponent();
 	void ModifyCooldownByTag(FGameplayTag Tag, float Seconds);
 	void RefundCooldownFraction(FGameplayTag Tag, float Fraction);
 	bool RollCrit() const;
@@ -24,11 +23,7 @@ public:
 	bool CombatBusy() const;
 	void ReserveFollowUp();
 	bool WaitingForFollowUp() const;
-  private:
-	double FollowUpUntil = 0;
-	TWeakObjectPtr<AActor> FollowUpAvatar;
-  public:
-	UMobaGameplayAbility *ActiveInput(FGameplayTag Tag) const;
+	UMobaGameplayAbility* ActiveInput(FGameplayTag Tag) const;
 #if !UE_BUILD_SHIPPING
 	enum class ECritOverride : uint8
 	{
@@ -47,5 +42,8 @@ public:
 	bool GetAbilityCooldown(const FGameplayTag& InputTag, float& OutRemaining, float& OutDuration) const;
 
 private:
+	friend struct FMobaAbilityQuery;
 	const FGameplayAbilitySpec* FindAbilityByInputTag(const FGameplayTag& InputTag) const;
+	double FollowUpUntil = 0;
+	TWeakObjectPtr<AActor> FollowUpAvatar;
 };

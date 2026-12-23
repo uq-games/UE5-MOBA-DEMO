@@ -1,14 +1,11 @@
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
+#include "AbilitySystem/MobaAbilityQuery.h"
 #include "Engine/World.h"
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "GameplayEffect.h"
 #include "MobaGameplayTags.h"
 #include "GameplayTagContainer.h"
-
-UMobaAbilitySystemComponent::UMobaAbilitySystemComponent()
-{
-}
 
 void UMobaAbilitySystemComponent::GrantStartupAbilities(const TArray<TSubclassOf<UGameplayAbility>>& StartupAbilities)
 {
@@ -49,44 +46,18 @@ const UMobaGameplayAbility* UMobaAbilitySystemComponent::GetAbilityByInputTag(co
 
 bool UMobaAbilitySystemComponent::CanAffordAbilityByInputTag(const FGameplayTag& InputTag) const
 {
-	const FGameplayAbilitySpec* Spec = FindAbilityByInputTag(InputTag);
-	return Spec && Spec->Ability && AbilityActorInfo.IsValid()
-		&& Spec->Ability->CheckCost(Spec->Handle, AbilityActorInfo.Get());
+	return FMobaAbilityQuery(*this, InputTag).CanAfford();
 }
 
 bool UMobaAbilitySystemComponent::CanActivateAbilityByInputTag(const FGameplayTag& InputTag) const
 {
-	const FGameplayAbilitySpec* Spec = FindAbilityByInputTag(InputTag);
-	const UGameplayAbility* Ability = Spec ? Spec->GetPrimaryInstance() : nullptr;
-	if (!Ability && Spec)
-	{
-		Ability = Spec->Ability.Get();
-	}
-	return Ability && !Spec->IsActive() && AbilityActorInfo.IsValid() && AbilityActorInfo->AvatarActor.IsValid()
-		&& Ability->CanActivateAbility(Spec->Handle, AbilityActorInfo.Get());
+	return FMobaAbilityQuery(*this, InputTag).CanActivate();
 }
 
-bool UMobaAbilitySystemComponent::GetAbilityCooldown(const FGameplayTag& InputTag, float& OutRemaining, float& OutDuration) const
+bool UMobaAbilitySystemComponent::GetAbilityCooldown(const FGameplayTag& InputTag, float& OutRemaining,
+                                                     float& OutDuration) const
 {
-	OutRemaining = 0.0f;
-	OutDuration = 0.0f;
-	const UMobaGameplayAbility* Ability = GetAbilityByInputTag(InputTag);
-	const FGameplayTagContainer* CooldownTags = Ability ? Ability->GetCooldownTags() : nullptr;
-	if (!CooldownTags || !HasAnyMatchingGameplayTags(*CooldownTags))
-	{
-		return false;
-	}
-
-	const FGameplayEffectQuery Query = FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(*CooldownTags);
-	for (const TPair<float, float>& Timing : GetActiveEffectsTimeRemainingAndDuration(Query))
-	{
-		if (Timing.Key > OutRemaining)
-		{
-			OutRemaining = Timing.Key;
-			OutDuration = Timing.Value;
-		}
-	}
-	return true;
+	return FMobaAbilityQuery(*this, InputTag).Cooldown(OutRemaining, OutDuration);
 }
 
 const FGameplayAbilitySpec* UMobaAbilitySystemComponent::FindAbilityByInputTag(const FGameplayTag& InputTag) const

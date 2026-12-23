@@ -31,6 +31,8 @@ class MOBADEMO_API AMobaCharacterBase : public ACharacter,
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UMobaStatusTimeline> StatusTimeline;
 	AMobaCharacterBase(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
+	UWidgetComponent* GetHealthBarComponent() const { return OverheadHealthBarComponent.Get(); }
+
 	//~ Begin IAbilitySystemInterface
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	//~ End IAbilitySystemInterface

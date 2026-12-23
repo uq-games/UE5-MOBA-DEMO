@@ -59,7 +59,7 @@ void AMobaPlayerController::PreClientTravel(const FString& PendingURL, ETravelTy
 	if (!bIsSeamlessTravel && IsLocalController() && GetNetMode() == NM_Client && Match &&
 	    Match->MatchResult.Phase == EMobaMatchPhase::Ended)
 	{
-		AbilityInput->ResetCommands();
+		ResetLocalCommands();
 		if (auto* Avatar = GetCharacter())
 			if (auto* Movement = Avatar->GetCharacterMovement())
 				Movement->SetComponentTickEnabled(false);
@@ -67,10 +67,26 @@ void AMobaPlayerController::PreClientTravel(const FString& PendingURL, ETravelTy
 	Super::PreClientTravel(PendingURL, TravelType, bIsSeamlessTravel);
 }
 
+void AMobaPlayerController::ResetLocalCommands()
+{
+	if (AbilityInput)
+		AbilityInput->ResetCommands();
+	if (ClickMove)
+		ClickMove->ResetCommands();
+	if (CameraControl)
+		CameraControl->EndMinimapPeek();
+}
+
 void AMobaPlayerController::SetPawn(APawn* InPawn)
 {
-	if (GetPawn() != InPawn && AbilityInput)
-		AbilityInput->ResetCommands();
+	// OnRep_Pawn can arrive with Pawn already assigned. Track the avatar that owns our input
+	// explicitly so a repeated notification preserves a hold, and a replacement never inherits it.
+	if (IsLocalController() && GetNetMode() != NM_DedicatedServer &&
+	    (CommandPawn.IsStale() || CommandPawn.Get() != InPawn))
+	{
+		ResetLocalCommands();
+		CommandPawn = InPawn;
+	}
 	Super::SetPawn(InPawn);
 	if (IsLocalController() && GetNetMode() != NM_DedicatedServer)
 	{
@@ -203,7 +219,8 @@ void AMobaPlayerController::BeginPlay()
 void AMobaPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ReleaseInputBindings();
-	AbilityInput->ResetCommands();
+	ResetLocalCommands();
+	CommandPawn.Reset();
 	if (BattleHUD)
 	{
 		BattleHUD->RemoveFromParent();

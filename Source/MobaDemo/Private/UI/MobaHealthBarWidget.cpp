@@ -22,13 +22,16 @@
 
 void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, const UMobaAttributeSet* InAttributeSet)
 {
-	if (!IsValid(InASC) || !IsValid(InAttributeSet) || !IsValid(InASC->GetAvatarActor()) ||
-	    InASC->GetAvatarActor()->GetNetMode() == NM_DedicatedServer)
+	auto* Avatar = IsValid(InASC) ? InASC->GetAvatarActor() : nullptr;
+	auto* World = GetWorld();
+	if (!IsValid(Avatar) || !IsValid(InAttributeSet) || !World || Avatar->GetWorld() != World ||
+	    World->GetNetMode() == NM_DedicatedServer)
 	{
+		UnbindFromAbilitySystem();
 		return;
 	}
 
-	if (Timeline.IsValid() && Timeline->GetOwner() == InASC->GetAvatarActor() && BoundASC.Get() == InASC &&
+	if (BoundAvatar.Get() == Avatar && BoundWorld.Get() == World && BoundASC.Get() == InASC &&
 	    BoundAttributeSet.Get() == InAttributeSet && HealthChangedHandle.IsValid())
 	{
 		RefreshPatience();
@@ -40,20 +43,22 @@ void UMobaHealthBarWidget::BindToAbilitySystem(UAbilitySystemComponent* InASC, c
 
 	UnbindFromAbilitySystem();
 
+	BoundWorld = World;
+	BoundAvatar = Avatar;
 	BoundASC = InASC;
 	BoundAttributeSet = InAttributeSet;
-	HealSource = Cast<AMobaHeroCharacter>(InASC->GetAvatarActor());
+	HealSource = Cast<AMobaHeroCharacter>(Avatar);
 	if (HealSource.IsValid())
 		HealSource->OnPendingHealChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshHealth);
-	Neutral = Cast<AMobaNeutralCreepCharacter>(InASC->GetAvatarActor());
+	Neutral = Cast<AMobaNeutralCreepCharacter>(Avatar);
 	if (Neutral.IsValid())
 		Neutral->OnPatienceChanged.AddUObject(this, &UMobaHealthBarWidget::RefreshPatience);
 	RefreshPatience();
 	// Two opposing melee ranks can stand only one capsule diameter apart.
 	// Scale their plates uniformly so badges keep their silhouette.
-	const float PlateScale = !Neutral.IsValid() && InASC->GetAvatarActor()->IsA<AMobaMinionCharacter>() ? .57f : 1.f;
+	const float PlateScale = !Neutral.IsValid() && Avatar->IsA<AMobaMinionCharacter>() ? .57f : 1.f;
 	SetRenderScale(FVector2D(PlateScale, PlateScale));
-	Timeline = InASC->GetAvatarActor()->FindComponentByClass<UMobaStatusTimeline>();
+	Timeline = Avatar->FindComponentByClass<UMobaStatusTimeline>();
 	if (Timeline.IsValid())
 		Timeline->Changed.AddUObject(this, &UMobaHealthBarWidget::RefreshStatus);
 	InASC->RegisterGenericGameplayTagEvent().AddUObject(this, &UMobaHealthBarWidget::OnStatusTag);
@@ -94,7 +99,23 @@ void UMobaHealthBarWidget::RefreshPatience()
 	PatienceProgressBar->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
+bool UMobaHealthBarWidget::HasCurrentAvatar() const
+{
+	const auto* ASC = BoundASC.Get();
+	return ASC && BoundAttributeSet.IsValid() && BoundAvatar.IsValid() && ASC->GetAvatarActor() == BoundAvatar.Get() &&
+	       BoundWorld.IsValid() && BoundWorld.Get() == GetWorld();
+}
+
 void UMobaHealthBarWidget::UnbindFromAbilitySystem()
+{
+	ReleaseBindings();
+	BoundWorld.Reset();
+	BoundAvatar.Reset();
+	BoundASC.Reset();
+	BoundAttributeSet.Reset();
+}
+
+void UMobaHealthBarWidget::ReleaseBindings()
 {
 	if (Neutral.IsValid())
 		Neutral->OnPatienceChanged.RemoveAll(this);
@@ -104,11 +125,13 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	HealSource.Reset();
 	MobaHealPreview::Update(PendingHealBar, nullptr, 0.f, 0.f);
 	RefreshPatience();
-	if (GetWorld())
+	if (auto* World = BoundWorld.Get())
 	{
-		GetWorld()->GetTimerManager().ClearTimer(TeamColorRetry);
-		GetWorld()->GetTimerManager().ClearTimer(StatusTimer);
+		World->GetTimerManager().ClearTimer(TeamColorRetry);
+		World->GetTimerManager().ClearTimer(StatusTimer);
 	}
+	Lag = {};
+	FormTransition.Reset(FormLogo);
 	if (Timeline.IsValid())
 		Timeline->Changed.RemoveAll(this);
 	Timeline.Reset();
@@ -149,25 +172,22 @@ void UMobaHealthBarWidget::UnbindFromAbilitySystem()
 	MaxHealthChangedHandle.Reset();
 	ManaChangedHandle.Reset();
 	MaxManaChangedHandle.Reset();
-	BoundASC.Reset();
-	BoundAttributeSet.Reset();
 }
 
 void UMobaHealthBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	Lag = {};
-	BindToAbilitySystem(BoundASC.Get(), BoundAttributeSet.Get());
+	// The component may rebuild Slate after the player's ASC has acquired a different pawn.
+	if (HasCurrentAvatar())
+		BindToAbilitySystem(BoundASC.Get(), BoundAttributeSet.Get());
+	else if (!BoundASC.IsExplicitlyNull())
+		UnbindFromAbilitySystem();
 }
 
 void UMobaHealthBarWidget::NativeDestruct()
 {
-	// The component can reconstruct its Slate widget while keeping this UUserWidget.
-	const TWeakObjectPtr<UAbilitySystemComponent> ASC = BoundASC;
-	const TWeakObjectPtr<const UMobaAttributeSet> Attributes = BoundAttributeSet;
-	UnbindFromAbilitySystem();
-	BoundASC = ASC;
-	BoundAttributeSet = Attributes;
+	// Keep only the weak identity for a possible reconstruction of the same unit.
+	ReleaseBindings();
 	Super::NativeDestruct();
 }
 
@@ -183,11 +203,9 @@ void UMobaHealthBarWidget::HandleManaAttributeChanged(const FOnAttributeChangeDa
 
 void UMobaHealthBarWidget::RefreshHealth()
 {
-	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
-	if (!Attributes)
-	{
+	if (!HasCurrentAvatar())
 		return;
-	}
+	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
 
 	const float CurrentHealth = Attributes->GetHealth();
 	const float MaxHealth = Attributes->GetMaxHealth();
@@ -208,7 +226,7 @@ void UMobaHealthBarWidget::RefreshHealth()
 	}
 	if (HealthSegmentOverlay)
 	{
-		const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
+		const auto* Unit = BoundAvatar.Get();
 		const bool Segmented = Unit && (Unit->IsA<AMobaHeroCharacter>() || Unit->IsA<AMobaStructureBase>());
 		HealthSegmentOverlay->SetVisibility(Segmented ? ESlateVisibility::HitTestInvisible
 		                                              : ESlateVisibility::Collapsed);
@@ -221,11 +239,9 @@ void UMobaHealthBarWidget::RefreshHealth()
 
 void UMobaHealthBarWidget::RefreshMana()
 {
-	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
-	if (!Attributes)
-	{
+	if (!HasCurrentAvatar())
 		return;
-	}
+	const UMobaAttributeSet* Attributes = BoundAttributeSet.Get();
 
 	const float CurrentMana = Attributes->GetMana();
 	const float MaxMana = Attributes->GetMaxMana();
@@ -241,9 +257,8 @@ void UMobaHealthBarWidget::RefreshMana()
 
 void UMobaHealthBarWidget::RefreshTeamColor()
 {
-	const auto* ASC = BoundASC.Get();
-	auto* Unit = ASC ? ASC->GetAvatarActor() : nullptr;
-	if (!GetWorld() || !HealthProgressBar || !IsValid(Unit) || !Unit->Implements<UMobaTeamAgentInterface>())
+	auto* Unit = BoundAvatar.Get();
+	if (!HasCurrentAvatar() || !HealthProgressBar || !Unit->Implements<UMobaTeamAgentInterface>())
 	{
 		return;
 	}
@@ -280,23 +295,28 @@ void UMobaHealthBarWidget::RefreshLevel()
 		LevelBadgeText->SetText(FText::AsNumber(FMath::Clamp(LevelInventory->Wallet.Level, 1, 15)));
 }
 
+bool UMobaHealthBarWidget::HasVisibleMark() const
+{
+	return MarkBadgeContainer && MarkBadgeContainer->IsVisible();
+}
+
 void UMobaHealthBarWidget::NativeTick(const FGeometry& Geometry, float Delta)
 {
 	Super::NativeTick(Geometry, Delta);
+	if (!HasCurrentAvatar())
+	{
+		if (HealthChangedHandle.IsValid())
+			UnbindFromAbilitySystem();
+		return;
+	}
 	Lag.Update(HealthProgressBar, DamageLagBar, Delta);
-	const auto* Unit = BoundASC.IsValid() ? BoundASC->GetAvatarActor() : nullptr;
-	if (IsValid(Unit))
+	if (const auto* Unit = BoundAvatar.Get())
 	{
 		const FVector2D Previous = GetRenderTransform().Translation;
-		const bool bMarked = MarkBadgeContainer && MarkBadgeContainer->IsVisible();
+		const bool bMarked = HasVisibleMark();
 		const FVector2D Next = MobaOverheadLayout::Offset(GetOwningPlayer(), *Unit, bMarked, Previous, Delta);
 		if (!Previous.Equals(Next, UE_DOUBLE_SMALL_NUMBER))
 			SetRenderTranslation(Next);
 	}
-	if (BadgePulse > 0)
-	{
-		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);
-		if (auto* Icon = GetWidgetFromName("FormLogo"))
-			Icon->SetRenderScale(FVector2D(1, 1) * (1 + .32f * FMath::Sin(PI * BadgePulse / .3f)));
-	}
+	FormTransition.Tick(FormLogo, Delta);
 }

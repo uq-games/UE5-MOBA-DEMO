@@ -57,9 +57,19 @@ class MOBADEMO_API UMobaMinimapWidget : public UUserWidget
 	virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent& Event) override;
 	virtual void NativeOnFocusLost(const FFocusEvent& Event) override;
 	void EndPeek();
+	void ReleaseMap();
 	bool bDragging = false;
 	void UpdateMarkers();
 	void Pan(const FGeometry& Geometry, const FPointerEvent& Event);
+	TWeakObjectPtr<UWorld> BoundWorld;
+	TWeakObjectPtr<class UMobaCameraControlComponent> PeekCamera;
+	struct FCampMarker
+	{
+		FVector2D UV;
+		double NextSpawn;
+		float Duration;
+	};
+	TArray<FCampMarker, TInlineAllocator<2>> Camps;
 	FTimerHandle Timer;
 	FGameplayTag LocalTeam;
 	FVector2D CameraUV = FVector2D::ZeroVector;

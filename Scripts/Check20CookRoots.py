@@ -6,8 +6,8 @@ import re
 import unreal as u
 
 root = Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))
-out = root / 'Saved/Phase20_Verification'
-out.mkdir(exist_ok=True, parents=True)
+exec((root/'Scripts/MobaEvidence.py').read_text(encoding='utf8'))
+out = evidence_dir(root/'Scripts', 20, beside_log=True)
 config = (root/'Config/DefaultGame.ini').read_text(encoding='utf-8-sig')
 dirs = re.findall(r'^\+DirectoriesToAlwaysCook=\(Path="([^"]+)"\)',config,re.M)
 maps = re.findall(r'^\+MapsToCook=\(FilePath="([^"]+)"\)',config,re.M)

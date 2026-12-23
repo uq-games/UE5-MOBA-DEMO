@@ -89,8 +89,10 @@ def delegates(code, path, errors):
                         handler in code[i:].split(';', 1)[0]]
         if path.endswith('/MobaHUDWidget.cpp') and event == 'OnClicked':
             bind = code[code.rfind(';', 0, m.start())+1:m.start()]
-            widget = re.search(r'GetWidgetFromName\((?:TEXT\()?"(\w+)"',bind)
+            widget = re.search(r'(?:GetWidgetFromName|FindPart)\((?:TEXT\()?"(\w+)"',bind)
             subject = widget[1] if widget else 'RematchButton'
+            if not widget and 'RematchButton->' not in bind:
+                matching = []
             matching = [i for i in matching if (f'FName("{subject}")' if widget else 'RematchButton->')
                         in code[code.rfind(';',0,i)+1:i]]
         if not matching:

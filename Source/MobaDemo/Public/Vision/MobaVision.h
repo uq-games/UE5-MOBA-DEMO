@@ -30,7 +30,7 @@ class MOBADEMO_API UMobaVisionComponent : public UActorComponent
 	GENERATED_BODY()
   public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) float VisionRadius = 1100.f;
- bool bDynamicMarker=false;
+	bool bDynamicMarker = false;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly) int32 CurrentBushId = -1;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly) uint8 TeamVisibilityMask = 0;
 	FGameplayTag Team() const;

@@ -82,10 +82,10 @@ void AMobaDamageNumber::ShowDamage(float Damage, EMobaNumberStyle Style)
 				for (const auto& Weak : Vision->Units)
 				{
 					const auto* Unit = Weak.IsValid() ? Weak->GetOwner() : nullptr;
-					if (!UMobaStatusTimeline::Visible(Unit))
+					const UWidgetComponent* Bar = nullptr;
+					if (!UMobaStatusTimeline::Visible(Unit, Bar) || !Bar)
 						continue;
-					const auto* Bar = Unit->FindComponentByClass<UWidgetComponent>();
-					const auto* Plate = Bar ? Bar->GetUserWidgetObject() : nullptr;
+					const auto* Plate = Bar->GetUserWidgetObject();
 					FVector2D Position;
 					if (IsValid(Plate) && Plate->IsVisible() &&
 					    UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Bar->GetComponentLocation(), Position, true))

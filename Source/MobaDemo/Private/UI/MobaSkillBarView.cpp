@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/Abilities/MobaGameplayAbility.h"
 #include "AbilitySystem/MobaAbilityCharges.h"
+#include "AbilitySystem/MobaAbilityQuery.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "MobaGameplayTags.h"
@@ -21,17 +22,20 @@ MobaSkillBarView::FSlots MobaSkillBarView::Read(const UMobaAbilitySystemComponen
 		auto& Slot = Result.AddDefaulted_GetRef();
 		Slot.InputTag = Input;
 		Slot.bControlled = bControlled;
-		if (const UMobaGameplayAbility* Ability = ASC ? ASC->GetAbilityByInputTag(Input) : nullptr)
+		if (!ASC)
+			continue;
+		const FMobaAbilityQuery Query(*ASC, Input);
+		if (const auto* Ability = Query.Definition())
 		{
 			Slot.bGranted = true;
 			Slot.bRecast = Ability->IsRecastAvailable(*ASC);
-			Slot.bCanAffordCost = ASC->CanAffordAbilityByInputTag(Input);
+			Slot.bCanAffordCost = Query.CanAfford();
 			Slot.bBlockedByOwnerState = !Ability->DoesAbilitySatisfyTagRequirements(*ASC);
-			Slot.bIsOnCooldown = ASC->GetAbilityCooldown(Input, Slot.CooldownRemaining, Slot.CooldownDuration);
+			Slot.bIsOnCooldown = Query.Cooldown(Slot.CooldownRemaining, Slot.CooldownDuration);
 			// Clamp only this view. Server GE duration and activation rules remain authoritative.
 			if (Slot.CooldownDuration > 0.f)
 				Slot.CooldownRemaining = FMath::Clamp(Slot.CooldownRemaining, 0.f, Slot.CooldownDuration);
-			Slot.bIsReady = !bRespawning && ASC->CanActivateAbilityByInputTag(Input);
+			Slot.bIsReady = !bRespawning && Query.CanActivate();
 		}
 		if (Charges && Match && Charges->Input == Input)
 		{

@@ -5,7 +5,7 @@ import unreal as u
 
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
 exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
-out=evidence_dir(folder,20)
+out=evidence_dir(folder,20,beside_log=True)
 extra_scenes=['Test12Scenes','Test17Scenes','Metric20Scenes']
 cases={'fog20':('Milady','Hainuo'),'staff20':('Milady','LiuEr'),'fate20':('Milady','Hainuo')}
 solo_cases={'staff20','fate20'}

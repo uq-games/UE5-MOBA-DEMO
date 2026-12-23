@@ -2,12 +2,11 @@
 from pathlib import Path
 meter20=u.MobaMetricTools
 wild20=cls('NeutralCreepCharacter')
-output20=folder.parent/'Saved/Phase20_Verification'
 def snap20(meter):
     return {str(k):round(float(v),4) for k,v in meter.population().items()}
 def csv20(label,rows):
     name=case+'_'+label+'.csv'
-    (output20/name).write_text('\n'.join(rows)+'\n',encoding='utf8')
+    (out/name).write_text('\n'.join(rows)+'\n',encoding='utf8')
     return name
 def log20(name,value):
     u.log('P20 METRIC '+case+' '+name+' '+str(value))

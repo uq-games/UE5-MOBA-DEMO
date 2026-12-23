@@ -47,7 +47,7 @@ void UMobaHealthBarWidget::CollapseOverhead()
 {
 	// A screen component can leave the Slate tree before the next countdown update.
 	// Its UUserWidget and children can survive until the unit becomes visible again.
-	ShowPart(GetWidgetFromName("HeroName"), false);
+	ShowPart(HeroName, false);
 	ShowPart(StatusContainer, false);
 	ShowPart(MarkBadgeContainer, false);
 	ShowPart(LevelBadgeContainer, false);
@@ -76,16 +76,16 @@ void UMobaHealthBarWidget::RefreshStatus()
 	auto* Track = Timeline.Get();
 	auto* ASC = BoundASC.Get();
 	auto* Unit = Track ? Track->GetOwner() : nullptr;
-	if (!GetWorld() || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	auto* World = BoundWorld.Get();
+	if (!World)
 		return;
-	auto& Timers = GetWorld()->GetTimerManager();
-	const bool Alive = ASC && Unit && BoundAttributeSet.IsValid() && ASC->GetAvatarActor() == Unit &&
-	                   !ASC->HasMatchingGameplayTag(State_Dead);
+	auto& Timers = World->GetTimerManager();
+	const bool Alive = HasCurrentAvatar() && Unit == BoundAvatar.Get() && !ASC->HasMatchingGameplayTag(State_Dead);
 	const bool Visible = Alive && UMobaStatusTimeline::Visible(Unit);
 	// Screen-space components suppress their entire tree in fog, including static badges.
 	const auto* Hero = Cast<AMobaHeroCharacter>(Unit);
 	const auto* PS = Hero ? Hero->GetPlayerState<AMobaPlayerState>() : nullptr;
-	const auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	const auto* GS = World->GetGameState<AMobaGameState>();
 	const auto* Def = PS && GS ? GS->Hero(PS->SelectedHeroId) : nullptr;
 	const bool bEnergy = Alive && Def && Def->Gauge == EMobaHeroGauge::Energy;
 	const bool bForm = Alive && Def && Def->Gauge == EMobaHeroGauge::Form;
@@ -95,35 +95,22 @@ void UMobaHealthBarWidget::RefreshStatus()
 	ShowPart(EnergyContainer, Visible && bEnergy);
 	ShowPart(LevelBadgeContainer, Visible && LevelInventory.IsValid() && Hero);
 	const bool Enhanced = Visible && bEnergy && ASC->HasMatchingGameplayTag(State_Buff_LiuErEnhancedAttack);
-	if (auto* NameLabel = Cast<UTextBlock>(GetWidgetFromName("HeroName")))
-	{
-		ShowPart(NameLabel, Visible && Def);
-		if (Def && !NameLabel->GetText().EqualTo(Def->DisplayName))
-			NameLabel->SetText(Def->DisplayName);
-	}
+	ShowPart(HeroName, Visible && Def);
+	if (HeroName && Def && !HeroName->GetText().EqualTo(Def->DisplayName))
+		HeroName->SetText(Def->DisplayName);
 	ShowPart(FormBadgeContainer, Visible && bForm);
 	ShowPart(EnhancedBadgeContainer, Enhanced);
 	ShowPart(EnhancedBadge, Enhanced);
-	if (bEnergy)
+	if (bEnergy && HeartGauge)
 	{
-		const float Energy = BoundAttributeSet->GetEnergy();
-		if (auto* Strip = Cast<UImage>(GetWidgetFromName("HeartGauge")))
-			if (auto* Mat = Strip->GetDynamicMaterial())
-			{
-				Mat->SetScalarParameterValue("Power", Energy / 60.f);
-				Mat->SetScalarParameterValue("Ready", Enhanced ? 1 : 0);
-			}
+		if (auto* Mat = HeartGauge->GetDynamicMaterial())
+		{
+			Mat->SetScalarParameterValue("Power", BoundAttributeSet->GetEnergy() / 60.f);
+			Mat->SetScalarParameterValue("Ready", Enhanced ? 1 : 0);
+		}
 	}
-	if (bForm)
-	{
-		const bool Close = ASC->HasMatchingGameplayTag(State_Form_Melee);
-		if (Close != bLastMelee)
-			BadgePulse = .3f;
-		bLastMelee = Close;
-		if (auto* Logo = Cast<UImage>(GetWidgetFromName("FormLogo")))
-			if (auto* Mat = Logo->GetDynamicMaterial())
-				Mat->SetScalarParameterValue("Melee", Close ? 1 : 0);
-	}
+	if (bForm && FormLogo)
+		FormTransition.SetForm(FormLogo->GetDynamicMaterial(), ASC->HasMatchingGameplayTag(State_Form_Melee));
 	const float Now = Alive ? Track->Now() : 0;
 	const auto Active = [&](FGameplayTag Tag) -> const FMobaStatusClock* {
 		auto* Entry = Alive ? Track->Clock(Tag) : nullptr;
@@ -183,5 +170,9 @@ void UMobaHealthBarWidget::RefreshStatus()
 	if (!Status && !Mark && !Charging && Life <= 0 && !(Visible && Hero && !Def))
 		Timers.ClearTimer(StatusTimer);
 	else if (!Timers.IsTimerActive(StatusTimer))
-		Timers.SetTimer(StatusTimer, this, &UMobaHealthBarWidget::RefreshStatus, .05f, true);
+	{
+		FTimerManagerTimerParameters Refresh;
+		Refresh.bLoop = Refresh.bMaxOncePerFrame = true;
+		Timers.SetTimer(StatusTimer, this, &UMobaHealthBarWidget::RefreshStatus, .05f, Refresh);
+	}
 }

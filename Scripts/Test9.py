@@ -3,8 +3,8 @@ import unreal as u
 from pathlib import Path
 import time,traceback,shutil,struct
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase9_Verification'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,9)
 extra=out/'Sequence'
 extra.mkdir(exist_ok=True)
 names="""UI_HeroSelect_Showcase UI_BattleHUD_FullLayout ACT_LiuEr_Combo_4Hit

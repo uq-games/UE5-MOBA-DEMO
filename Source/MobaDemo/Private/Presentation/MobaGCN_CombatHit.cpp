@@ -12,7 +12,6 @@
 #include "Presentation/MobaCuePalette.h"
 #include "Engine/World.h"
 #include "Combat/MobaCombatUnitInterface.h"
-#include "Components/WidgetComponent.h"
 #include "MobaGameplayTags.h"
 #include "Particles/ParticleSystem.h"
 #include "Presentation/MobaDamageNumber.h"
@@ -25,15 +24,9 @@ bool AMobaGCN_CombatHit::OnExecute_Implementation(AActor* Target, const FGamepla
 		return Super::OnExecute_Implementation(Target, Parameters);
 	}
 
-	// Buildings remain present under fog. Suppress local hit feedback while their bar is obscured.
-	if (const auto* Unit = Cast<IMobaCombatUnitInterface>(Target);
-	    Unit && Unit->GetUnitTypeTag().MatchesTag(MobaTags::Unit_Structure))
-	{
-		const auto* Bar = Target->FindComponentByClass<UWidgetComponent>();
-		if (Bar && !Bar->IsVisible())
-			return false;
-	}
-	if(!UMobaStatusTimeline::Visible(Target)) return false;
+	// The local visibility check includes the health bar of buildings kept relevant under fog.
+	if (!UMobaStatusTimeline::Visible(Target))
+		return false;
 	if(auto* Unit=Cast<AMobaCharacterBase>(Target))
 		Unit->FlashHit(FlashMaterial);
 	TArray<AActor*> Attached;

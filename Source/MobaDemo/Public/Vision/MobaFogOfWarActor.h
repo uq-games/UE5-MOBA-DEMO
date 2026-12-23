@@ -1,5 +1,6 @@
 #pragma once
 #include "GameFramework/Actor.h"
+#include "Templates/PimplPtr.h"
 #include "MobaFogOfWarActor.generated.h"
 
 UCLASS()
@@ -21,6 +22,7 @@ class MOBADEMO_API AMobaFogOfWarActor : public AActor
   private:
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> FogInstance;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UPostProcessComponent> PostProcess;
+	TPimplPtr<class FCanvasTriangleItem> SightBatch;
 	FTimerHandle Timer;
 	UFUNCTION() void DrawVision(class UCanvas *Canvas, int32 Width, int32 Height);
 	void Refresh();

@@ -1,4 +1,5 @@
 #include "UI/MobaMinimapWidget.h"
+#include "UI/MobaMinimapProjection.h"
 #include "AI/MobaNeutralCamp.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "AbilitySystemComponent.h"
@@ -23,43 +24,60 @@
 void UMobaMinimapWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	if (GetOwningPlayer() && GetOwningPlayer()->IsLocalController())
-	{
-		UpdateMarkers();
-		GetWorld()->GetTimerManager().SetTimer(Timer, this, &UMobaMinimapWidget::UpdateMarkers, .1f, true);
-	}
+	ReleaseMap();
+	auto* World = GetWorld();
+	const auto* PC = GetOwningPlayer();
+	if (!World || !PC || !PC->IsLocalController() || World->GetNetMode() == NM_DedicatedServer)
+		return;
+
+	BoundWorld = World;
+	FTimerManagerTimerParameters Poll;
+	Poll.bLoop = Poll.bMaxOncePerFrame = true;
+	World->GetTimerManager().SetTimer(Timer, this, &UMobaMinimapWidget::UpdateMarkers, .1f, Poll);
+	UpdateMarkers();
 }
-void UMobaMinimapWidget::NativeDestruct()
+
+void UMobaMinimapWidget::ReleaseMap()
 {
-	if (UWorld* World = GetWorld())
+	if (UWorld* World = BoundWorld.Get())
 		World->GetTimerManager().ClearTimer(Timer);
+	BoundWorld.Reset();
 	EndPeek();
 	Markers.Reset();
+	Camps.Reset();
+	LocalTeam = {};
+	CameraUV = AnchorUV = FVector2D::ZeroVector;
 	bHasLocalAnchor = false;
+}
+
+void UMobaMinimapWidget::NativeDestruct()
+{
+	ReleaseMap();
 	Super::NativeDestruct();
 }
 
-// Project onto camera right and negative forward. The arena fits the square
-// without stretching.
 FVector2D UMobaMinimapWidget::WorldToMinimapUV(const FVector& P, FGameplayTag Team) const
 {
-	const FVector2D D = FVector2D(P) - (WorldMin + WorldMax) * .5;
-	const double Span = FMath::Max(1., WorldMax.X - WorldMin.X + WorldMax.Y - WorldMin.Y);
-	return FVector2D(.5, .5) + FVector2D(D.X + D.Y, D.Y - D.X) * ((Team == MobaTags::Team_Red ? -1. : 1.) / Span);
+	return FMobaMinimapProjection(WorldMin, WorldMax, Team == MobaTags::Team_Red).ToUV(P);
 }
+
 void UMobaMinimapWidget::PanCameraToMinimapUV(const FVector2D& UV)
 {
 	auto* PC = GetOwningPlayer();
-	if (!PC || !PC->IsLocalController() || !LocalTeam.IsValid() || UV.ContainsNaN() ||
-	    GetVisibility() != ESlateVisibility::Visible)
+	if (!PC || !PC->IsLocalController() || PC->GetWorld() != BoundWorld.Get() || !LocalTeam.IsValid() ||
+	    UV.ContainsNaN() ||
+	    GetVisibility() != ESlateVisibility::Visible || WorldMax.X <= WorldMin.X || WorldMax.Y <= WorldMin.Y)
 		return;
-	const FVector2D D = UV - FVector2D(.5, .5);
-	const double S = (WorldMax.X - WorldMin.X + WorldMax.Y - WorldMin.Y) * (LocalTeam == MobaTags::Team_Red ? -.5 : .5);
-	const FVector2D Point = (WorldMax + WorldMin) * .5 + FVector2D(D.X - D.Y, D.X + D.Y) * S;
 	if (auto* Camera = PC->FindComponentByClass<UMobaCameraControlComponent>())
-		Camera->BeginMinimapPeek(
-		    FVector(FMath::Clamp(Point.X, WorldMin.X, WorldMax.X), FMath::Clamp(Point.Y, WorldMin.Y, WorldMax.Y), 95));
+	{
+		const FMobaMinimapProjection Projection(WorldMin, WorldMax, LocalTeam == MobaTags::Team_Red);
+		if (PeekCamera.IsValid() && PeekCamera.Get() != Camera)
+			PeekCamera->EndMinimapPeek();
+		PeekCamera = Camera;
+		Camera->BeginMinimapPeek(FVector(Projection.ToWorld(UV), 95.));
+	}
 }
+
 void UMobaMinimapWidget::Pan(const FGeometry& Geo, const FPointerEvent& Event)
 {
 	const FVector2D Size = Geo.GetLocalSize();
@@ -69,9 +87,9 @@ void UMobaMinimapWidget::Pan(const FGeometry& Geo, const FPointerEvent& Event)
 void UMobaMinimapWidget::EndPeek()
 {
 	bDragging = false;
-	if (auto* PC = GetOwningPlayer())
-		if (auto* Camera = PC->FindComponentByClass<UMobaCameraControlComponent>())
-			Camera->EndMinimapPeek();
+	if (auto* Camera = PeekCamera.Get())
+		Camera->EndMinimapPeek();
+	PeekCamera.Reset();
 }
 void UMobaMinimapWidget::NativeOnMouseCaptureLost(const FCaptureLostEvent& Event)
 {
@@ -114,27 +132,33 @@ FReply UMobaMinimapWidget::NativeOnMouseButtonUp(const FGeometry& Geo, const FPo
 void UMobaMinimapWidget::UpdateMarkers()
 {
 	Markers.Reset();
+	Camps.Reset();
 	bHasLocalAnchor = false;
+	auto* World = BoundWorld.Get();
 	auto* PC = GetOwningPlayer();
-	const auto* PS = PC && PC->IsLocalController() ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
-	auto* GS = GetWorld()->GetGameState<AMobaGameState>();
-	auto* System = GetWorld()->GetSubsystem<UMobaVisionSubsystem>();
+	const auto* PS =
+	    PC && PC->GetWorld() == World && PC->IsLocalController() ? PC->GetPlayerState<AMobaPlayerState>() : nullptr;
+	const auto* GS = World ? World->GetGameState<AMobaGameState>() : nullptr;
+	const auto* System = World ? World->GetSubsystem<UMobaVisionSubsystem>() : nullptr;
 	if (!PS || !GS || !System || !PS->GetTeamTag().IsValid() || GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
 	{
+		EndPeek();
+		LocalTeam = {};
 		SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 	SetVisibility(ESlateVisibility::Visible);
 	LocalTeam = PS->GetTeamTag();
+	const FMobaMinimapProjection Projection(WorldMin, WorldMax, LocalTeam == MobaTags::Team_Red);
 	FVector ReturnPoint;
 	if (const auto* Hero = Cast<AMobaHeroCharacter>(PC->GetPawn());
 	    Hero && Hero->IsLocallyControlled() && !Hero->IsDead() && Hero->GetRetreatPoint(ReturnPoint))
 	{
 		bHasLocalAnchor = true;
-		AnchorUV = WorldToMinimapUV(ReturnPoint, LocalTeam);
+		AnchorUV = Projection.ToUV(ReturnPoint);
 	}
 	if (auto* Rig = PC->GetViewTarget())
-		CameraUV = WorldToMinimapUV(Rig->GetActorLocation(), LocalTeam);
+		CameraUV = Projection.ToUV(Rig->GetActorLocation());
 	// Same world-local registry and source radii as the fog pass. Buildings
 	// remain relevant under fog.
 	for (const auto& Weak : System->Units)
@@ -144,13 +168,14 @@ void UMobaMinimapWidget::UpdateMarkers()
 		if (!IsValid(A) || (!A->IsA<AMobaCharacterBase>() && !A->IsA<AMobaStructureBase>()))
 			continue;
 		auto* Unit = Cast<IMobaCombatUnitInterface>(A);
-		if (!Unit || Unit->IsUnitDead() || !V->Team().IsValid())
+		const FGameplayTag Team = V->Team();
+		if (!Unit || Unit->IsUnitDead() || !Team.IsValid())
 			continue;
-		const bool Friendly = V->Team() == LocalTeam;
+		const bool Friendly = Team == LocalTeam;
 		if (!Friendly && !A->IsA<AMobaStructureBase>() && !UMobaStatusTimeline::Visible(A))
 			continue;
 		const auto* Hero = Cast<AMobaHeroCharacter>(A);
-		if (Hero && !Friendly && (!UMobaStatusTimeline::Visible(A) || !UMobaVisionSubsystem::CanSee(PC->GetPawn(), A)))
+		if (Hero && !Friendly && !UMobaVisionSubsystem::CanSee(PC->GetPawn(), A))
 			continue;
 		auto& M = Markers.AddDefaulted_GetRef();
 		M.Source = A;
@@ -159,9 +184,21 @@ void UMobaMinimapWidget::UpdateMarkers()
 				if (const auto* Def = GS->Hero(OwnerPS->SelectedHeroId))
 					M.Portrait = Def->HeroPortrait;
 		M.UnitType = Unit->GetUnitTypeTag();
-		M.Team = V->Team();
+		M.Team = Team;
 		M.bFriendly = Friendly;
-		M.UV = WorldToMinimapUV(A->GetActorLocation(), LocalTeam);
+		M.UV = Projection.ToUV(A->GetActorLocation());
+	}
+	// Discover the camp with the marker snapshot. Painting only interpolates the server clock.
+	const double Now = GS->GetServerWorldTimeSeconds();
+	for (TActorIterator<AMobaNeutralCampSpawner> It(World); It; ++It)
+	{
+		if (It->NextSpawnTime <= Now)
+			continue;
+		const auto* Creep = It->CreepClass.GetDefaultObject();
+		if (!Creep || Creep->GetUnitTypeTag() != MobaTags::Unit_Neutral_Crab)
+			continue;
+		const float Duration = It->NextSpawnTime <= It->InitialSpawnDelay + 10 ? It->InitialSpawnDelay : It->RespawnDelay;
+		Camps.Add({Projection.ToUV(It->GetActorLocation()), It->NextSpawnTime, FMath::Max(1.f, Duration)});
 	}
 	OnMinimapMarkersUpdated(Markers);
 	InvalidateLayoutAndVolatility();
@@ -197,15 +234,17 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	const FLinearColor Gold(1, .71f, .24f), Cyan(.1f, .85f, 1), Red(1, .18f, .15f), Ink(.004f, .014f, .028f);
 	auto Arc = [&](FVector2D P, float Radius, float Amount, FLinearColor Tint)
 	{
+		if (Amount <= 0.f)
+			return;
 		TArray<FVector2f> Points;
+		Points.Reserve(33);
 		for (int32 I = 0; I <= 32; ++I)
 		{
 			const float Angle = -HALF_PI + UE_TWO_PI * Amount * I / 32.f;
 			Points.Emplace(FVector2f(P + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius));
 		}
-		if (Amount > 0)
-			FSlateDrawElement::MakeLines(Elements, ++Z, Geo.ToPaintGeometry(), Points, ESlateDrawEffect::None, Tint,
-			                             true, 1.6f);
+		FSlateDrawElement::MakeLines(Elements, ++Z, Geo.ToPaintGeometry(), MoveTemp(Points), ESlateDrawEffect::None,
+		                             Tint, true, 1.6f);
 	};
 	Box(CameraUV * Size, Size * FVector2D(.176, .118), FLinearColor::Transparent, FLinearColor(1, 1, 1, .72f), 1.3f,
 	    1.f);
@@ -304,22 +343,20 @@ int32 UMobaMinimapWidget::NativePaint(const FPaintArgs& Args, const FGeometry& G
 	{
 		Sprite(CrabIcon, Place(Crab.GetValue()), {25, 25});
 	}
-	if (const auto* GS = GetWorld()->GetGameState())
-		for (TActorIterator<AMobaNeutralCampSpawner> It(GetWorld()); It; ++It)
+	const auto* World = BoundWorld.Get();
+	if (const auto* GS = World ? World->GetGameState() : nullptr)
+	{
+		const double Now = GS->GetServerWorldTimeSeconds();
+		for (const FCampMarker& Camp : Camps)
 		{
-			const auto* Creep = It->CreepClass.GetDefaultObject();
-			const float Left = It->NextSpawnTime - GS->GetServerWorldTimeSeconds();
-			if (!Creep || Creep->GetUnitTypeTag() != MobaTags::Unit_Neutral_Crab || Left <= 0)
+			const float Left = Camp.NextSpawn - Now;
+			if (Left <= 0.f)
 				continue;
-			const auto P = Place(WorldToMinimapUV(It->GetActorLocation(), LocalTeam) * Size);
+			const auto P = Place(Camp.UV * Size);
 			Box(P, {14, 14}, Ink, Gold, 1, 7);
-			Arc(P, 6,
-			    FMath::Clamp(Left / FMath::Max(1.f, It->NextSpawnTime <= It->InitialSpawnDelay + 10
-			                                            ? It->InitialSpawnDelay
-			                                            : It->RespawnDelay),
-			                 0.f, 1.f),
-			    Gold);
+			Arc(P, 6, FMath::Clamp(Left / Camp.Duration, 0.f, 1.f), Gold);
 		}
+	}
 	if (bHasLocalAnchor)
 	{
 		const auto* PC = GetOwningPlayer();

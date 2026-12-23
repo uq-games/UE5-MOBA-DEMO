@@ -1,5 +1,6 @@
 #include "Economy/MobaInventoryComponent.h"
 #include "Economy/MobaItemDefinition.h"
+#include "Economy/MobaItemPricing.h"
 #include "Economy/MobaRecovery.h"
 #include "Framework/MobaPlayerState.h"
 #include "Framework/MobaGameState.h"
@@ -9,14 +10,6 @@
 #include "Hero/MobaHeroDefinition.h"
 #include "MobaGameplayTags.h"
 #include "Net/UnrealNetwork.h"
-
-const UMobaItemDefinition* UMobaEconomyConfig::Find(FName Id) const
-{
-	for (const auto& Item : Catalog)
-		if (Item && Item->ItemId == Id && !Id.IsNone())
-			return Item;
-	return nullptr;
-}
 
 UMobaInventoryComponent::UMobaInventoryComponent()
 {
@@ -41,7 +34,8 @@ void UMobaInventoryComponent::OnRep_Inventory()
 
 const UMobaEconomyConfig* UMobaInventoryComponent::Config() const
 {
-	auto* GS = GetWorld()->GetGameState<AMobaGameState>();
+	const UWorld* World = GetWorld();
+	const auto* GS = World ? World->GetGameState<AMobaGameState>() : nullptr;
 	return GS && GS->MatchResult.Phase == EMobaMatchPhase::InProgress ? GS->Economy.Get() : nullptr;
 }
 
@@ -87,10 +81,10 @@ void UMobaInventoryComponent::Award(int32 Gold, int32 Experience)
 bool UMobaInventoryComponent::CanTrade() const
 {
 	const auto* PS = Cast<AMobaPlayerState>(GetOwner());
-	if (bTrading || !PS || !PS->HasAuthority() || !PS->GetAbilitySystemComponent() || !PS->GetAttributeSet() ||
-	    !Config())
+	const auto* Rules = Config();
+	if (bTrading || !PS || !PS->HasAuthority() || !PS->GetAbilitySystemComponent() || !PS->GetAttributeSet() || !Rules)
 		return false;
-	if (!Config()->bRequireFountainForShop)
+	if (!Rules->bRequireFountainForShop)
 		return true;
 	for (TActorIterator<AMobaFountainRegenVolume> It(GetWorld()); It; ++It)
 		if (It->ContainsAlly(*PS))
@@ -98,63 +92,28 @@ bool UMobaInventoryComponent::CanTrade() const
 	return false;
 }
 
-struct UMobaInventoryComponent::FQuote
+FMobaPurchasePreview UMobaInventoryComponent::PreviewPurchase(FName Id) const
 {
-	// Borrowed from the active catalog for one synchronous call; never stored in the component.
-	const UMobaItemDefinition* Item = nullptr;
-	TArray<int32, TInlineAllocator<6>> Slots;
-	int32 Cost = 0;
-	bool bFits = false;
-};
-
-UMobaInventoryComponent::FQuote UMobaInventoryComponent::Quote(FName Id) const
-{
-	const auto* Rules = Config();
-	const auto* Item = Rules ? Rules->Find(Id) : nullptr;
-	if (!Item || Item->Cost <= 0)
-		return {};
-
-	FQuote Offer;
-	Offer.Item = Item;
-	Offer.Cost = Item->Cost;
-	// Each recipe entry claims at most one distinct inventory instance.
-	for (FName Part : Item->RecipeComponents)
-	{
-		const auto* Required = Rules->Find(Part);
-		if (!Required || Required == Item || Required->Cost <= 0)
-			return {};
-		for (int32 Index = 0; Index < EquippedItems.Num(); ++Index)
-		{
-			if (EquippedItems[Index] == Part && !Offer.Slots.Contains(Index))
-			{
-				Offer.Slots.Add(Index);
-				Offer.Cost = FMath::Max(0, Offer.Cost - Required->Cost);
-				break;
-			}
-		}
-	}
-	Offer.Slots.Sort();
-	Offer.bFits = EquippedItems.Num() - Offer.Slots.Num() < 6;
-	return Offer;
+	const auto Offer = MobaItemPricing::Quote(Config(), EquippedItems, Id);
+	return {Offer.Cost, Offer.CanPurchase(Wallet.Gold)};
 }
 
 int32 UMobaInventoryComponent::EffectiveCost(FName Id) const
 {
-	return Quote(Id).Cost;
+	return PreviewPurchase(Id).Cost;
 }
 
 bool UMobaInventoryComponent::CanPurchase(FName Id) const
 {
-	const auto Offer = Quote(Id);
-	return Offer.bFits && Wallet.Gold >= Offer.Cost;
+	return PreviewPurchase(Id).bCanPurchase;
 }
 
 bool UMobaInventoryComponent::Purchase(FName Id)
 {
 	if (!CanTrade() || Handles.Num() != EquippedItems.Num())
 		return false;
-	const FQuote Offer = Quote(Id);
-	if (!Offer.bFits || Wallet.Gold < Offer.Cost)
+	const auto Offer = MobaItemPricing::Quote(Config(), EquippedItems, Id);
+	if (!Offer.CanPurchase(Wallet.Gold))
 		return false;
 	const auto* GE = Offer.Item->ItemEffectClass.GetDefaultObject();
 	if (!GE || GE->DurationPolicy != EGameplayEffectDurationType::Infinite ||
@@ -211,8 +170,7 @@ void UMobaInventoryComponent::Sell(int32 Index)
 		Attr->SetMana(Attr->GetMaxMana());
 	Handles.RemoveAt(Index);
 	EquippedItems.RemoveAt(Index);
-	Wallet.Gold += FMath::Min(MAX_int32 - Wallet.Gold,
-	                          FMath::RoundToInt(Item->Cost * FMath::Clamp(Item->SellRefundRatio, 0.f, 1.f)));
+	Wallet.Gold += FMath::Min(MAX_int32 - Wallet.Gold, Item->SellRefund());
 	OnRep_Inventory();
 	OnRep_Wallet();
 }
@@ -222,22 +180,5 @@ const UMobaItemDefinition* UMobaInventoryComponent::Recommended() const
 	const auto* PS = Cast<AMobaPlayerState>(GetOwner());
 	const auto* Rules = Config();
 	const auto* Hero = PS && Rules ? GetWorld()->GetGameState<AMobaGameState>()->Hero(PS->SelectedHeroId) : nullptr;
-	const auto* Boots = Hero ? Rules->Find(Hero->RecommendedBoots) : nullptr;
-	if (!Boots || Boots->RecipeComponents.Num() != 2)
-		return nullptr;
-	const FName Core = Boots->RecipeComponents[1];
-	if (!EquippedItems.Contains(Boots->ItemId))
-	{
-		if (EquippedItems.Num() < 6)
-			for (FName Part : {Core, Boots->RecipeComponents[0]})
-				if (!EquippedItems.Contains(Part))
-					return Rules->Find(Part);
-		if (Quote(Boots->ItemId).bFits)
-			return Boots;
-	}
-	if (EquippedItems.Num() >= 6)
-		return nullptr;
-	if (EquippedItems.Contains(Core) && !EquippedItems.Contains("Item_ClothArmor"))
-		return Rules->Find("Item_ClothArmor");
-	return Rules->Find(Core);
+	return Hero ? MobaItemPricing::Recommend(*Rules, EquippedItems, Hero->RecommendedBoots) : nullptr;
 }

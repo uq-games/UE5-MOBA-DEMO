@@ -9,7 +9,7 @@ def saturation20(server,clients,pcs):
 if globals().get('case')!='saturation20':
     folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
     exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
-    out=evidence_dir(folder,20)
+    out=evidence_dir(folder,20,beside_log=True)
     extra_scenes=['Test12Scenes','Test13Scenes','Test14Scenes','Test17Scenes','Test18Scenes','Monitor19','Weak20Scenes','Delayed20Scenes']
     cases={'saturation20':('LiuEr','Hainuo')}
     extra_scenes.append('Test20MovementRecovery')

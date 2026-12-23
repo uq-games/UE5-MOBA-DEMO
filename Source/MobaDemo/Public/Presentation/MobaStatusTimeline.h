@@ -5,6 +5,7 @@
 #include "MobaStatusTimeline.generated.h"
 
 class UAbilitySystemComponent;
+class UWidgetComponent;
 struct FGameplayEffectSpec;
 struct FActiveGameplayEffectHandle;
 struct FActiveGameplayEffect;
@@ -53,7 +54,11 @@ class MOBADEMO_API UMobaStatusTimeline : public UActorComponent
 	DECLARE_MULTICAST_DELEGATE(FChanged);
 	FChanged Changed;
 	FChanged VisibilityChanged;
+	// Resolve the actual overhead component even if a Blueprint also has a second world-space widget.
+	static UWidgetComponent* FindHealthBar(const AActor& Actor);
 	static bool Visible(const AActor* Actor);
+	// OutBar may be null for a visible actor with no plate. Only use the returned component synchronously.
+	static bool Visible(const AActor* Actor, const UWidgetComponent*& OutBar);
 	static bool Inspectable(FGameplayTag Tag);
 	void HighlightEcho();
 	bool IsEchoHighlighted() const;

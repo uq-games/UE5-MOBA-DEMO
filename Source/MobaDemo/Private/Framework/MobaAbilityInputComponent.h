@@ -1,13 +1,16 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
+#include "Framework/MobaComboWindow.h"
 #include "GameplayTagContainer.h"
 #include "MobaAbilityInputComponent.generated.h"
 
+class AMobaHeroCharacter;
 class AMobaPlayerController;
 class AMobaSkillIndicator;
 class UEnhancedInputComponent;
 class UInputAction;
+class UMobaAbilitySystemComponent;
 class UMobaInputConfig;
 struct FMobaAbilityInputBinding;
 
@@ -34,6 +37,7 @@ protected:
 
 private:
 	AMobaPlayerController& Controller() const;
+	UMobaAbilitySystemComponent* GetLocalASC(AMobaHeroCharacter*& OutHero) const;
 	void CheckSkillFeedback(FGameplayTag InputTag);
 	double NextSkillFeedback = 0;
 	void BindAbilityInput(UEnhancedInputComponent& Input, const FMobaAbilityInputBinding& Binding);
@@ -60,10 +64,8 @@ private:
 		FVector Point = FVector::ZeroVector;
 		TWeakObjectPtr<AActor> Target;
 		TWeakObjectPtr<APawn> Pawn;
-		double Expires = 0;
+		FMobaComboWindow Window;
 		TWeakObjectPtr<class UMobaTargetedMontageAbility> Predecessor;
-		double Contact = 0;
-		double ConfirmBy = 0;
 		bool bInterruptedBasic = false;
 	};
 	FComboRequest Buffered;

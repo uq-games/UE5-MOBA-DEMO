@@ -17,35 +17,40 @@ void UMobaShopSlot::NativeDestruct()
 		TradeButton->OnClicked.RemoveDynamic(this, &UMobaShopSlot::Trade);
 	Super::NativeDestruct();
 }
-void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, const UMobaInventoryComponent& Bag, bool bShopOpen)
+void UMobaShopSlot::Present(const UMobaItemDefinition* Item, int32 ItemSlot, const UMobaInventoryComponent& Bag,
+                            bool bShopOpen)
 {
 	SellIndex = ItemSlot;
 	ItemId = Item ? Item->ItemId : NAME_None;
 	if (!ItemLabel || !TradeButton)
 		return;
-	const bool bBuy = SellIndex == INDEX_NONE;
-	TradeButton->SetIsEnabled(Item && (!bBuy || Bag.CanPurchase(ItemId)));
-	FString Text = TEXT("—");
-	if (Item)
+	if (!Item)
 	{
-		Text = Item->DisplayName.ToString();
-		if (bBuy)
-		{
-			const int32 Due = Bag.EffectiveCost(ItemId);
-			Text += FString::Printf(TEXT("   %s%d G\n%s"), Due < Item->Cost ? TEXT("补 ") : TEXT(""), Due,
-			                        *Item->StatSummary.ToString());
-		}
-		else if (bShopOpen)
-			Text += FString::Printf(TEXT("\n+%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio));
-		TradeButton->SetToolTipText(Item->Description);
+		TradeButton->SetIsEnabled(false);
+		TradeButton->SetToolTipText(FText::GetEmpty());
+		ItemLabel->SetText(ItemSlot == INDEX_NONE ? FText::FromString(TEXT("—")) : FText::GetEmpty());
+		return;
 	}
-	ItemLabel->SetText(FText::FromString(bBuy ? Text : FString()));
-	if (Item && !bBuy)
-		TradeButton->SetToolTipText(FText::FromString(
-		    Item->DisplayName.ToString() + TEXT("  ") + Item->StatSummary.ToString() +
-		    (bShopOpen ? FString::Printf(TEXT("   出售 +%d G"), FMath::RoundToInt(Item->Cost * Item->SellRefundRatio))
-			           : FString())));
+
+	if (SellIndex == INDEX_NONE)
+	{
+		const auto Preview = Bag.PreviewPurchase(ItemId);
+		TradeButton->SetIsEnabled(Preview.bCanPurchase);
+		TradeButton->SetToolTipText(Item->Description);
+		ItemLabel->SetText(FText::FromString(FString::Printf(
+		    TEXT("%s   %s%d G\n%s"), *Item->DisplayName.ToString(), Preview.Cost < Item->Cost ? TEXT("补 ") : TEXT(""),
+		    Preview.Cost, *Item->StatSummary.ToString())));
+		return;
+	}
+
+	TradeButton->SetIsEnabled(true);
+	ItemLabel->SetText(FText::GetEmpty());
+	FString Tooltip = Item->DisplayName.ToString() + TEXT("  ") + Item->StatSummary.ToString();
+	if (bShopOpen)
+		Tooltip += FString::Printf(TEXT("   出售 +%d G"), Item->SellRefund());
+	TradeButton->SetToolTipText(FText::FromString(Tooltip));
 }
+
 void UMobaShopSlot::Trade()
 {
 	auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer());

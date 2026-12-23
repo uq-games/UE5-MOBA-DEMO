@@ -21,6 +21,14 @@ class MOBADEMO_API UMobaItemDefinition : public UPrimaryDataAsset
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) float SellRefundRatio = .7f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TObjectPtr<UTexture2D> Icon;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly) TSubclassOf<UGameplayEffect> ItemEffectClass;
+
+	int32 SellRefund() const
+	{
+		if (Cost <= 0 || !FMath::IsFinite(SellRefundRatio) || SellRefundRatio <= 0.f)
+			return 0;
+		// MAX_int32 cannot be represented as a float. A full refund needs no conversion.
+		return SellRefundRatio >= 1.f ? Cost : FMath::RoundToInt(Cost * SellRefundRatio);
+	}
 };
 
 USTRUCT(BlueprintType)
@@ -43,5 +51,5 @@ class MOBADEMO_API UMobaEconomyConfig : public UDataAsset
 	UPROPERTY(EditDefaultsOnly) int32 LevelCostStep = 40;
 	UPROPERTY(EditDefaultsOnly) TSubclassOf<UGameplayEffect> GrowthEffect;
 	UPROPERTY(EditDefaultsOnly) bool bRequireFountainForShop = false;
-	const UMobaItemDefinition *Find(FName Id) const;
+	const UMobaItemDefinition* Find(FName Id) const;
 };

@@ -3,8 +3,8 @@ import unreal as u
 from pathlib import Path
 import time,traceback,shutil,struct
 folder=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir()))/'Scripts'
-out=folder.parent/'Saved/Phase10_Verification'
-out.mkdir(exist_ok=True)
+exec((folder/'MobaEvidence.py').read_text(encoding='utf8'))
+out=evidence_dir(folder,10)
 names="""P10_Hainuo_OverheadMark_And_AnchorGuide
 P10_Hainuo_Domain_Unstoppable
 P10_Milady_UltBeacon_HeroAndTower

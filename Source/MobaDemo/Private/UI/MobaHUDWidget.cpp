@@ -1,16 +1,11 @@
 #include "UI/MobaHUDWidget.h"
-#include "UI/MobaSkillBarView.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Hero/MobaHeroDefinition.h"
-#include "ImageUtils.h"
-#include "Misc/Paths.h"
 #include "Framework/MobaPlayerController.h"
 #include "Economy/MobaInventoryComponent.h"
-#include "Economy/MobaItemDefinition.h"
-#include "UI/MobaShopSlot.h"
 #include "Components/Image.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "AbilitySystem/MobaAbilitySystemComponent.h"
 #include "AbilitySystem/MobaAttributeSet.h"
 #include "Components/ProgressBar.h"
@@ -21,35 +16,40 @@
 #include "GameFramework/PlayerController.h"
 #include "MobaGameplayTags.h"
 
-void UMobaHUDWidget::Solo()
+UWidget* UMobaHUDWidget::FindPart(FName Id) const
 {
-	if (auto* PC = Cast<AMobaPlayerController>(GetOwningPlayer()))
-	{
-		if (const auto* Def = PC->LocalHeroDefinition())
-			PC->PlayLocalEffect(Def->LockSound);
-		PC->Server_StartSoloBotMatch(NAME_None);
-	}
+	const auto* Found = Parts.Find(Id);
+	return Found ? Found->Get() : nullptr;
 }
+
 void UMobaHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	UnbindWorld();
-	Lag = {};
-	if (auto* B = Cast<UButton>(GetWidgetFromName("SoloButton")))
+	// UWidgetTree::FindWidget traverses the tree. Index the static HUD once per construction,
+	// using the same first-match order and without entering nested user widgets.
+	Parts.Reset();
+	if (WidgetTree)
+		WidgetTree->ForEachWidget([this](UWidget* Part)
+		{
+			if (IsValid(Part) && !Parts.Contains(Part->GetFName()))
+				Parts.Add(Part->GetFName(), Part);
+		});
+	if (auto* B = Cast<UButton>(FindPart("SoloButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::Solo);
-	if (auto* B = Cast<UButton>(GetWidgetFromName("ShopButton")))
+	if (auto* B = Cast<UButton>(FindPart("ShopButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::ToggleShop);
-	if (auto* B = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
+	if (auto* B = Cast<UButton>(FindPart("QuickBuyButton")))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::BuyRecommended);
 	if (RematchButton)
 		RematchButton->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::RequestRematch);
-	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero0"))))
+	if (auto* B = Cast<UButton>(FindPart(TEXT("Hero0"))))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectFirst);
-	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero1"))))
+	if (auto* B = Cast<UButton>(FindPart(TEXT("Hero1"))))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectSecond);
-	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("Hero2"))))
+	if (auto* B = Cast<UButton>(FindPart(TEXT("Hero2"))))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::SelectThird);
-	if (auto* B = Cast<UButton>(GetWidgetFromName(TEXT("LockHeroButton"))))
+	if (auto* B = Cast<UButton>(FindPart(TEXT("LockHeroButton"))))
 		B->OnClicked.AddUniqueDynamic(this, &UMobaHUDWidget::LockHero);
 	if (APlayerController* Controller = GetOwningPlayer())
 	{
@@ -64,7 +64,9 @@ void UMobaHUDWidget::NativeConstruct()
 		BoundWorld = World;
 		World->GameStateSetEvent.AddUObject(this, &UMobaHUDWidget::BindGameState);
 		BindGameState(World->GetGameState());
-		World->GetTimerManager().SetTimer(RefreshTimer, this, &UMobaHUDWidget::RefreshTimers, 0.10f, true);
+		FTimerManagerTimerParameters Refresh;
+		Refresh.bLoop = Refresh.bMaxOncePerFrame = true;
+		World->GetTimerManager().SetTimer(RefreshTimer, this, &UMobaHUDWidget::RefreshTimers, .1f, Refresh);
 	}
 }
 
@@ -106,8 +108,9 @@ void UMobaHUDWidget::NativeDestruct()
 		RematchButton->OnClicked.RemoveAll(this);
 	for (FName Id : {FName("Hero0"), FName("Hero1"), FName("Hero2"), FName("SoloButton"), FName("QuickBuyButton"),
 	                 FName("ShopButton"), FName("LockHeroButton")})
-		if (auto* B = Cast<UButton>(GetWidgetFromName(Id)))
+		if (auto* B = Cast<UButton>(FindPart(Id)))
 			B->OnClicked.RemoveAll(this);
+	Parts.Reset();
 	Super::NativeDestruct();
 }
 
@@ -143,6 +146,11 @@ void UMobaHUDWidget::BindToPlayerState(AMobaPlayerState* PlayerState)
 	}
 	RefreshEconomy();
 	RefreshAttributes();
+	RefreshStats();
+	if (BoundGameState.IsValid())
+		RefreshScore();
+	RefreshSelection();
+	RefreshTimers();
 }
 
 void UMobaHUDWidget::UnbindPlayerState()
@@ -163,6 +171,13 @@ void UMobaHUDWidget::UnbindPlayerState()
 	}
 	AttributeBindings.Reset();
 	AbilityTagBinding.Reset();
+	Lag = {};
+	FormTransition.Reset(FindPart("FormLogo"));
+	bCanQuickBuy = false;
+	bShowDeath = false;
+	if (DeathOpacity > 0.f)
+		SetDeathOpacity(0.f);
+	SkillParts.Reset();
 	TooltipHero = NAME_None;
 	OwnASC.Reset();
 	OwnState.Reset();
@@ -181,6 +196,12 @@ void UMobaHUDWidget::UnbindGameState()
 		World->GetTimerManager().ClearTimer(ResultAnimationTimer);
 	ActiveResultPanel.Reset();
 	bDisplayedResult = false;
+	bLoadedPortraits = false;
+	LastClockSecond = INDEX_NONE;
+	Feed.Reset();
+	NewsDeadline = 0.;
+	SkillParts.Reset();
+	TooltipHero = NAME_None;
 }
 
 void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
@@ -199,22 +220,17 @@ void UMobaHUDWidget::BindGameState(AGameStateBase* GameState)
 		DefeatPanel->SetVisibility(ESlateVisibility::Collapsed);
 	if (AMobaGameState* MobaGameState = Cast<AMobaGameState>(GameState))
 	{
-		// The catalog is class data. Bind the draft-only portraits once, outside the HUD refresh timer.
-		static const FName ArtSlots[] = {TEXT("Art0"), TEXT("Art1"), TEXT("Art2")};
-		const FString Folder = FPaths::ProjectContentDir() / TEXT("Slate/Selection");
-		for (int32 I = 0; I < UE_ARRAY_COUNT(ArtSlots) && I < MobaGameState->HeroCatalog.Num(); ++I)
-		{
-			const auto* Hero = MobaGameState->HeroCatalog[I].Get();
-			if (!Hero)
-				continue;
-			const FString Path = Folder / (Hero->HeroId.ToString() + TEXT(".png"));
-			if (auto* Portrait = FImageUtils::ImportFileAsTexture2D(Path))
-				Picture(ArtSlots[I], Portrait);
-		}
-		MobaGameState->OnMatchResultChanged.AddUObject(this, &UMobaHUDWidget::RefreshMatchResult);
+		MobaGameState->OnMatchResultChanged.AddUObject(this, &UMobaHUDWidget::OnMatchPhaseChanged);
 		MobaGameState->OnRosterChanged.AddUObject(this, &UMobaHUDWidget::BindRoster);
 	}
 	BindRoster();
+	RefreshEconomy();
+	RefreshTimers();
+}
+
+void UMobaHUDWidget::OnMatchPhaseChanged()
+{
+	RefreshSelection();
 	RefreshEconomy();
 	RefreshTimers();
 }
@@ -229,11 +245,14 @@ void UMobaHUDWidget::BindRoster()
 			if (AMobaPlayerState* Player = Cast<AMobaPlayerState>(PlayerState))
 			{
 				Player->OnScoreChanged.AddUObject(this, &UMobaHUDWidget::RefreshScore);
+				Player->OnHeroSelectionChanged.AddUObject(this, &UMobaHUDWidget::RefreshSelection);
 				ScorePlayers.Emplace(Player);
 			}
 		}
 	}
 	RefreshScore();
+	RefreshSelection();
+	RefreshKillFeed();
 }
 
 void UMobaHUDWidget::UnbindRoster()
@@ -243,6 +262,7 @@ void UMobaHUDWidget::UnbindRoster()
 		if (AMobaPlayerState* Player = WeakPlayer.Get())
 		{
 			Player->OnScoreChanged.RemoveAll(this);
+			Player->OnHeroSelectionChanged.RemoveAll(this);
 		}
 	}
 	ScorePlayers.Reset();
@@ -266,6 +286,13 @@ void UMobaHUDWidget::RefreshScore()
 			}
 		}
 	}
+	if (const auto* Player = OwnState.Get())
+	{
+		SetLabel("PersonalKills", FString::FromInt(Player->GetKills()));
+		SetLabel("PersonalDeaths", FString::FromInt(Player->GetDeaths()));
+	}
+	if (!Feed.IsEmpty())
+		RefreshKillFeed();
 	if (BlueScore)
 		BlueScore->SetText(FText::AsNumber(BlueKills));
 	if (RedScore)
@@ -291,21 +318,35 @@ void UMobaHUDWidget::RefreshAttributes()
 	{
 		ManaBar->SetPercent(MaxMana > 0.0f ? FMath::Clamp(Mana / MaxMana, 0.0f, 1.0f) : 0.0f);
 	}
-	if (Attributes)
-	{
-		const float Values[] = {Attributes->GetAttackDamage(), Attributes->GetAbilityPower(), Attributes->GetArmor(),
-		                        Attributes->GetMoveSpeed(), Attributes->GetCritChance() * 100.f};
-		for (int32 I = 0; I < 5; ++I)
-			Label9(*FString::Printf(TEXT("Stat%d"), I),
-			       FString::FromInt(FMath::RoundToInt(Values[I])) + (I == 4 ? TEXT("%") : TEXT("")));
-	}
 	OnAttributesUpdated(Health, MaxHealth, Mana, MaxMana);
-	RefreshTimers();
 }
 
-void UMobaHUDWidget::OnAttributeChanged(const FOnAttributeChangeData&)
+void UMobaHUDWidget::RefreshStats()
+{
+	const auto* Player = OwnState.Get();
+	const auto* Attributes = Player ? Player->GetAttributeSet() : nullptr;
+	if (!Attributes)
+		return;
+	static const FName Labels[] = {"Stat0", "Stat1", "Stat2", "Stat3", "Stat4"};
+	const float Values[] = {Attributes->GetAttackDamage(), Attributes->GetAbilityPower(), Attributes->GetArmor(),
+	                        Attributes->GetMoveSpeed(), Attributes->GetCritChance() * 100.f};
+	static_assert(UE_ARRAY_COUNT(Labels) == UE_ARRAY_COUNT(Values));
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Labels); ++Index)
+	{
+		const FString Suffix = Index == 4 ? TEXT("%") : TEXT("");
+		SetLabel(Labels[Index], FString::FromInt(FMath::RoundToInt(Values[Index])) + Suffix);
+	}
+}
+
+void UMobaHUDWidget::OnAttributeChanged(const FOnAttributeChangeData& Data)
 {
 	RefreshAttributes();
+	if (Data.Attribute == UMobaAttributeSet::GetManaAttribute() ||
+	    Data.Attribute == UMobaAttributeSet::GetMaxManaAttribute())
+		RefreshSkills();
+	else if (Data.Attribute != UMobaAttributeSet::GetHealthAttribute() &&
+	         Data.Attribute != UMobaAttributeSet::GetMaxHealthAttribute())
+		RefreshStats();
 }
 
 void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag Tag, int32 Count)
@@ -318,14 +359,16 @@ void UMobaHUDWidget::OnAbilityTagChanged(FGameplayTag Tag, int32 Count)
 			else if (Tag == MobaTags::State_Dead && Count == 0 && !bDisplayedResult)
 				PC->PlayLocalEffect(Def->ReviveSound);
 		}
-	RefreshTimers();
+	RefreshSkills();
 }
 
 void UMobaHUDWidget::RefreshTimers()
 {
 	if (BattleNews && GetWorld() && GetWorld()->GetTimeSeconds() >= NewsDeadline)
 		BattleNews->SetVisibility(ESlateVisibility::Collapsed);
-	RefreshSelection();
+	const auto* Match = Cast<AMobaGameState>(BoundGameState.Get());
+	if (Match && Match->MatchResult.Phase == EMobaMatchPhase::HeroSelect && OwnState.IsValid())
+		RefreshSelectionClock(*Match, *OwnState.Get());
 	RefreshDock();
 	UpdateScoreboard();
 	RefreshMatchResult();
@@ -346,22 +389,11 @@ void UMobaHUDWidget::RefreshTimers()
 	if (bShowDeath)
 	{
 		const FString Seconds = FString::FromInt(FMath::CeilToInt(Remaining));
-		Label9("RespawnCountdown", Seconds);
-		Label9("PortraitSeconds", Seconds);
+		SetLabel("RespawnCountdown", Seconds);
+		SetLabel("PortraitSeconds", Seconds);
 	}
 	OnRespawnStateUpdated(bRespawning, Remaining);
-
-	const UMobaAbilitySystemComponent* ASC = OwnASC.Get();
-	const auto* Match = Cast<AMobaGameState>(GameState);
-	const auto* Def = Match && Player ? Match->Hero(Player->SelectedHeroId) : nullptr;
-	if (Def && ASC)
-		RefreshPassive(*Def, *ASC);
-	for (const auto& SlotState : MobaSkillBarView::Read(ASC, GameState, bRespawning, TrackedSkillInputTags))
-	{
-		if (Def && ASC)
-			DrawSkill(SlotState, *Def);
-		OnSkillSlotUpdated(SlotState);
-	}
+	RefreshSkills();
 }
 
 void UMobaHUDWidget::RefreshMatchResult()
@@ -389,8 +421,10 @@ void UMobaHUDWidget::RefreshMatchResult()
 		ResultStartTime = GetWorld()->GetTimeSeconds();
 		if (ResultIntroDuration > 0.f)
 		{
+			FTimerManagerTimerParameters Animation;
+			Animation.bLoop = Animation.bMaxOncePerFrame = true;
 			GetWorld()->GetTimerManager().SetTimer(ResultAnimationTimer, this, &UMobaHUDWidget::AnimateMatchResult,
-			                                       1.f / 60.f, true);
+			                                       1.f / 60.f, Animation);
 		}
 		AnimateMatchResult();
 	}
@@ -417,68 +451,6 @@ void UMobaHUDWidget::AnimateMatchResult()
 		GetWorld()->GetTimerManager().ClearTimer(ResultAnimationTimer);
 }
 
-void UMobaHUDWidget::ToggleShop()
-{
-	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
-	if (!ShopPanel || !GS || GS->MatchResult.Phase != EMobaMatchPhase::InProgress)
-		return;
-	const bool bOpen = ShopPanel->GetVisibility() == ESlateVisibility::Collapsed;
-	ShopPanel->SetVisibility(bOpen ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-	OnShopToggled(bOpen);
-	RefreshEconomy();
-}
-
-void UMobaHUDWidget::RefreshEconomy()
-{
-	auto* PS = OwnState.Get();
-	if (!PS || !PS->Inventory)
-		return;
-	const auto* Rules = PS->Inventory->Config();
-	if (!Rules)
-		return;
-	const auto& Data = PS->Inventory->Wallet;
-	const auto& Items = PS->Inventory->EquippedItems;
-	const bool bOpen = ShopPanel && ShopPanel->GetVisibility() != ESlateVisibility::Collapsed;
-	if (WalletText)
-		WalletText->SetText(FText::AsNumber(Data.Gold));
-	Label9("LevelBadge", FString::FromInt(Data.Level));
-	const auto* Next = PS->Inventory->Recommended();
-	const bool Ready = Next && PS->Inventory->CanPurchase(Next->ItemId);
-	bCanQuickBuy = Ready;
-	if (auto* Button = Cast<UButton>(GetWidgetFromName("QuickBuyButton")))
-	{
-		Button->SetVisibility(Next ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		Button->SetIsEnabled(Ready);
-		Button->SetToolTipText(Next ? Next->Description : FText::GetEmpty());
-		Button->SetBackgroundColor(FLinearColor::Transparent);
-	}
-	Picture("NextIcon", Next ? Next->Icon.Get() : nullptr);
-	Label9("NextItem", Next ? FString::FromInt(PS->Inventory->EffectiveCost(Next->ItemId)) : FString());
-	for (const FName Id : {FName("QuickRim"), FName("QuickKey"), FName("QuickPlate"), FName("QuickTrim")})
-		if (auto* Art = GetWidgetFromName(Id))
-			Art->SetVisibility(Next ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-	if (auto* Rim = Cast<UImage>(GetWidgetFromName("QuickRim")))
-		if (auto* Mat = Rim->GetDynamicMaterial())
-			Mat->SetScalarParameterValue("Ready", Ready ? 1.f : 0.f);
-	if (ExperienceBar)
-		ExperienceBar->SetPercent(Data.NextLevelExp ? float(Data.Experience) / Data.NextLevelExp : 1.f);
-	for (int32 i = 0; i < 6; ++i)
-	{
-		const auto* Item = Items.IsValidIndex(i) ? Rules->Find(Items[i]) : nullptr;
-		Picture(*FString::Printf(TEXT("Bag%d"), i), Item ? Item->Icon.Get() : nullptr);
-		if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Slot%d"), i))))
-			ItemSlot->Present(Item, i, *PS->Inventory, bOpen);
-	}
-	if (bOpen)
-	{
-		for (int32 i = 0; i < Rules->Catalog.Num(); ++i)
-			if (auto* ItemSlot = Cast<UMobaShopSlot>(GetWidgetFromName(*FString::Printf(TEXT("Buy%d"), i))))
-				ItemSlot->Present(Rules->Catalog[i], INDEX_NONE, *PS->Inventory, true);
-	}
-	OnEconomyUpdated(Data.Gold, Data.Level, Data.Experience, Data.NextLevelExp);
-	OnInventoryUpdated(Items);
-}
-
 void UMobaHUDWidget::RequestRematch()
 {
 	const auto* GS = Cast<AMobaGameState>(BoundGameState.Get());
@@ -494,13 +466,10 @@ void UMobaHUDWidget::Announce(FGameplayTag EventType, FGameplayTag TeamTag)
 		NewsDeadline = GetWorld()->GetTimeSeconds() + 2.4;
 		if (EventType == MobaTags::Announcement_FirstBlood || EventType == MobaTags::Announcement_Kill)
 		{
-			Feed.Insert(TeamTag, 0);
-			FeedExpiry.Insert(NewsDeadline + 5.6, 0);
-			if (Feed.Num() > 3)
-			{
-				Feed.Pop();
-				FeedExpiry.Pop();
-			}
+			if (Feed.Num() == KillFeedSize)
+				Feed.Pop(EAllowShrinking::No);
+			Feed.Insert(FKillEntry{TeamTag, NewsDeadline + 5.6}, 0);
+			RefreshKillFeed();
 		}
 		RefreshDock();
 		UpdateScoreboard();
@@ -512,26 +481,25 @@ void UMobaHUDWidget::NativeTick(const FGeometry& Geometry, float Delta)
 {
 	Super::NativeTick(Geometry, Delta);
 	Lag.Update(HealthBar, DamageLagBar, Delta);
-	if (auto* Trim = GetWidgetFromName("QuickTrim"))
+	if (auto* Trim = FindPart("QuickTrim"))
 		Trim->SetRenderOpacity(bCanQuickBuy ? .82f + .18f * FMath::Cos(GetWorld()->GetTimeSeconds()*5.f) : .5f);
 	if (bShowDeath || DeathOpacity > 0.f)
-	{
-		DeathOpacity = FMath::FInterpConstantTo(DeathOpacity, bShowDeath ? 1.f : 0.f, Delta, 5.f);
-		for (FName Id : {FName("DeathShade"), FName("DeathBanner"), FName("DeathCaption"),
-		                 FName("RespawnCountdown"), FName("PortraitSeconds")})
-			if (auto* Part = GetWidgetFromName(Id))
-			{
-				Part->SetVisibility(DeathOpacity > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-				Part->SetRenderOpacity(DeathOpacity);
-			}
-		if (auto* Face = Cast<UImage>(GetWidgetFromName("HeroPortrait")))
-			Face->SetColorAndOpacity(FLinearColor::LerpUsingHSV(FLinearColor::White,
-				FLinearColor(.12f,.13f,.16f), DeathOpacity));
-	}
-	if (BadgePulse > 0)
-	{
-		BadgePulse = FMath::Max(0.f, BadgePulse - Delta);
-		if (auto* Icon = GetWidgetFromName("FormLogo"))
-			Icon->SetRenderScale(FVector2D(1, 1) * (1 + .32f * FMath::Sin(PI * BadgePulse / .3f)));
-	}
+		SetDeathOpacity(FMath::FInterpConstantTo(DeathOpacity, bShowDeath ? 1.f : 0.f, Delta, 5.f));
+	FormTransition.Tick(FindPart("FormLogo"), Delta);
+}
+
+void UMobaHUDWidget::SetDeathOpacity(float Opacity)
+{
+	if (DeathOpacity == Opacity)
+		return;
+	DeathOpacity = Opacity;
+	static const FName Layers[] = {"DeathShade", "DeathBanner", "DeathCaption", "RespawnCountdown", "PortraitSeconds"};
+	for (FName Id : Layers)
+		if (auto* Part = FindPart(Id))
+		{
+			Part->SetVisibility(Opacity > 0.f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			Part->SetRenderOpacity(Opacity);
+		}
+	if (auto* Face = Cast<UImage>(FindPart("HeroPortrait")))
+		Face->SetColorAndOpacity(FLinearColor::LerpUsingHSV(FLinearColor::White, FLinearColor(.12f, .13f, .16f), Opacity));
 }

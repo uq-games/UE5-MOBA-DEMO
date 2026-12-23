@@ -303,6 +303,9 @@ def tick(_):
 u.EditorPythonScripting.set_keep_python_script_alive(True)
 settings=L.get_play_settings()
 settings.set_editor_properties(dict(play_net_mode=u.PlayNetMode.PIE_CLIENT,play_number_of_clients=1 if globals().get('solo9') else 2,run_under_one_process=True))
+# GetPlaySettings returns a new transient copy. Configure only the copy used for this PIE world.
+if globals().get('audio_per_player'):
+ settings.set_editor_properties(dict(enable_game_sound=True,create_audio_device_for_every_player=True))
 if globals().get('showcase9'):u.MobaAnimTools.play_showcase(settings)
 else:L.editor_request_begin_play_with_settings(settings)
 state['handle']=u.register_slate_post_tick_callback(tick)
